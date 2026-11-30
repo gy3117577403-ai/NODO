@@ -1,0 +1,835 @@
+{
+  "repository": "daidai1007/jingneng-odoo",
+  "commit": "496dd33d38bba66d64c27b92e84a290a47acd55f",
+  "models": [
+    {
+      "id": "jn-att-001",
+      "code": "JN-ATT-001",
+      "name": "JP 控制柜侧板",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "JP",
+      "aliases": [
+        "JP控制柜侧板"
+      ],
+      "path": "附件模型/001_JP控制柜侧板/JP控制柜侧板.STEP",
+      "gitBlob": "d7da9432c42caae38f15335106c0b88e56c7a4d0",
+      "sha256": "b4151c6940ec1656d665efe6f447933701bbdad7d37e1a3070f2e44819b58d9b",
+      "size": 607383,
+      "previewAsset": {
+        "path": "附件模型/001_JP控制柜侧板/JP控制柜侧板.blend",
+        "gitBlob": "ece499ccb2753d64db3ace9fe7e841c83e90ca5a",
+        "sha256": "75e05c83de1dc0241f101f9da5f68f0cb04c2cfdb0955a2654be9f47f3fdd98d",
+        "size": 257076
+      },
+      "reviewNote": "原 STEP 的部分曲面无法三角化，三维预览使用京能同型号的 Blender 源文件。"
+    },
+    {
+      "id": "jn-att-002",
+      "code": "JN-ATT-002",
+      "name": "安装板",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "aliases": [],
+      "reviewNote": "与 JK 安装板 STEP 内容相同，保留京能源目录的独立分类身份。",
+      "path": "附件模型/002_安装板/安装板.STEP",
+      "gitBlob": "6f258b19f2e20bb6e5e4ed4c12f56f7972aa7112",
+      "sha256": "204e08575cf662d97e616f5d626e0e93057eeee4b7d9a69b168a69290a63cef7",
+      "size": 84623
+    },
+    {
+      "id": "jn-att-003-8612-750",
+      "code": "JN-ATT-003-8612.750",
+      "name": "固定立柱",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "8612.750",
+      "aliases": [
+        "固定立柱_8612.750",
+        "8612.750"
+      ],
+      "path": "附件模型/003_固定立柱/固定立柱_8612.750.STEP",
+      "gitBlob": "f008d8abb4cce2ec34144f2ad70b7e7f162c8ef5",
+      "sha256": "fe3025afcbb8c5a03d1b159c3759eb974c59cc541ae1c18c5025008221c127f8",
+      "size": 324595
+    },
+    {
+      "id": "jn-att-003-8612-760",
+      "code": "JN-ATT-003-8612.760",
+      "name": "固定立柱",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "8612.760",
+      "aliases": [
+        "固定立柱_8612.760",
+        "8612.760"
+      ],
+      "path": "附件模型/003_固定立柱/固定立柱_8612.760.STEP",
+      "gitBlob": "ae09e7d8858b95a88870995789c6f4672bf2709a",
+      "sha256": "f06db755c74b185c1ca0c12951c96691cb71eaa05a947e9205b19e211add7c6d",
+      "size": 390162
+    },
+    {
+      "id": "jn-att-003-8612-780",
+      "code": "JN-ATT-003-8612.780",
+      "name": "固定立柱",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "8612.780",
+      "aliases": [
+        "固定立柱_8612.780",
+        "8612.780"
+      ],
+      "path": "附件模型/003_固定立柱/固定立柱_8612.780.STEP",
+      "gitBlob": "e544cd91504f3d3918ffa3be30b99493fca27fe4",
+      "sha256": "f31c3aff98865abe654cf0ab3478a4b3dfed167048520ceccac447276ca7279d",
+      "size": 521311
+    },
+    {
+      "id": "jn-att-004",
+      "code": "JN-ATT-004",
+      "name": "三排安装梁",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "aliases": [],
+      "path": "附件模型/004_三排安装梁/三排安装梁.STEP",
+      "gitBlob": "149a94095761bf8638b0639e7c1088a5c7ffb07e",
+      "sha256": "0cbcb9e93636a8c5079d9f5a0186de77ed9c721172aa8e96a73a247c5177742e",
+      "size": 1242486
+    },
+    {
+      "id": "jn-att-005-1935-200",
+      "code": "JN-ATT-005-1935.200",
+      "name": "分段板",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "门与隔板",
+      "catalogSpecification": "1935.200",
+      "aliases": [
+        "分段板_1935.200",
+        "1935.200"
+      ],
+      "path": "附件模型/005_分段板/分段板_1935.200.STEP",
+      "gitBlob": "c67bbca0ba1310446fc3c313581ec9b09bd348e7",
+      "sha256": "94136d492ca87efd9a90215c1682e680038b75973bd1eea2a9af4032256e6d35",
+      "size": 116848
+    },
+    {
+      "id": "jn-att-006",
+      "code": "JN-ATT-006",
+      "name": "绑线条",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "电气与布线",
+      "aliases": [],
+      "path": "附件模型/006_绑线条/绑线条.STEP",
+      "gitBlob": "869208339f76b133566f45138f99bcca7c1c599e",
+      "sha256": "e5e7292291d3cb419dd7df617b127b6b2a0b90659421684455a6604007755757",
+      "size": 546013
+    },
+    {
+      "id": "jn-att-008",
+      "code": "JN-ATT-008",
+      "name": "活动底座",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "底座与支撑",
+      "aliases": [],
+      "path": "附件模型/008_活动底座/活动底座.STEP",
+      "gitBlob": "3d7c9fb1609f0fa5c87b265c9e227fd3d2935aef",
+      "sha256": "3a3627457a3d478401d2dec34757a7d02da7508c0f132d43cbaf9b7e4e1a18dd",
+      "size": 506065
+    },
+    {
+      "id": "jn-att-009-light",
+      "code": "JN-ATT-009-LIGHT",
+      "name": "照明灯",
+      "kind": "mesh",
+      "version": 1,
+      "categoryName": "电气与布线",
+      "aliases": [
+        "LIGHT"
+      ],
+      "path": "附件模型/009_照明灯_行程开关/照明灯.blend",
+      "gitBlob": "d963563ef4546494f14563a012e888e241dcd6ba",
+      "sha256": "c4f0d73eb61d8b35fd2b6657bee3b92d58015a7f7c580f3683ad00c6ff817eee",
+      "size": 402538
+    },
+    {
+      "id": "jn-att-009-limit",
+      "code": "JN-ATT-009-LIMIT",
+      "name": "行程开关",
+      "kind": "mesh",
+      "version": 1,
+      "categoryName": "电气与布线",
+      "catalogSpecification": "参考尺寸",
+      "aliases": [
+        "行程开关_参考尺寸_已通过",
+        "LIMIT"
+      ],
+      "path": "附件模型/009_照明灯_行程开关/行程开关_参考尺寸_已通过.blend",
+      "gitBlob": "8c27aaeb0838f49800002aa775b7afcfb6cc33f2",
+      "sha256": "8f587ed1f91e51422a0e7dc7c6b5e67ec14d8b2be1011afef327e80516354a26",
+      "size": 1417121
+    },
+    {
+      "id": "jn-att-010",
+      "code": "JN-ATT-010",
+      "name": "A3 资料盒",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "A3",
+      "aliases": [
+        "A3资料盒"
+      ],
+      "path": "附件模型/010_A3资料盒/A3资料盒.STEP",
+      "gitBlob": "c7462d94ab5875cd9b09b38431dfecaee29dc4bc",
+      "sha256": "463081a78537e88c74bf93fbe20cd7d462ce1793738217518d081560c7990731",
+      "size": 226532
+    },
+    {
+      "id": "jn-att-011",
+      "code": "JN-ATT-011",
+      "name": "A4 资料盒",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "A4",
+      "aliases": [
+        "A4资料盒"
+      ],
+      "path": "附件模型/011_A4资料盒/A4资料盒.STEP",
+      "gitBlob": "7b4cec201c47a9616fd2b9de61382b1df5b8f160",
+      "sha256": "75f4597c90df59e9a5a3275820c9f1bbb0d605619a107047b1c512bd1c35593c",
+      "size": 226475
+    },
+    {
+      "id": "jn-att-012",
+      "code": "JN-ATT-012",
+      "name": "风机",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "通风与防护",
+      "aliases": [],
+      "path": "附件模型/012_风机/风机.STEP",
+      "gitBlob": "3129c08da4fd6d79124434bb9445f2a32b7239cd",
+      "sha256": "0f5533570f38608fcd1e0ea18b2d5be76e8890a1cd292a23c52df59f06c37ff9",
+      "size": 1957310
+    },
+    {
+      "id": "jn-att-013",
+      "code": "JN-ATT-013",
+      "name": "过滤网",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "通风与防护",
+      "aliases": [],
+      "path": "附件模型/013_过滤网/过滤网.STEP",
+      "gitBlob": "4766a246ca90b9f9f20b80c15a01fcf6bd3348ec",
+      "sha256": "22d09ffaeb5960ec7d12099610f5161d4ae7c01e526c114d399ff7b011cedd6b",
+      "size": 988355
+    },
+    {
+      "id": "jn-att-014",
+      "code": "JN-ATT-014",
+      "name": "铰链组件",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "连接与固定",
+      "catalogSpecification": "装配件",
+      "aliases": [
+        "铰链"
+      ],
+      "reviewNote": "来源是附件铰链总成，与辅料库单件铰链和安装片分别登记。",
+      "path": "附件模型/014_铰链/铰链.STEP",
+      "gitBlob": "c9f9665a09214f7e8ada4ff13ed80d54f4378dcc",
+      "sha256": "3815fb95d5db006dfa910780eeed98962b5230b7779e95d23b255b6cde55be0a",
+      "size": 147997
+    },
+    {
+      "id": "jn-att-022-4540-000",
+      "code": "JN-ATT-022-4540.000",
+      "name": "并柜件",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "连接与固定",
+      "catalogSpecification": "4540.000",
+      "aliases": [
+        "并柜件_4540.000",
+        "4540.000"
+      ],
+      "path": "附件模型/022_并柜件/并柜件_4540.000.STEP",
+      "gitBlob": "278a15e4e9b25ab75f0c0719c9688329d208b281",
+      "sha256": "ad7379c6fadb8b56350ad2f76841babca530b1b3996c294b657ed73f140f8555",
+      "size": 65908
+    },
+    {
+      "id": "jn-att-022-4582-000",
+      "code": "JN-ATT-022-4582.000",
+      "name": "并柜件",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "连接与固定",
+      "catalogSpecification": "4582.000",
+      "aliases": [
+        "并柜件_4582.000",
+        "4582.000"
+      ],
+      "path": "附件模型/022_并柜件/并柜件_4582.000.STEP",
+      "gitBlob": "806fb8f7a4c47b8438adf7fd499b7943d251a52b",
+      "sha256": "3577abce7df981a371884a1bc49db29b8f5ba3d8b43186076961f41d3b904a97",
+      "size": 142179
+    },
+    {
+      "id": "jn-att-023",
+      "code": "JN-ATT-023",
+      "name": "内门",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "门与隔板",
+      "aliases": [],
+      "path": "附件模型/023_内门/内门.STEP",
+      "gitBlob": "c94cd3a7fae5c71a3676bbd9b0df7c17e2a4d80f",
+      "sha256": "68fd9833c68b4d1ceb087b0051dc98ad26a97893a17f84c1a6ec3637fddde1c2",
+      "size": 1973201
+    },
+    {
+      "id": "jn-att-024",
+      "code": "JN-ATT-024",
+      "name": "JK 安装板",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "JK",
+      "aliases": [
+        "JK安装板"
+      ],
+      "reviewNote": "与普通安装板 STEP 内容相同，保留京能源目录的独立分类身份。",
+      "path": "附件模型/024_JK安装板/JK安装板.STEP",
+      "gitBlob": "6f258b19f2e20bb6e5e4ed4c12f56f7972aa7112",
+      "sha256": "204e08575cf662d97e616f5d626e0e93057eeee4b7d9a69b168a69290a63cef7",
+      "size": 84623
+    },
+    {
+      "id": "jn-att-025",
+      "code": "JN-ATT-025",
+      "name": "玻璃门",
+      "kind": "mesh",
+      "version": 1,
+      "categoryName": "门与隔板",
+      "aliases": [],
+      "path": "附件模型/025_玻璃门/玻璃门.blend",
+      "gitBlob": "cb8c5d48e91d8b19611a470a090e8d8c5ab5ea07",
+      "sha256": "76408471483b5efcf93788063591c133ad596c3bd5ccc8bb4b3e6b290601cc61",
+      "size": 370878
+    },
+    {
+      "id": "jn-att-026",
+      "code": "JN-ATT-026",
+      "name": "壁挂件",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "aliases": [],
+      "path": "附件模型/026_壁挂件/壁挂件.STEP",
+      "gitBlob": "b81e64ee2c32a351951726290e1eeee44af04a44",
+      "sha256": "b90d876a4f8d91dd9ddaf5f20cbe38b60c8442b17c2827a8c2b6cfa8d43054a8",
+      "size": 170345
+    },
+    {
+      "id": "jn-att-027",
+      "code": "JN-ATT-027",
+      "name": "重型壁挂件",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "aliases": [],
+      "path": "附件模型/027_重型壁挂件/重型壁挂件.STEP",
+      "gitBlob": "449866bd52f51c882a8b1a1d53cbc9e88a9b966f",
+      "sha256": "03a7e8c5133acc0d18928fcece296dafeccce5555d96d4ed2a211caa61a55291",
+      "size": 132827
+    },
+    {
+      "id": "jn-att-028-2472-000",
+      "code": "JN-ATT-028-2472.000",
+      "name": "防雨顶",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "通风与防护",
+      "catalogSpecification": "不锈钢 · 2472.000",
+      "aliases": [
+        "防雨顶_不锈钢_2472.000",
+        "2472.000"
+      ],
+      "path": "附件模型/028_防雨顶/防雨顶_不锈钢_2472.000.STEP",
+      "gitBlob": "23d2b8910aa236125c8c4cabb8def9a1fc2fe6e9",
+      "sha256": "89e941351824b5b2985222f99dd3f57e3dc16cfb9714176f1ba529ad18aec01b",
+      "size": 213175
+    },
+    {
+      "id": "jn-att-028-2501-500",
+      "code": "JN-ATT-028-2501.500",
+      "name": "防雨顶",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "通风与防护",
+      "catalogSpecification": "钢制 · 2501.500",
+      "aliases": [
+        "防雨顶_钢制_2501.500",
+        "2501.500"
+      ],
+      "path": "附件模型/028_防雨顶/防雨顶_钢制_2501.500.STEP",
+      "gitBlob": "d16c7499c5b9e4fad263b21d18231215b6765f3b",
+      "sha256": "35396441c124100a05a481802a10a7d38cf219f48be29544a2cff702340dbe2e",
+      "size": 213181
+    },
+    {
+      "id": "jn-att-029",
+      "code": "JN-ATT-029",
+      "name": "无孔承板",
+      "kind": "mesh",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "aliases": [],
+      "path": "附件模型/029_无孔承板/无孔承板.blend",
+      "gitBlob": "04abbddee904391daa70ed15c2c4a9236425eb59",
+      "sha256": "087fa7f67aa501ee7160abd8d2c0a7e00f682c331353ec0f4f8c0e4340cbbc71",
+      "size": 146432
+    },
+    {
+      "id": "jn-att-030",
+      "code": "JN-ATT-030",
+      "name": "有孔承板",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "aliases": [],
+      "path": "附件模型/030_有孔承板/有孔承板.STEP",
+      "gitBlob": "eea7196504e6771789ec5458bdfa332a7243e148",
+      "sha256": "0ead0b29e198e3533ef24c8eef723bd3686344cbcf62b3f7a9cfa13d4b1eaf34",
+      "size": 2446248
+    },
+    {
+      "id": "jn-att-031-4638-600",
+      "code": "JN-ATT-031-4638.600",
+      "name": "电脑托盘",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "4638.600",
+      "aliases": [
+        "电脑托盘_4638.600",
+        "4638.600"
+      ],
+      "path": "附件模型/031_电脑托盘/电脑托盘_4638.600.STEP",
+      "gitBlob": "a8e40d53a10e7750b95a451d97914796338ee7a7",
+      "sha256": "9ac8ff2e354162d3530d4e2fe7ec31d3d73c0af9be130535eed070cd60422cb3",
+      "size": 520651
+    },
+    {
+      "id": "jn-att-031-4638-800",
+      "code": "JN-ATT-031-4638.800",
+      "name": "电脑托盘",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "catalogSpecification": "4638.800",
+      "aliases": [
+        "电脑托盘_4638.800",
+        "4638.800"
+      ],
+      "path": "附件模型/031_电脑托盘/电脑托盘_4638.800.STEP",
+      "gitBlob": "40cd7a90752381c1ce6e60b027badb2888b57f3f",
+      "sha256": "2203bc65abc1edd58bcb2979c2a1507e3cc668fbb663b50244066f1cd579079a",
+      "size": 520700
+    },
+    {
+      "id": "jn-att-032",
+      "code": "JN-ATT-032",
+      "name": "通风顶罩",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "通风与防护",
+      "aliases": [],
+      "path": "附件模型/032_通风顶罩/通风顶罩.STEP",
+      "gitBlob": "e1efcfae2c505e8307c6698f72a1ad595fdbf190",
+      "sha256": "21dccc11eb91e1274835aac8094cd6a217fbb79d9c7569f5b45c889749f612e9",
+      "size": 902401
+    },
+    {
+      "id": "jn-att-033",
+      "code": "JN-ATT-033",
+      "name": "门限位器",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "连接与固定",
+      "aliases": [],
+      "path": "附件模型/033_门限位器/门限位器.STEP",
+      "gitBlob": "e337ae7b3cf513df05c4277afa04e648eddaf978",
+      "sha256": "e79ffa38bff2bf5a84a10fdf237a28debb531bfcdfd42bc5fc8664782a3fde14",
+      "size": 732206
+    },
+    {
+      "id": "jn-att-034",
+      "code": "JN-ATT-034",
+      "name": "填充安装板",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "柜内安装",
+      "aliases": [],
+      "path": "附件模型/034_填充安装板/填充安装板.STEP",
+      "gitBlob": "22fb6b4e800727d389dc3ebee1fd7ca578ca2321",
+      "sha256": "9145b8e86465d36758ee4e798a23a7717902e2ae235bbc9f5d7049e4ab0d4617",
+      "size": 15877
+    },
+    {
+      "id": "jn-att-036-silver",
+      "code": "JN-ATT-036-SILVER",
+      "name": "接地线 · 编织带",
+      "kind": "mesh",
+      "version": 1,
+      "categoryName": "电气与布线",
+      "catalogSpecification": "银色",
+      "previewTriangleLimit": 100000,
+      "reviewNote": "页面使用轻量三维预览，源文件保留完整铜丝几何。",
+      "aliases": [
+        "接地线-编织带-黄绿线_银色",
+        "SILVER"
+      ],
+      "path": "附件模型/036_接地线-编织带-黄绿线/接地线-编织带-黄绿线_银色.blend",
+      "gitBlob": "7db83e5929de04356cd8fb137eaa0e006acfffac",
+      "sha256": "1fefe86a16fd300e30ed7f43c83c7396cfc15697e013ea3f62122355a83ae816",
+      "size": 69992810
+    },
+    {
+      "id": "jn-att-036-green-yellow",
+      "code": "JN-ATT-036-GREEN-YELLOW",
+      "name": "接地线 · 编织带",
+      "kind": "mesh",
+      "version": 1,
+      "categoryName": "电气与布线",
+      "catalogSpecification": "黄绿双色",
+      "previewTriangleLimit": 100000,
+      "reviewNote": "页面使用轻量三维预览，源文件保留完整铜丝几何。",
+      "aliases": [
+        "接地线-编织带-黄绿线_黄绿双色",
+        "GREEN-YELLOW"
+      ],
+      "path": "附件模型/036_接地线-编织带-黄绿线/接地线-编织带-黄绿线_黄绿双色.blend",
+      "gitBlob": "74cc79793c16abcd53c7029c81b552aa83e39047",
+      "sha256": "e6974a0e8eb54276842df0bd20e5f2689e291178971e294403f44380ea503345",
+      "size": 70016384
+    },
+    {
+      "id": "jn-att-037-gd-100-f-peu",
+      "code": "JN-ATT-037-GD-100-F-PEU",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-100-F-PEU",
+      "aliases": [
+        "福马轮_GD-100-F-PEU_参考",
+        "GD-100-F-PEU"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-100-F-PEU_参考.STP",
+      "gitBlob": "2a45b12289a3aa5b2de0514d62b561eb0289ec9f",
+      "sha256": "1c84be41c6b03f48bbeb2887be8c13d901eb925bf76c75fcd811d3c1ca6084ad",
+      "size": 10005570
+    },
+    {
+      "id": "jn-att-037-gd-100-f-pus",
+      "code": "JN-ATT-037-GD-100-F-PUS",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-100-F-PUS",
+      "aliases": [
+        "福马轮_GD-100-F-PUS_参考",
+        "GD-100-F-PUS"
+      ],
+      "reviewNote": "两种源型号的 STEP 内容相同，供货规格和实际尺寸待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-100-F-PUS_参考.STP",
+      "gitBlob": "5e6183643bcb6700c50764b8bf4b97fe233cfa50",
+      "sha256": "f072454533c45873362660461560a9e80efb68753ba3f716cd6e3ff2c4e04276",
+      "size": 10029287
+    },
+    {
+      "id": "jn-att-037-gd-100-f",
+      "code": "JN-ATT-037-GD-100-F",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-100-F",
+      "aliases": [
+        "福马轮_GD-100-F_参考",
+        "GD-100-F"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-100-F_参考.STP",
+      "gitBlob": "f9e634edc54d40af94078a7468a3245f273af2b2",
+      "sha256": "ae0af514bf1db9618146b6c64e7275543adfd086805dcf6c3cc2e156b9837659",
+      "size": 10093278
+    },
+    {
+      "id": "jn-att-037-gd-120-f-peu",
+      "code": "JN-ATT-037-GD-120-F-PEU",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-120-F-PEU",
+      "aliases": [
+        "福马轮_GD-120-F-PEU_参考",
+        "GD-120-F-PEU"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-120-F-PEU_参考.STP",
+      "gitBlob": "698c461353ed8d5fd9f4be8f58ff7b5595b1f8fa",
+      "sha256": "2d244705dfa76ab22ddd6a25fce35129e4d55d2dce6d1a3785379f392777e8a6",
+      "size": 5606651
+    },
+    {
+      "id": "jn-att-037-gd-120-f-pus",
+      "code": "JN-ATT-037-GD-120-F-PUS",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-120-F-PUS",
+      "aliases": [
+        "福马轮_GD-120-F-PUS_参考",
+        "GD-120-F-PUS"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-120-F-PUS_参考.STP",
+      "gitBlob": "84b59994b23e36a7756576d41ab1703d52dcffba",
+      "sha256": "eb8b264f1fcfc58bd10909b68a9ac97df8cee8859563014f1cca806beb29d0a9",
+      "size": 5615302
+    },
+    {
+      "id": "jn-att-037-gd-120-f",
+      "code": "JN-ATT-037-GD-120-F",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-120-F",
+      "aliases": [
+        "福马轮_GD-120-F_参考",
+        "GD-120-F"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-120-F_参考.STP",
+      "gitBlob": "afbe1894e5219926118aec80c8c6898e2c1f1c7c",
+      "sha256": "6c99aa387ef1a379577ab4fb34df9748660eb28b61662ef53da0a069f32dda30",
+      "size": 5892590
+    },
+    {
+      "id": "jn-att-037-gd-150-f",
+      "code": "JN-ATT-037-GD-150-F",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-150-F",
+      "aliases": [
+        "福马轮_GD-150-F_参考",
+        "GD-150-F"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-150-F_参考.STP",
+      "gitBlob": "c9b2e984c7615e82fd5dd2fd45e9ffb3dcc7d0d6",
+      "sha256": "ce547c38ad4d37147bd29c77450c3e6b0bb53e991aeaa2492f6905993e29dc2e",
+      "size": 2822481
+    },
+    {
+      "id": "jn-att-037-gd-40-f",
+      "code": "JN-ATT-037-GD-40-F",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-40-F",
+      "aliases": [
+        "福马轮_GD-40-F_参考",
+        "GD-40-F"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-40-F_参考.STP",
+      "gitBlob": "99a4c75492dec3b1844fab669e07863f94b6dfad",
+      "sha256": "ec91d6707b1a0aa177f23864416dc43130a4678ab7e6c2ddccf2046dd970e00b",
+      "size": 5866879
+    },
+    {
+      "id": "jn-att-037-gd-60-f-peu",
+      "code": "JN-ATT-037-GD-60-F-PEU",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-60-F-PEU",
+      "aliases": [
+        "福马轮_GD-60-F-PEU_参考",
+        "GD-60-F-PEU"
+      ],
+      "reviewNote": "参考 STEP 的实体校验未通过，按原曲面生成预览，供货规格和安装位置待核对。",
+      "surfacePreview": true,
+      "path": "附件模型/037_福马轮/福马轮_GD-60-F-PEU_参考.STP",
+      "gitBlob": "ccfaebcdf26ee7891a9b284d0d7d6c1da37d6937",
+      "sha256": "da4fb7b535f12e2f2061311d4623a4c1c639bf277b9cc71481d3b8c9b21ef148",
+      "size": 4737401
+    },
+    {
+      "id": "jn-att-037-gd-60-f-pus",
+      "code": "JN-ATT-037-GD-60-F-PUS",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-60-F-PUS",
+      "aliases": [
+        "福马轮_GD-60-F-PUS_参考",
+        "GD-60-F-PUS"
+      ],
+      "reviewNote": "两种源型号的 STEP 内容相同，供货规格和实际尺寸待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-60-F-PUS_参考.STP",
+      "gitBlob": "5e6183643bcb6700c50764b8bf4b97fe233cfa50",
+      "sha256": "f072454533c45873362660461560a9e80efb68753ba3f716cd6e3ff2c4e04276",
+      "size": 10029287
+    },
+    {
+      "id": "jn-att-037-gd-60-f",
+      "code": "JN-ATT-037-GD-60-F",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-60-F",
+      "aliases": [
+        "福马轮_GD-60-F_参考",
+        "GD-60-F"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-60-F_参考.STP",
+      "gitBlob": "b6c61ce3a5624f73caae08ed0d1ba5ed169b7a42",
+      "sha256": "6bbf8e5d7339f4574c95f08b4f4423d638b63f5e45e7b05263e37f42426cb34e",
+      "size": 4658907
+    },
+    {
+      "id": "jn-att-037-gd-80-f",
+      "code": "JN-ATT-037-GD-80-F",
+      "name": "福马轮",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "挂装与移动",
+      "catalogSpecification": "GD-80-F",
+      "aliases": [
+        "福马轮_GD-80-F_参考",
+        "GD-80-F"
+      ],
+      "reviewNote": "源文件为参考模型，供货规格和安装位置待核对。",
+      "path": "附件模型/037_福马轮/福马轮_GD-80-F_参考.STP",
+      "gitBlob": "b49e6dfd8c8658fc158df0cd2d4d60ccb31d19ea",
+      "sha256": "894df27442fd69136da65c220df6305402bf99414efc43ab70bafb5b9e15f89d",
+      "size": 7636783
+    },
+    {
+      "id": "jn-att-047",
+      "code": "JN-ATT-047",
+      "name": "侧门",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "门与隔板",
+      "aliases": [],
+      "path": "附件模型/047_侧门/侧门.STEP",
+      "gitBlob": "a0ff61f566a7fbbefb03cffbf13d7fe32c11f109",
+      "sha256": "329d072ae509303b09d2f3a37f94107a14b2a56c651655b0d980e825340f72e7",
+      "size": 506904
+    },
+    {
+      "id": "jn-att-048",
+      "code": "JN-ATT-048",
+      "name": "隔板",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "门与隔板",
+      "aliases": [],
+      "path": "附件模型/048_隔板/隔板.STEP",
+      "gitBlob": "be2113030f4fec8196c234df67ed7b3c79d6b271",
+      "sha256": "bd4dfbd8f13a3c5d5e4d59fe803ece7ccf1f4f84c00fc6cf0bb2d3484f6a4e5e",
+      "size": 34302
+    },
+    {
+      "id": "jn-att-049",
+      "code": "JN-ATT-049",
+      "name": "铜排",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "电气与布线",
+      "aliases": [],
+      "path": "附件模型/049_铜排/铜排.STEP",
+      "gitBlob": "8b2233e82523f92fc0e6b2c4762a4849d2191653",
+      "sha256": "84bca606a99ac04ae7e67e65b22b2df241340b161821e25d45487cd3247dee6e",
+      "size": 809016
+    },
+    {
+      "id": "jn-att-050",
+      "code": "JN-ATT-050",
+      "name": "门加强筋",
+      "kind": "step",
+      "version": 1,
+      "categoryName": "门与隔板",
+      "aliases": [],
+      "path": "附件模型/050_门加强筋/门加强筋.STEP",
+      "gitBlob": "856cba487137aab4697c6df4a6e0ecc66b4b1575",
+      "sha256": "8e32d34a39d66421b53be2657a7ee436254a1f4f957228864d3a79e470d8a136",
+      "size": 3301882
+    }
+  ],
+  "excluded": [
+    {
+      "path": "附件模型/007_固定底座/固定底座.STEP",
+      "gitBlob": "70c8989e2729569770f7f4a2e7e9c5540a4979ff",
+      "code": "JN-FIXED-BASE",
+      "reason": "附件价格库已有相同来源模型",
+      "reuse": "accessory",
+      "sha256": "729c8f61bce3424784bd9d025d00fb661a59cd36b6f911ec6c0fba186d00d166",
+      "size": 1551598
+    },
+    {
+      "path": "附件模型/020_吊环/吊环.STEP",
+      "gitBlob": "e0eb4d426dad58eaf8265d87179438b387697ade",
+      "code": "JN-AE-EYE-BOLT",
+      "reason": "辅料库已有相同来源模型",
+      "reuse": "auxiliary",
+      "sha256": "421c9484916e4912626329d82a8da47067a6894858f684ded84a89c52ffa1243",
+      "size": 170262
+    },
+    {
+      "path": "附件模型/023_内门/铰链.STEP",
+      "gitBlob": "c9f9665a09214f7e8ada4ff13ed80d54f4378dcc",
+      "code": "JN-ATT-014",
+      "reason": "与独立铰链组件同一源文件，内门按总成预览",
+      "sha256": "3815fb95d5db006dfa910780eeed98962b5230b7779e95d23b255b6cde55be0a",
+      "size": 147997
+    },
+    {
+      "path": "附件模型/036_接地线-编织带-黄绿线/接地线-编织带-黄绿线_基础几何_未含独立铜丝.STEP",
+      "gitBlob": "ef588fb45b8884e9a2f0fd080f3d2e1c23e40201",
+      "reason": "两个颜色规格共用的基础几何，目录使用各自完整 Blender 模型",
+      "sha256": "896716db01c1ee639e180e476f499dc630055673d5452462dc159a83f976f24d",
+      "size": 66266
+    }
+  ]
+}

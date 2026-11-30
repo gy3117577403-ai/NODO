@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="nodo_draw.Workbench" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click=&quot;() => this.apply('generate')&quot;]" position="attributes">
+            <attribute name="t-if">!this.showFiles() &amp;&amp; !this.lockTrial()</attribute>
+        </xpath>
+        <xpath expr="//div[@aria-label='工作台视图']" position="attributes">
+            <attribute name="t-if">!this.lockTrial()</attribute>
+        </xpath>
+        <xpath expr="//div[@aria-label='设计视口']" position="attributes">
+            <attribute name="t-if">!this.showFiles() &amp;&amp; !this.lockTrial()</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-inspector-bar')]" position="attributes">
+            <attribute name="t-if">!this.lockTrial()</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-fields')][@t-if=&quot;!this.panelHidden() &amp;&amp; this.tab()==='cabinet'&quot;]" position="attributes">
+            <attribute name="t-if">!this.lockTrial() &amp;&amp; !this.panelHidden() &amp;&amp; this.tab()==='cabinet'</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-inspector-bar')]" position="after">
+            <section t-if="this.lockTrial()" class="nd-lock-trial-panel" aria-label="右门锁具试装">
+                <t t-set="trial" t-value="this.lockTrial()"/>
+                <t t-set="pose" t-value="this.trialPose()"/>
+                <t t-set="offset" t-value="!!trial.work_offset"/>
+                <t t-set="canOpen" t-value="trial.height===801 || offset"/>
+                <header>
+                    <h2><t t-out="trial.lock"/> 右门试装</h2>
+                    <small>柜高 <t t-out="trial.height"/> mm · <t t-out="offset ? '锁舌进深版' : '核对版'"/></small>
+                </header>
+                <p class="nd-lock-trial-result" t-att-class="{'is-conflict':trial.engaged_volume &gt; 0 || trial.sweep?.collisions.length}"
+                   role="status" t-out="trial.result"/>
+                <dl t-if="offset" class="nd-lock-trial-facts">
+                    <div><dt>原锁位方孔</dt><dd t-out="trial.hole.join(' × ') + ' mm'"/></div>
+                    <div><dt>工作面向柜内</dt><dd t-out="'+' + trial.work_offset.toFixed(1) + ' mm'"/></div>
+                    <div><dt>闭门解锁最小净距</dt><dd t-out="trial.key_minimum.toFixed(2) + ' mm'"/></div>
+                    <div><dt>锁定拉门空行程</dt><dd t-out="trial.pull_travel.toFixed(2) + ' mm'"/></div>
+                    <div><dt>开关门锁舌最小净距</dt><dd t-out="trial.sweep.minimum.gap.toFixed(2) + ' mm'"/></div>
+                </dl>
+                <dl t-elif="trial.height===800" class="nd-lock-trial-facts">
+                    <div><dt>原锁位方孔</dt><dd t-out="trial.hole.join(' × ') + ' mm'"/></div>
+                    <div><dt>距中缝边</dt><dd>35 mm</dd></div>
+                    <div><dt>锁舌越过右门边</dt><dd t-out="trial.projected_past_edge + ' mm'"/></div>
+                    <div><dt>锁定位置重叠</dt><dd t-out="trial.engaged_volume.toFixed(2) + ' mm³'"/></div>
+                    <div><dt>进深方向重叠</dt><dd t-out="trial.interference_depth.toFixed(2) + ' mm'"/></div>
+                </dl>
+                <dl t-else="" class="nd-lock-trial-facts">
+                    <div><dt>暂定收杆行程</dt><dd t-out="trial.stroke + ' mm'"/></div>
+                    <div><dt>锁定穿入量</dt><dd t-out="trial.insertion + ' mm'"/></div>
+                    <div><dt>解锁后退出净距</dt><dd t-out="trial.release_gap + ' mm'"/></div>
+                    <div><dt>开门抽样</dt><dd t-out="trial.sweep.samples + ' 个角度'"/></div>
+                    <div><dt>抽样最小净距</dt><dd t-out="trial.sweep.minimum.gap.toFixed(2) + ' mm'"/></div>
+                </dl>
+                <div class="nd-lock-trial-controls" role="group" aria-label="试装姿态">
+                    <button type="button" t-att-aria-pressed="!pose.released &amp;&amp; !pose.angle?'true':'false'" t-on-click="() => this.setTrialPosition(false,0)">关门锁定</button>
+                    <button t-if="offset" type="button" t-att-aria-pressed="!pose.released &amp;&amp; !!pose.angle?'true':'false'"
+                        t-on-click="() => this.setTrialPosition(false,trial.pull_angle)">拉门承力</button>
+                    <button type="button" t-att-aria-pressed="pose.released &amp;&amp; !pose.angle?'true':'false'"
+                        t-on-click="() => this.setTrialPosition(true,0)" t-out="offset ? '解锁 90°' : '关门解锁'"/>
+                    <button t-if="canOpen" type="button" t-att-aria-pressed="pose.angle===90?'true':'false'"
+                        t-on-click="() => this.setTrialPosition(true,90)">开到 90°</button>
+                </div>
+                <label t-if="canOpen" class="nd-lock-trial-angle">
+                    <span>右门角度</span><output t-out="(pose.released ? pose.angle.toString() : pose.angle.toFixed(pose.angle ? 2 : 0)) + '°'"/>
+                    <input type="range" min="0" max="90" step="1" aria-label="右门角度" t-att-value="pose.released ? pose.angle : 0"
+                        t-on-input="ev => this.slideTrialDoor(ev.target.value)"/>
+                </label>
+                <div t-if="trial.height===801" class="nd-lock-trial-legend" aria-label="机构颜色">
+                    <span class="rod">锁杆</span><span class="guide">导向座</span><span class="keeper">固定扣座</span>
+                </div>
+                <ul class="nd-lock-trial-pending">
+                    <li t-foreach="trial.pending" t-as="item" t-key="item" t-out="item"/>
+                </ul>
+                <footer>
+                    <button type="button" t-on-click="this.toggleTrialInspection" t-out="pose.inspection?'查看整柜':'观察机构'"/>
+                    <button t-if="trial.height===800" type="button" t-att-aria-pressed="pose.inspection==='hole'?'true':'false'"
+                        t-on-click="this.toggleTrialHole">看方孔</button>
+                    <button type="button" t-on-click="this.fitView">复位视角</button>
+                </footer>
+            </section>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-vtools')][@t-if='visual']" position="attributes">
+            <attribute name="t-if">visual &amp;&amp; !this.lockTrial()</attribute>
+        </xpath>
+    </t>
+</templates>

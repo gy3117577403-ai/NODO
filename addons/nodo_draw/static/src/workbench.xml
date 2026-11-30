@@ -331,18 +331,24 @@
                               selectFace="face => this.selectAccessoryFace(face)" apply="() => this.applyAccessoryPicker()"
                               cancel="() => this.closeAccessoryPicker()"/>
             <t t-else="">
+            <t t-set="lines" t-value="this.assemblyLines()"/>
             <div class="nd-assembly-head nd-between">
                 <h3>装配清单 <small>每台</small></h3>
                 <button type="button" class="nd-inspector-toggle" aria-label="关闭装配" title="关闭装配" t-on-click="this.openAssembly">×</button>
             </div>
             <div class="nd-fields">
-                <small t-if="!doc.bom.lines.length">此柜体尚无附件。</small>
-                <div class="nd-match" t-foreach="doc.bom.lines" t-as="line" t-key="line_index"
+                <small t-if="!lines.length">此柜体尚无附件。</small>
+                <div class="nd-match" t-foreach="lines" t-as="line" t-key="line_index"
                      role="group" t-att-aria-label="'第'+(line_index+1)+'行 '+line.code">
                     <t t-set="row" t-value="this.rowInfo(line_index)"/>
                     <t t-set="positions" t-value="this.assemblyPositions(line_index,row,line)"/>
-                    <div class="nd-between"><strong><t t-out="line.code"/> × <t t-out="line.quantity"/></strong><span class="nd-tag" t-out="row.status"/></div>
-                    <button type="button" class="nd-accessory-choice" t-on-click="() => this.chooseAccessory(line_index)"
+                    <div class="nd-between"><strong><t t-out="line.code"/> × <t t-out="line.quantity"/> <t t-out="line.unit_label"/></strong><span class="nd-tag" t-out="row.status"/></div>
+                    <div t-if="line.quote_specification" class="nd-assembly-quote-part">
+                        <b t-out="line.name"/><small><t t-out="line.quote_specification"/>
+                            <t t-if="line.model_version"> · V<t t-out="line.model_version.toString().padStart(2, '0')"/></t>
+                        </small>
+                    </div>
+                    <button t-else="" type="button" class="nd-accessory-choice" t-on-click="() => this.chooseAccessory(line_index)"
                             t-att-aria-label="'第'+(line_index+1)+'行从附件库选用'">
                         <span t-out="row.model?.name || '从附件库选用'"/><i class="fa fa-search" aria-hidden="true"/>
                     </button>
@@ -368,7 +374,7 @@
                     </details>
                 </div>
             </div>
-            <div class="nd-assembly-actions" t-if="doc.bom.lines.length">
+            <div class="nd-assembly-actions" t-if="lines.length">
                 <t t-set="preview" t-value="this.assemblyPreview()"/>
                 <div t-if="preview?.error || preview?.issues?.length" class="nd-assembly-error" role="alert" t-out="preview.error || preview.issues.join(' · ')"/>
                 <small t-elif="preview?.mesh" role="status">装配预览校核通过</small>

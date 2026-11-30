@@ -1,0 +1,182 @@
+.nd-handoff-form {
+    .o_form_sheet_bg > .o_form_sheet { max-width: none; }
+
+    .nd-handoff-header, .nd-handoff-card-title, .nd-handoff-source, .nd-handoff-revision {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+    }
+
+    .nd-handoff-header {
+        justify-content: space-between;
+        margin-bottom: .9rem;
+
+        .oe_title { width: auto; min-width: 220px; }
+        h1 { margin: 0; font-size: 1.65rem; font-weight: 650; }
+        .nd-handoff-source { margin-top: .25rem; color: #46635d; }
+        .nd-handoff-meta {
+            display: grid;
+            grid-template-columns: max-content minmax(115px, auto) max-content minmax(100px, auto);
+            align-items: baseline;
+            gap: .35rem .85rem;
+
+            label { color: #57736a; font-weight: 500; }
+        }
+    }
+
+    .nd-handoff-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+    }
+
+    .nd-handoff-grid > section {
+        overflow: hidden;
+        border: 1px solid #d9e4df;
+        border-radius: .5rem;
+        background: #fff;
+    }
+
+    .nd-handoff-card-title {
+        justify-content: space-between;
+        padding: .65rem .85rem;
+        background: #f5f8f6;
+        border-bottom: 1px solid #dce6e1;
+    }
+
+    h2 { margin: 0; font-size: .93rem; font-weight: 650; color: #193b32; }
+    .nd-handoff-revision { color: #46635d; font-size: .82rem; margin-top: .12rem; }
+    .nd-handoff-grid .o_field_widget, .nd-handoff-header .o_field_widget { margin-bottom: 0; }
+    .nd-handoff-quantity { font-weight: 650; color: #204f42; white-space: nowrap; }
+    .o_pdfview_iframe { width: 100%; height: 61vh; min-height: 350px; max-height: 760px; border: 0; display: block; }
+    .nd-handoff-empty { display: grid; place-items: center; min-height: 18rem; color: #537068; background: #f2f6f4; }
+
+    .nd-handoff-facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: .7rem .85rem;
+        gap: .55rem 1rem;
+        margin: 0;
+
+        dt { font-size: .76rem; font-weight: 500; color: #57736a; }
+        dd { margin: .1rem 0 0; font-size: .93rem; font-weight: 640; }
+    }
+
+    .nd-handoff-requirements, .nd-handoff-options {
+        border-top: 1px solid #e2e9e5;
+        padding: .65rem .85rem 0;
+
+        h2 { margin-bottom: .45rem; }
+    }
+
+    .nd-handoff-requirements { padding-bottom: .65rem; }
+    .nd-handoff-items {
+        font-size: .8rem;
+        margin-bottom: .65rem;
+
+        th { font-weight: 600; color: #4b665d; background: #f5f8f6; white-space: nowrap; }
+        th, td { padding: .28rem .4rem; }
+        th:nth-child(2), th:nth-child(3) { width: 3.45rem; }
+        td { vertical-align: middle; }
+        td:nth-child(2), td:nth-child(3) { white-space: nowrap; }
+        small { display: block; color: #57736a; }
+        .nd-handoff-review { color: #805009; font-weight: 620; }
+    }
+
+    .nd-handoff-alert {
+        padding: .5rem .75rem;
+        margin-bottom: .8rem;
+        > div { display: flex; gap: .65rem; }
+        strong { white-space: nowrap; }
+        .o_field_widget { margin-bottom: 0; }
+    }
+
+    .nd-handoff-trace { margin-top: .85rem; }
+    .nd-handoff-history {
+        margin: 0;
+        padding-inline-start: 1.25rem;
+        li { margin-bottom: .55rem; }
+        small { color: #57736a; margin-inline-start: .7rem; }
+        p { margin: 0; }
+    }
+
+    @media (max-width: 980px) {
+        .nd-handoff-header { align-items: flex-start; flex-direction: column; }
+        .nd-handoff-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 530px) {
+        .nd-handoff-header .nd-handoff-meta { grid-template-columns: max-content minmax(0, 1fr); }
+    }
+}
+
+.nd-handoff-quote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    margin-top: .7rem;
+    padding-top: .7rem;
+    border-top: 1px solid #dce6e1;
+}
+
+.nd-order-release-form {
+    .nd-release-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1rem;
+
+        .oe_title { width: auto; }
+        h1 { margin: 0 0 .3rem; font-size: 1.65rem; font-weight: 650; }
+    }
+
+    .nd-release-meta {
+        display: grid;
+        grid-template-columns: max-content minmax(95px, auto) max-content minmax(95px, auto);
+        align-items: center;
+        gap: .35rem .7rem;
+
+        label { color: #57736a; font-weight: 500; }
+        .o_field_widget { margin: 0; }
+    }
+
+    .nd-release-title-version {
+        display: inline-flex;
+        gap: .35rem;
+        align-items: center;
+        padding: .2rem .5rem;
+        border-radius: .25rem;
+        background: #e6f1ec;
+        color: #204f42;
+        font-weight: 650;
+        white-space: nowrap;
+
+        .o_field_widget { margin: 0; }
+    }
+
+    .nd-release-status {
+        display: flex;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: .45rem .8rem;
+        margin-bottom: .85rem;
+
+        .o_field_widget { margin: 0; }
+    }
+
+    .o_list_table td[name="criterion"], .o_list_table td[name="evidence"] {
+        white-space: normal;
+        min-width: 12rem;
+        line-height: 1.45;
+    }
+
+    .o_list_table td[name="name"], .o_list_table td[name="verdict"] { white-space: nowrap; }
+
+    @media (max-width: 840px) {
+        .nd-release-header { align-items: start; flex-direction: column; }
+    }
+}

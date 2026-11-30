@@ -23,6 +23,8 @@
                 <field name="nodo_can_edit_selection" invisible="1"/>
                 <field name="nodo_can_edit_costs" invisible="1"/>
                 <field name="nodo_can_record_acceptance" invisible="1"/>
+                <field name="nodo_customer_feedback" invisible="1"/>
+                <field name="nodo_agreement_state" invisible="1"/>
                 <field name="nodo_quote_ready" invisible="1"/>
                 <field name="drawing_recognition_pending" invisible="1"/>
                 <field name="drawing_recognition_version" invisible="1"/>
@@ -33,10 +35,12 @@
                 <button name="action_nodo_quote_pdf" string="客户 PDF" type="object" invisible="not nodo_contract or (nodo_quote_stage not in ('approved','sent','accepted','sale'))"/>
                 <button name="action_nodo_quote_excel" string="客户 Excel" type="object" invisible="not nodo_contract or (nodo_quote_stage not in ('approved','sent','accepted','sale'))"/>
                 <button name="action_nodo_mark_sent" string="登记已发出" type="object" groups="nodo_base.group_role_sales,base.group_system" invisible="not nodo_contract or (nodo_quote_stage != 'approved')" confirm="确认当前批准版本已实际发送给客户？"/>
-                <button name="action_nodo_accept" string="登记客户确认" type="object" class="oe_highlight" groups="nodo_base.group_role_sales,base.group_system" invisible="not nodo_contract or (nodo_quote_stage != 'sent')"/>
-                <button name="action_confirm" string="确认销售订单" type="object" class="oe_highlight" groups="nodo_base.group_role_approval,base.group_system" invisible="not nodo_contract or (nodo_quote_stage != 'accepted')"/>
+                <button name="action_nodo_accept" string="登记客户确认" type="object" class="oe_highlight" groups="nodo_base.group_role_sales,base.group_system" invisible="not nodo_can_record_acceptance"/>
+                <button name="action_nodo_generate_agreement" string="生成合同" type="object" groups="nodo_base.group_role_sales,nodo_base.group_role_approval,base.group_system" invisible="not nodo_contract or nodo_quote_stage != 'accepted' or nodo_agreement_id"/>
+                <button name="action_nodo_open_agreement" string="查看合同" type="object" invisible="not nodo_contract or not nodo_agreement_id"/>
+                <button name="action_confirm" string="确认销售订单" type="object" class="oe_highlight" groups="nodo_base.group_role_approval,base.group_system" invisible="not nodo_contract or nodo_quote_stage != 'accepted' or nodo_agreement_state != 'signed'"/>
                 <button name="action_nodo_return_selection" string="撤回到选型" type="object" groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,base.group_system" invisible="not nodo_contract or (nodo_quote_stage != 'costing')"/>
-                <button name="action_nodo_return_selection" string="退回并重新选型" type="object" groups="nodo_base.group_role_approval,base.group_system" invisible="not nodo_contract or (nodo_quote_stage not in ('approval','approved','sent','accepted'))" confirm="确认退回当前版本？历史版本会保留，新报价需重新核算及批准。"/>
+                <button name="action_nodo_return_selection" string="退回并重新选型" type="object" groups="nodo_base.group_role_approval,base.group_system" invisible="not nodo_contract or nodo_customer_feedback == 'lost' or nodo_agreement_state in ('signed','confirmed') or (nodo_quote_stage not in ('approval','approved','sent','accepted'))" confirm="确认退回当前版本？历史版本会保留，新报价需重新核算及批准。"/>
                 <field name="nodo_quote_stage" widget="statusbar" invisible="not nodo_contract"/>
             </xpath>
             <xpath expr="//header/field[@name='state']" position="attributes">
@@ -95,9 +99,16 @@
                         <field name="commitment_date" string="交付日期" readonly="not nodo_can_edit_selection"/>
                         <field name="payment_term_id" readonly="not nodo_can_edit_selection"/>
                         <field name="nodo_version_number" invisible="not nodo_quote_ready"/>
+                        <field name="nodo_agreement_id" invisible="not nodo_agreement_id" options="{'no_open': True}"/>
+                        <field name="nodo_agreement_state" widget="badge" invisible="not nodo_agreement_id"
+                               decoration-warning="nodo_agreement_state in ('checking','review','to_sign')"
+                               decoration-success="nodo_agreement_state in ('signed','confirmed')"/>
                     </group>
                 </group>
-                <group string="客户确认" invisible="not nodo_contract or (nodo_quote_stage not in ('sent','accepted','sale'))">
+                <div class="alert alert-warning mb-3" role="status" invisible="not nodo_contract or nodo_customer_feedback != 'lost'">
+                    报价已登记失标。可在「客户跟进」查看失标原因。
+                </div>
+                <group string="客户确认" invisible="not nodo_contract or nodo_customer_feedback == 'lost' or (nodo_quote_stage not in ('sent','accepted','sale'))">
                     <field name="nodo_acceptance_note" placeholder="填写签回报价、邮件或其他客户确认记录。" readonly="not nodo_can_record_acceptance"/>
                 </group>
             </xpath>
@@ -129,7 +140,7 @@
                         <list>
                             <field name="name"/>
                             <field name="calculated_by"/>
-                            <field name="create_date"/>
+                            <field name="create_date" string="核算时间"/>
                             <field name="approved_by"/>
                             <field name="approved_at"/>
                             <field name="sent_at"/>
@@ -140,7 +151,7 @@
                                 <group>
                                     <field name="name"/>
                                     <field name="calculated_by"/>
-                                    <field name="create_date"/>
+                                    <field name="create_date" string="核算时间"/>
                                 </group>
                                 <group>
                                     <field name="approved_by"/>
@@ -164,7 +175,7 @@
                             <field name="nodo_specification"/>
                             <field name="product_uom_qty" string="台数"/>
                             <field name="product_uom_id" string="单位"/>
-                            <field name="price_unit" string="原报价单价"/>
+                            <field name="price_unit" string="折后单价"/>
                             <field name="price_subtotal" string="未税金额" column_invisible="parent.document_tax_mode == 'tax_included'"/>
                             <field name="price_total" string="含税金额" column_invisible="parent.document_tax_mode != 'tax_included'"/>
                         </list>
@@ -173,6 +184,22 @@
                         <field name="amount_untaxed" invisible="document_tax_mode == 'tax_included'"/>
                         <field name="amount_total" invisible="document_tax_mode != 'tax_included'"/>
                     </group>
+                </page>
+                <page name="nodo_agreements" string="合同记录" invisible="not nodo_contract or not nodo_agreement_ids"
+                      groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,base.group_system">
+                    <field name="nodo_agreement_ids" nolabel="1" readonly="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="name"/>
+                            <field name="source_reference"/>
+                            <field name="state" widget="badge" decoration-success="state in ('signed','confirmed')"
+                                   decoration-warning="state in ('checking','review','to_sign')"/>
+                            <field name="amount"/>
+                            <field name="currency_id" column_invisible="1"/>
+                            <field name="tax_mode"/>
+                            <field name="signing_date"/>
+                            <field name="confirmed_at"/>
+                        </list>
+                    </field>
                 </page>
             </xpath>
             <xpath expr="//page[@name='order_lines']" position="attributes">

@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_handoff_list" model="ir.ui.view">
+        <field name="name">nodo.mrp.handoff.list</field>
+        <field name="model">nodo.mrp.handoff</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0">
+                <field name="name"/>
+                <field name="quote_reference"/>
+                <field name="drawing_revision"/>
+                <field name="version"/>
+                <field name="latest_version"/>
+                <field name="stage" widget="badge" decoration-warning="stage in ('draft','setup','revision')" decoration-success="stage == 'active'"/>
+                <field name="production_name"/>
+                <field name="planned_on"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_handoff_form" model="ir.ui.view">
+        <field name="name">nodo.mrp.handoff.form</field>
+        <field name="model">nodo.mrp.handoff</field>
+        <field name="arch" type="xml">
+            <form string="生产交接" class="nd-production-handoff" create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_accept" string="接收生产批次" type="object" class="oe_highlight" invisible="intake_location_id"
+                            groups="nodo_base.group_role_production,base.group_system"/>
+                    <button name="action_review_process" string="核定工艺与备料" type="object" class="oe_highlight"
+                            invisible="not intake_location_id or has_production" groups="nodo_contract_draw.group_role_drawing_release,base.group_system"/>
+                    <button name="action_create_manufacturing" string="生成制造单与工单" type="object" class="oe_highlight"
+                            invisible="has_production or not reviewed_by" groups="nodo_base.group_role_production,base.group_system"/>
+                    <button name="action_preplan" string="保存预排" type="object" invisible="not has_production"
+                            groups="nodo_base.group_role_production,base.group_system"/>
+                    <button name="action_reassign_stock" string="刷新实料预留" type="object" invisible="not has_production"
+                            groups="nodo_base.group_role_production,base.group_system"/>
+                    <button name="action_reissue" string="按差异换发工单" type="object" class="oe_highlight" invisible="not can_reissue"
+                            groups="nodo_contract_draw.group_role_drawing_release,base.group_system"
+                            confirm="确认已核定安装板在制件处置并换发新版工单？"/>
+                    <field name="stage" widget="badge" decoration-warning="stage in ('draft','revision')" decoration-success="stage == 'active'"/>
+                    <field name="has_production" invisible="1"/>
+                    <field name="can_reissue" invisible="1"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="客户与工程来源">
+                            <field name="quote_reference"/>
+                            <field name="drawing_revision"/>
+                            <field name="version"/>
+                            <field name="latest_version"/>
+                            <field name="production_name" invisible="not has_production"/>
+                        </group>
+                        <group string="预排与备料">
+                            <field name="warehouse_id" readonly="intake_location_id" options="{'no_create': True, 'no_open': True}"
+                                   groups="nodo_base.group_role_production,base.group_system"/>
+                            <field name="intake_location_id" options="{'no_open': True}"/>
+                            <field name="ready_location_id" options="{'no_open': True}"/>
+                            <field name="planned_on" groups="nodo_base.group_role_production,base.group_system"/>
+                            <field name="planned_at" invisible="not planned_at"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning" role="status" invisible="not gate_note"><field name="gate_note" nolabel="1"/></div>
+                    <group string="改版处置" invisible="not has_production or (not gate_note and not change_note)">
+                        <field name="change_basis" invisible="not gate_note" groups="nodo_contract_draw.group_role_drawing_release,base.group_system"/>
+                        <field name="change_note" invisible="not change_note"/>
+                    </group>
+                    <notebook>
+                        <page name="orders" string="工单发放">
+                            <field name="job_ids" nolabel="1" readonly="1">
+                                <list create="0" delete="0" no_open="1" decoration-muted="status == 'retired'">
+                                    <field name="name"/>
+                                    <field name="part_name" optional="hide"/>
+                                    <field name="version"/>
+                                    <field name="status" widget="badge" decoration-danger="status in ('missing','hold')"
+                                           decoration-success="status in ('ready','issued','done')" decoration-info="status == 'running'"/>
+                                    <field name="block_note"/>
+                                    <field name="finished_qty"/>
+                                    <button name="action_open_execution" type="object" string="打开工单"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="receipts" string="分批收货与检验">
+                            <field name="intake_ids" nolabel="1" readonly="1">
+                                <list create="0" delete="0" no_open="1">
+                                    <field name="name"/>
+                                    <field name="product_id" options="{'no_open': True}"/>
+                                    <field name="quantity"/>
+                                    <field name="uom_id" options="{'no_open': True}"/>
+                                    <field name="lot_name" optional="show"/>
+                                    <field name="received_at"/>
+                                    <field name="state" widget="badge" decoration-warning="state == 'pending'"
+                                           decoration-success="state == 'passed'" decoration-danger="state == 'failed'"/>
+                                    <field name="checked_by" optional="hide"/>
+                                    <button name="action_open_intake" type="object" string="查看收料"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="process" string="工艺与排版">
+                            <group>
+                                <group>
+                                    <field name="template_id" readonly="has_production" options="{'no_create': True}"
+                                           domain="[('active','=',True),('nodo_frozen_handoff_id','=',False)]"
+                                           groups="nodo_base.group_role_production,base.group_system"/>
+                                    <field name="template_name" groups="nodo_base.group_role_engineering"/>
+                                    <field name="operator_id" readonly="has_production" options="{'no_create': True, 'no_open': True}"
+                                           groups="nodo_base.group_role_production,base.group_system"/>
+                                    <field name="layout_pdf" readonly="has_production" options="{'accepted_file_extensions': '.pdf'}"
+                                           groups="nodo_contract_draw.group_role_drawing_release,base.group_system"/>
+                                    <field name="layout_note" readonly="has_production" groups="nodo_contract_draw.group_role_drawing_release,base.group_system"/>
+                                </group>
+                                <group><field name="reviewed_by"/><field name="reviewed_at"/></group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_execution_list" model="ir.ui.view">
+        <field name="name">nodo.mrp.execution.list</field>
+        <field name="model">nodo.mrp.execution</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0">
+                <field name="order_reference"/><field name="name"/><field name="version"/>
+                <field name="status" widget="badge" decoration-danger="status in ('missing','hold','retired')"
+                       decoration-success="status in ('ready','issued','done')" decoration-info="status == 'running'"/>
+                <field name="block_note"/><field name="finished_qty"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_execution_form" model="ir.ui.view">
+        <field name="name">nodo.mrp.execution.form</field>
+        <field name="model">nodo.mrp.execution</field>
+        <field name="arch" type="xml">
+            <form string="车间工单" class="nd-production-job" create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_issue" string="下达工单" type="object" class="oe_highlight" invisible="not can_issue"/>
+                    <button name="action_start_work" string="开始／继续加工" type="object" class="oe_highlight" invisible="not can_start"/>
+                    <button name="action_report_finished" string="报完工" type="object" invisible="not can_report"/>
+                    <button name="action_download_pack" string="下载同版图纸和 BOM" type="object" invisible="not can_get_pack"/>
+                    <button name="action_archive_pack" string="下载原始工单档案" type="object"
+                            groups="nodo_base.group_role_production,nodo_base.group_role_engineering,base.group_system"/>
+                    <field name="status" widget="badge" decoration-danger="status in ('missing','hold','retired')"
+                           decoration-success="status in ('issued','done')" decoration-info="status == 'running'"/>
+                    <field name="can_issue" invisible="1"/><field name="can_start" invisible="1"/>
+                    <field name="can_report" invisible="1"/><field name="can_get_pack" invisible="1"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1><h6><field name="version"/></h6></div>
+                    <div class="alert alert-warning" role="status" invisible="not block_note"><field name="block_note" nolabel="1"/></div>
+                    <group>
+                        <group string="工单版次">
+                            <field name="order_reference"/><field name="quote_reference"/><field name="drawing_number"/>
+                            <field name="drawing_revision"/><field name="version"/>
+                            <field name="replaced_by_id" invisible="not replaced_by_id" options="{'no_open': True}"/>
+                        </group>
+                        <group string="车间执行">
+                            <field name="operator_id" options="{'no_open': True}"/><field name="scope"/>
+                            <field name="part_name" invisible="not part_name"/><field name="issued_at" invisible="not issued_at"/>
+                            <field name="finished_qty"/><field name="finished_at" invisible="not finished_at"/>
+                        </group>
+                    </group>
+                    <div class="nd-production-materials" invisible="not material_facts">
+                        <separator string="本工序领料"/>
+                        <field name="material_facts" nolabel="1" class="w-100"/>
+                    </div>
+                    <div class="nd-production-parts" invisible="not part_facts">
+                        <separator string="本工序自制件"/>
+                        <field name="part_facts" nolabel="1" class="w-100"/>
+                    </div>
+                    <group string="归档核对"><field name="archive_digest"/></group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_intake_list" model="ir.ui.view">
+        <field name="name">nodo.mrp.intake.list</field>
+        <field name="model">nodo.mrp.intake</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0"><field name="name"/><field name="product_id"/><field name="quantity"/>
+                <field name="uom_id"/><field name="lot_name"/><field name="received_at"/>
+                <field name="state" widget="badge" decoration-warning="state == 'pending'" decoration-success="state == 'passed'"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_intake_form" model="ir.ui.view">
+        <field name="name">nodo.mrp.intake.form</field>
+        <field name="model">nodo.mrp.intake</field>
+        <field name="arch" type="xml">
+            <form string="分批来料检验" class="nd-production-intake" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_accept_quality" string="合格放行" type="object" class="oe_highlight" invisible="state != 'pending'"
+                            groups="nodo_base.group_role_quality,nodo_contract_draw.group_role_drawing_release,base.group_system"/>
+                    <button name="action_reject_quality" string="不合格隔离" type="object" invisible="state != 'pending'"
+                            groups="nodo_base.group_role_quality,nodo_contract_draw.group_role_drawing_release,base.group_system"
+                            confirm="确认本收料明细为不合格并保留在隔离料位？"/>
+                    <field name="state" widget="badge" decoration-warning="state == 'pending'" decoration-success="state == 'passed'"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group><field name="handoff_id" options="{'no_open': True}"/><field name="product_id" options="{'no_open': True}"/>
+                            <field name="quantity"/><field name="uom_id" options="{'no_open': True}"/></group>
+                        <group><field name="lot_name"/><field name="received_at"/><field name="checked_by"/><field name="checked_at"/></group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_handoff" model="ir.actions.act_window">
+        <field name="name">生产交接</field><field name="res_model">nodo.mrp.handoff</field><field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_handoff_list"/><field name="path">production-handoffs</field>
+    </record>
+    <record id="action_shop_jobs" model="ir.actions.act_window">
+        <field name="name">车间工单</field><field name="res_model">nodo.mrp.execution</field><field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_execution_list"/><field name="path">workshop-jobs</field>
+    </record>
+    <record id="action_intake" model="ir.actions.act_window">
+        <field name="name">来料检验</field><field name="res_model">nodo.mrp.intake</field><field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_intake_list"/><field name="path">production-intakes</field>
+    </record>
+    <menuitem id="menu_handoff" name="生产交接" parent="mrp.menu_mrp_root" action="action_handoff" sequence="7"
+              groups="nodo_base.group_role_production,base.group_system"/>
+    <menuitem id="menu_workshop" name="车间" sequence="47" groups="nodo_base.group_role_operator,nodo_base.group_role_quality"/>
+    <menuitem id="menu_my_jobs" name="我的工单" parent="menu_workshop" action="action_shop_jobs" sequence="1"
+              groups="nodo_base.group_role_operator"/>
+    <menuitem id="menu_intakes" name="来料检验" parent="menu_workshop" action="action_intake" sequence="2"
+              groups="nodo_base.group_role_quality"/>
+</odoo>

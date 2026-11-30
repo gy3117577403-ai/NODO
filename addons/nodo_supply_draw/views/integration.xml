@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_release_procurement" model="ir.ui.view">
+        <field name="name">nodo.draw.order.release.procurement</field>
+        <field name="model">nodo.draw.order.release</field>
+        <field name="inherit_id" ref="nodo_contract_draw.view_order_release_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_next_release']" position="after">
+                <button name="action_transfer_purchase" string="移交采购" type="object" invisible="state != 'released'"
+                        groups="nodo_base.group_role_engineering,base.group_system"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_handoff_procurement" model="ir.ui.view">
+        <field name="name">nodo.contract.handoff.procurement</field>
+        <field name="model">nodo.contract.handoff</field>
+        <field name="inherit_id" ref="nodo_contract_draw.view_order_handoff_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_design']" position="after">
+                <button name="action_open_purchase_followup" string="采购跟进" type="object" invisible="state != 'accepted'"
+                        groups="nodo_base.group_role_engineering,base.group_system"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_purchase_collaboration_engineering" model="ir.ui.view">
+        <field name="name">purchase.order.collaboration.engineering</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="nodo_supply.purchase_collaboration_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_nodo_share_to_chat']" position="before">
+                <button name="action_engineering_purchase_source" type="object" string="查工程采购来源" invisible="not nodo_engineering_source_id"/>
+                <button name="action_cancel_engineering_draft" type="object" string="作废工程草稿"
+                        invisible="not nodo_engineering_source_id or not nodo_can_assign_technical or state != 'draft'"
+                        confirm="确认作废这张未下单的采购草稿？原始来源仍可查询。"/>
+            </xpath>
+            <xpath expr="//sheet/notebook" position="before">
+                <field name="nodo_engineering_source_id" invisible="1"/>
+                <group string="工程采购来源" invisible="not nodo_engineering_source_id">
+                    <group><field name="nodo_origin_sale"/><field name="nodo_origin_quote"/></group>
+                    <group><field name="nodo_origin_drawing"/><field name="nodo_origin_version"/><field name="nodo_reviewed_version" invisible="not nodo_reviewed_at"/></group>
+                </group>
+            </xpath>
+            <xpath expr="//field[@name='partner_id']" position="attributes">
+                <attribute name="readonly" add="nodo_engineering_source_id" separator=" or "/>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_id' or @name='name' or @name='product_qty' or @name='uom_id']" position="attributes">
+                <attribute name="readonly" add="parent.nodo_engineering_source_id" separator=" or "/>
+            </xpath>
+            <xpath expr="//button[@name='button_confirm' or @name='button_approve']" position="attributes">
+                <attribute name="invisible" add="(nodo_engineering_source_id and not nodo_reviewed_at)" separator=" or "/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_native_purchase_engineering" model="ir.ui.view">
+        <field name="name">purchase.order.native.engineering</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="before">
+                <field name="nodo_engineering_source_id" invisible="1"/>
+                <group string="工程采购来源" invisible="not nodo_engineering_source_id">
+                    <group><field name="nodo_origin_sale"/><field name="nodo_origin_quote"/></group>
+                    <group><field name="nodo_origin_drawing"/><field name="nodo_origin_version"/><field name="nodo_reviewed_version"/></group>
+                    <button name="action_engineering_purchase_source" type="object" string="查工程采购来源" class="btn-link"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -11,6 +11,7 @@ NODO 开发环境脚本。只操作 Compose 项目 nodo-dev，不碰预览环境
   stop            停止开发环境（保留数据）
   logs            查看 Odoo 日志（最近 200 行）
   init-db         创建开发库 nodo_dev 并安装标准应用（库已存在则拒绝）
+  init-db -ColleagueTrial  首次安装完整试用版和脱敏样单
   check           只读核对开发库状态
   install <模块>  在 nodo_dev 中安装模块
   update <模块>   在 nodo_dev 中升级模块
@@ -20,6 +21,11 @@ NODO 开发环境脚本。只操作 Compose 项目 nodo-dev，不碰预览环境
   seed-sheet-cost 在开发库登记 AE-202 三条板料测试价
   seed-auxiliary-cost 在开发库登记 AE 柜辅材参考价
   seed-draw-catalog 在开发库登记待核对附件及预览
+  seed-ae202-models 在开发库登记京能 AE-202 的附件和辅料模型
+  seed-ae202-lock-trials 在开发库登记已生成的 AE-202 锁具试装快照
+  seed-ae202-ms813-offset 在 800 mm 副本下登记锁舌进深 +1.0 mm 核对版
+  seed-sale-assembly  在开发库准备 AE-202 销售选配与装配核对样单
+  seed-jingneng-attachments 在开发库登记已准备的京能附件模型
   seed-supply-pilot  准备采购协作验收账号和采购资料
   init-staff-pilot  创建独立人员试点库 nodo_staff_pilot
   check-staff-pilot 核对试点库的人员来源、档案关系和界面版本
@@ -27,15 +33,49 @@ NODO 开发环境脚本。只操作 Compose 项目 nodo-dev，不碰预览环境
   preview-staff-pilot <HTML>  核对架构图导入结果，回滚本次写入
   import-staff-pilot <HTML>  将架构图档案写入人员试点库
   test <模块>     在一次性测试库中安装模块并运行测试，结束后删除该测试库
+  test nodo_mrp_draw -ColleagueTrial  从空库检查完整试用版安装和页面入口
   test nodo_draw -DrawBrowser  附加独立夹具公司的附件库浏览器和出图验收
   test nodo_draw -DrawLayout <before|after>  附加附件库界面截图与选型验收
+  test nodo_draw_cost -CoatingBrowser  附加隔离 AE-202 喷涂同屏浏览器验收
+  test nodo_draw_cost -CoatingTemplateBrowser  同上，保留模板验收入口
+  test nodo_draw_cost -AuxiliaryModelPriceBrowser  附加隔离 AE-202 辅料型号单价验收
+  test nodo_draw_cost -AuxiliaryMaterialMenuBrowser  附加隔离辅料档案右键验收
+  test nodo_draw_cost -AuxiliaryMountBrowser  附加隔离 AE-202 锁具挂载验收
+  test nodo_draw_cost -AccessoryPriceBrowser  附加隔离附件价格库和装配入口验收
+  test nodo_draw_cost -AccessoryQuoteBrowser  附加隔离 AE-202 附件取价与装配同步验收
+  test nodo_draw_cost -JingnengAttachmentBrowser  附加隔离京能附件导入和预览验收
+  test nodo_contract_draw -AEQuoteBrowser  单独运行隔离 AE-202 定价、批准、出件和转单验收
+  test nodo_contract_draw -AEQuoteSummaryBrowser  单独运行隔离 AE-202 工作台核算汇总验收
+  test nodo_contract_draw -AEQuoteFollowupBrowser  运行报价流程检查和隔离 AE-202 跟进验收
+  test nodo_contract_draw -AEQuoteAgreementBrowser  运行报价流程检查和隔离 AE-202 合同、转单验收
+  test nodo_contract_draw -AEOrderHandoffBrowser  运行报价与交接检查和隔离 AE-202 订单交接验收
+  test nodo_contract_draw -AEOrderReleaseBrowser  运行隔离 AE-202 技术校核、V01／V02 放行和图包验收
+  test nodo_supply_draw -AEOrderProcurementBrowser  运行隔离 AE-202 采购跟进、交接与改版补差验收
+  test nodo_mrp_draw -AEOrderProductionBrowser  运行隔离 AE-202 实料齐套、工单锁版与换发验收
   shell           进入 nodo_dev 的 odoo shell
 #>
 param(
     [Parameter(Position = 0)][string]$Command = 'help',
     [Parameter(Position = 1)][string]$Module,
     [switch]$DrawBrowser,
-    [ValidateSet('before', 'after')][string]$DrawLayout
+    [ValidateSet('before', 'after')][string]$DrawLayout,
+    [switch]$CoatingBrowser,
+    [switch]$CoatingTemplateBrowser,
+    [switch]$AuxiliaryModelPriceBrowser,
+    [switch]$AuxiliaryMaterialMenuBrowser,
+    [switch]$AuxiliaryMountBrowser,
+    [switch]$AccessoryPriceBrowser,
+    [switch]$AccessoryQuoteBrowser,
+    [switch]$JingnengAttachmentBrowser,
+    [switch]$AEQuoteBrowser,
+    [switch]$AEQuoteSummaryBrowser,
+    [switch]$AEQuoteFollowupBrowser,
+    [switch]$AEQuoteAgreementBrowser,
+    [switch]$AEOrderHandoffBrowser,
+    [switch]$AEOrderReleaseBrowser,
+    [switch]$AEOrderProcurementBrowser,
+    [switch]$AEOrderProductionBrowser,
+    [switch]$ColleagueTrial
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +91,9 @@ $StaffPilotDb = 'nodo_staff_pilot'
 $StaffPilotAccountsFile = Join-Path $Root 'config\staff-pilot-accounts.local.md'
 $OdooConf = '/etc/odoo/odoo.conf'
 $StandardApps = @('contacts', 'crm', 'sale_management', 'purchase', 'stock', 'mrp', 'mail')
+$ColleagueModules = @('nodo_base', 'nodo_base_purchase', 'nodo_base_sale', 'nodo_contract', 'nodo_contract_draw',
+    'nodo_contract_stock', 'nodo_cost', 'nodo_draw', 'nodo_draw_cost', 'nodo_mrp_draw', 'nodo_navigation',
+    'nodo_staff_discuss', 'nodo_staff_import', 'nodo_supply', 'nodo_supply_draw')
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $OutputEncoding = $Utf8NoBom
 
@@ -125,6 +168,35 @@ function Invoke-ModuleUpgrade([string]$Database, [string]$Name) {
     }
 }
 
+function Clear-AEQuoteFixtures([string]$Database) {
+    if ($Database -notmatch '^nodo_test_[0-9]{14}$') { throw '只清理本次 AE-202 验收量测副本。' }
+    $exchange = (Resolve-Path -LiteralPath (Join-Path $Root '.nodo-draw/exchange')).Path
+    $manifest = Join-Path $exchange "$Database-ae-quote-jobs.txt"
+    if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { return }
+    foreach ($token in (Get-Content -LiteralPath $manifest | Where-Object { $_ })) {
+        if ($token -notmatch '^[0-9a-f]{32}$') { throw '验收量测批次号无效。' }
+        $target = Join-Path $exchange $token
+        $folder = Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
+        if ($folder) {
+            $resolved = (Resolve-Path -LiteralPath $target).Path
+            if ($resolved -ne $target -or -not $folder.PSIsContainer -or
+                ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw '验收量测副本超出明确的清理范围。'
+            }
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+                try {
+                    Remove-Item -LiteralPath $resolved -Recurse -ErrorAction Stop
+                    break
+                } catch [IO.IOException] {
+                    if ($attempt -eq 5) { throw }
+                    Start-Sleep -Seconds 2
+                }
+            }
+        }
+    }
+    Remove-Item -LiteralPath $manifest
+}
+
 function Invoke-StaffPilotRoster([string]$Path, [bool]$Commit) {
     Assert-Initialized
     if (-not $Path) { throw '请提供组织架构图 HTML 文件的路径' }
@@ -191,8 +263,13 @@ switch ($Command) {
 "@
         [IO.File]::WriteAllText($AccountsFile, $accounts, $Utf8NoBom)
         Write-Host '管理员账号已写入 config/dev-accounts.local.md'
-        Write-Host "安装标准应用：$($StandardApps -join ', ') ..."
-        Invoke-Compose run --rm --no-deps odoo odoo module install -c $OdooConf -d $DevDb @StandardApps
+        $modules = if ($ColleagueTrial) { $StandardApps + $ColleagueModules } else { $StandardApps }
+        Write-Host "安装应用：$($modules -join ', ') ..."
+        Invoke-Compose run --rm --no-deps odoo odoo module install -c $OdooConf -d $DevDb @modules
+        if ($ColleagueTrial) {
+            & $PSCommandPath seed-users -ColleagueTrial
+            Invoke-OdooShellScript 'seed_colleague_trial.py' @{ NODO_COLLEAGUE_TRIAL = '1' }
+        }
         Invoke-Compose up -d --wait --wait-timeout 120 odoo
         Write-Host "开发库 $DevDb 已就绪"
     }
@@ -237,13 +314,22 @@ switch ($Command) {
     'seed-sheet-cost' { Assert-Initialized; Invoke-OdooShellScript 'seed_sheet_cost.py' }
     'seed-auxiliary-cost' { Assert-Initialized; Invoke-OdooShellScript 'seed_auxiliary_cost.py' }
     'seed-draw-catalog' { Assert-Initialized; Invoke-OdooShellScript 'seed_draw_catalog.py' }
+    'seed-ae202-models' { Assert-Initialized; Invoke-OdooShellScript 'seed_ae202_models.py' }
+    'seed-ae202-lock-trials' { Assert-Initialized; Invoke-OdooShellScript 'seed_ae202_lock_trials.py' }
+    'seed-sale-assembly' { Assert-Initialized; Invoke-OdooShellScript 'seed_sale_assembly.py' }
+    'seed-ae202-ms813-offset' {
+        Assert-Initialized
+        Invoke-OdooShellScript 'seed_ae202_lock_trials.py' @{ NODO_AE202_TRIAL_REVISION = 'ms813-offset' }
+    }
+    'seed-jingneng-attachments' { Assert-Initialized; Invoke-OdooShellScript 'seed_jingneng_attachments.py' }
     'seed-users' {
         Assert-Initialized
-        $out = Invoke-OdooShellScript 'seed_role_users.py'
+        if (-not (Test-Path -LiteralPath $AccountsFile)) { throw '找不到 config/dev-accounts.local.md，请先运行 init-db' }
+        $roleMode = if ($ColleagueTrial) { '1' } else { '0' }
+        $out = Invoke-OdooShellScript 'seed_role_users.py' @{ NODO_COLLEAGUE_TRIAL = $roleMode }
         $created = @($out | Where-Object { $_ -like 'NODO_USER_CREATED *' })
         $out | Where-Object { $_ -like 'NODO_USER_EXISTS *' } | ForEach-Object { Write-Host ('已存在，未改动：' + ($_ -split ' ')[1]) }
         if ($created.Count -gt 0) {
-            if (-not (Test-Path -LiteralPath $AccountsFile)) { throw '找不到 config/dev-accounts.local.md，请先运行 init-db' }
             $rows = $created | ForEach-Object {
                 $p = $_ -split ' '
                 "| 角色：$($p[1]) | $DevDb | $($p[2]) | $($p[3]) |"
@@ -312,6 +398,26 @@ switch ($Command) {
         Assert-ModuleName $Module
         Assert-Initialized
         if (($DrawBrowser -or $DrawLayout) -and $Module -ne 'nodo_draw') { throw '附件库浏览器验收仅适用于 nodo_draw。' }
+        $coatingCheck = $CoatingBrowser -or $CoatingTemplateBrowser
+        $auxiliaryModes = @($AuxiliaryModelPriceBrowser, $AuxiliaryMaterialMenuBrowser, $AuxiliaryMountBrowser).Where({ $_ }).Count
+        $auxiliaryCheck = $auxiliaryModes -gt 0
+        $accessoryModes = @($AccessoryPriceBrowser, $AccessoryQuoteBrowser, $JingnengAttachmentBrowser).Where({ $_ }).Count
+        $accessoryCheck = $accessoryModes -gt 0
+        $aeQuoteModes = @($AEQuoteBrowser, $AEQuoteSummaryBrowser, $AEQuoteFollowupBrowser, $AEQuoteAgreementBrowser,
+                          $AEOrderHandoffBrowser, $AEOrderReleaseBrowser, $AEOrderProcurementBrowser, $AEOrderProductionBrowser).Where({ $_ }).Count
+        $aeQuoteCheck = $aeQuoteModes -gt 0
+        if ($ColleagueTrial -and ($Module -ne 'nodo_mrp_draw' -or $DrawBrowser -or $DrawLayout -or
+                $coatingCheck -or $auxiliaryCheck -or $accessoryCheck -or $aeQuoteCheck)) {
+            throw '请使用 test nodo_mrp_draw -ColleagueTrial 单独验证同事试用安装。'
+        }
+        $aeModule = if ($AEOrderProductionBrowser) { 'nodo_mrp_draw' } elseif ($AEOrderProcurementBrowser) { 'nodo_supply_draw' } else { 'nodo_contract_draw' }
+        if ($aeQuoteCheck -and $Module -ne $aeModule) { throw "当前 AE-202 验收适用于 $aeModule。" }
+        if ($aeQuoteModes -gt 1) { throw '请单独运行各项 AE-202 报价浏览器验收。' }
+        if (($coatingCheck -or $auxiliaryCheck -or $accessoryCheck) -and $Module -ne 'nodo_draw_cost') { throw '成本浏览器验收仅适用于 nodo_draw_cost。' }
+        if (($coatingCheck -and $auxiliaryCheck) -or ($auxiliaryModes -gt 1) -or
+            ($accessoryCheck -and ($coatingCheck -or $auxiliaryCheck)) -or ($accessoryModes -gt 1)) {
+            throw '请单独运行各项成本浏览器验收。'
+        }
         Invoke-Compose up -d --wait db
         $testDb = 'nodo_test_' + (Get-Date -Format 'yyyyMMddHHmmss')
         Write-Host "在一次性测试库 $testDb 中测试 $Module ..."
@@ -319,18 +425,83 @@ switch ($Command) {
         try {
             & docker compose --project-directory $Root -f $ComposeFile run --rm --no-deps odoo odoo db -c $OdooConf init $testDb --language zh_CN --country CN
             if ($LASTEXITCODE -ne 0) { throw "创建测试库 $testDb 失败" }
-            & docker compose --project-directory $Root -f $ComposeFile run --rm --no-deps odoo odoo -c $OdooConf -d $testDb -i $Module --test-tags "/$Module" --stop-after-init --log-level=test
+            [string[]]$moduleCheck = if ($ColleagueTrial -or $AEOrderProductionBrowser) {
+                '--test-tags', '/nodo_mrp_draw:TestProductionHandoff', '--log-level=test'
+            } elseif ($AEOrderProcurementBrowser) {
+                '--test-tags', '/nodo_supply_draw:TestEngineeringPurchase', '--log-level=test'
+            } elseif ($AEOrderHandoffBrowser -or $AEOrderReleaseBrowser) {
+                '--test-tags', '/nodo_contract:TestContract,/nodo_contract_draw:TestOrderHandoff', '--log-level=test'
+            } elseif ($AEQuoteFollowupBrowser -or $AEQuoteAgreementBrowser) {
+                '--test-tags', '/nodo_contract:TestContract', '--log-level=test'
+            } elseif ($aeQuoteCheck) { '--log-level=warn' } else { '--test-tags', "/$Module", '--log-level=test' }
+            $moduleInstall = if ($ColleagueTrial) { ($StandardApps + $ColleagueModules) -join ',' } else { $Module }
+            & docker compose --project-directory $Root -f $ComposeFile run --rm --no-deps odoo odoo -c $OdooConf -d $testDb -i $moduleInstall --stop-after-init @moduleCheck
             $code = $LASTEXITCODE
-            if (($DrawBrowser -or $DrawLayout) -and $code -eq 0) {
+            if ($ColleagueTrial -and $code -eq 0) {
+                $adminPassword = New-Secret
+                Invoke-OdooShellScript 'setup_dev_db.py' @{ NODO_ADMIN_PASSWORD = $adminPassword } $testDb
+                $roles = Invoke-OdooShellScript 'seed_role_users.py' @{ NODO_COLLEAGUE_TRIAL = '1' } $testDb
+                $sales = @($roles | Where-Object { $_ -like 'NODO_USER_CREATED * sales@nodo.test *' })
+                if ($sales.Count -ne 1) { throw '没有生成隔离销售账号。' }
+                Invoke-OdooShellScript 'seed_colleague_trial.py' @{ NODO_COLLEAGUE_TRIAL = '1' } $testDb
+                try {
+                    $env:NODO_DRAW_BROWSER_DB = $testDb
+                    $env:NODO_TRIAL_ADMIN_PASSWORD = $adminPassword
+                    $env:NODO_TRIAL_SALES_PASSWORD = ($sales[0] -split ' ')[-1]
+                    $env:NODO_TRIAL_EXPECTED_MODULES = $ColleagueModules -join ','
+                    & node (Join-Path $Root 'scripts/draw/verify_colleague_trial.cjs')
+                    $code = $LASTEXITCODE
+                } finally {
+                    foreach ($key in @('NODO_DRAW_BROWSER_DB', 'NODO_TRIAL_ADMIN_PASSWORD', 'NODO_TRIAL_SALES_PASSWORD', 'NODO_TRIAL_EXPECTED_MODULES')) {
+                        [Environment]::SetEnvironmentVariable($key, $null)
+                    }
+                }
+            }
+            if (($DrawBrowser -or $DrawLayout -or $coatingCheck -or $auxiliaryCheck -or $accessoryCheck -or $aeQuoteCheck) -and $code -eq 0) {
                 $browserPassword = New-Secret
-                Invoke-OdooShellScript 'seed_draw_browser.py' @{
+                $seedScript, $verifyScript = if ($AEQuoteFollowupBrowser -or $AEQuoteAgreementBrowser -or $AEOrderHandoffBrowser -or
+                                                   $AEOrderReleaseBrowser -or $AEOrderProcurementBrowser -or $AEOrderProductionBrowser) {
+                    'seed_ae_quote_browser.py', 'verify_ae_quote_followup.cjs'
+                } elseif ($AEQuoteSummaryBrowser) {
+                    'seed_ae_quote_browser.py', 'verify_ae_quote_summary.cjs'
+                } elseif ($AEQuoteBrowser) {
+                    'seed_ae_quote_browser.py', 'verify_ae_quote.cjs'
+                } elseif ($JingnengAttachmentBrowser) {
+                    'seed_jingneng_attachment_browser.py', 'verify_jingneng_attachments.cjs'
+                } elseif ($AccessoryQuoteBrowser) {
+                    'seed_accessory_quote_browser.py', 'verify_accessory_quote.cjs'
+                } elseif ($AccessoryPriceBrowser) {
+                    'seed_accessory_price_browser.py', 'verify_accessory_prices.cjs'
+                } elseif ($AuxiliaryMaterialMenuBrowser) {
+                    'seed_auxiliary_model_price_browser.py', 'verify_auxiliary_material_menu.cjs'
+                } elseif ($AuxiliaryMountBrowser) {
+                    'seed_auxiliary_model_price_browser.py', 'verify_auxiliary_mount.cjs'
+                } elseif ($AuxiliaryModelPriceBrowser) {
+                    'seed_auxiliary_model_price_browser.py', 'verify_auxiliary_model_prices.cjs'
+                } elseif ($coatingCheck) {
+                    'seed_coating_browser.py', 'verify_coating.cjs'
+                } else {
+                    'seed_draw_browser.py', 'verify_accessory_library.cjs'
+                }
+                Invoke-OdooShellScript $seedScript @{
                     NODO_DRAW_BROWSER_PASSWORD = $browserPassword
                     NODO_DRAW_BROWSER_LAYOUT = $DrawLayout
+                    NODO_DRAW_BROWSER_QUOTE_SUMMARY = [string][int][bool]$AEQuoteSummaryBrowser
+                    NODO_DRAW_BROWSER_QUOTE_FOLLOWUP = [string][int][bool]($AEQuoteFollowupBrowser -or $AEQuoteAgreementBrowser -or
+                        $AEOrderHandoffBrowser -or $AEOrderReleaseBrowser -or $AEOrderProcurementBrowser -or $AEOrderProductionBrowser)
+                    NODO_DRAW_BROWSER_ORDER_HANDOFF = [string][int][bool]($AEOrderHandoffBrowser -or $AEOrderReleaseBrowser -or
+                        $AEOrderProcurementBrowser -or $AEOrderProductionBrowser)
+                    NODO_DRAW_BROWSER_ORDER_RELEASE = [string][int][bool]($AEOrderReleaseBrowser -or $AEOrderProcurementBrowser -or $AEOrderProductionBrowser)
+                    NODO_DRAW_BROWSER_ORDER_PROCUREMENT = [string][int][bool]($AEOrderProcurementBrowser -or $AEOrderProductionBrowser)
+                    NODO_DRAW_BROWSER_ORDER_PRODUCTION = [string][int][bool]$AEOrderProductionBrowser
                 } $testDb
                 try {
                     $env:NODO_DRAW_BROWSER_DB = $testDb
                     $env:NODO_DRAW_BROWSER_PASSWORD = $browserPassword
-                    & node (Join-Path $Root 'scripts/draw/verify_accessory_library.cjs') $DrawLayout
+                    $browserArg = if ($AEOrderProductionBrowser) { '--production' }
+                        elseif ($AEOrderProcurementBrowser) { '--procurement' } elseif ($AEOrderReleaseBrowser) { '--release' }
+                        elseif ($AEOrderHandoffBrowser) { '--handoff' } elseif ($AEQuoteAgreementBrowser) { '--agreement' } else { $DrawLayout }
+                    & node (Join-Path $Root ('scripts/draw/' + $verifyScript)) $browserArg
                     $code = $LASTEXITCODE
                 }
                 finally {
@@ -342,6 +513,7 @@ switch ($Command) {
         finally {
             Write-Host "删除一次性测试库 $testDb ..."
             & docker compose --project-directory $Root -f $ComposeFile run --rm --no-deps odoo odoo db -c $OdooConf drop $testDb
+            if ($aeQuoteCheck -or $ColleagueTrial) { Clear-AEQuoteFixtures $testDb }
         }
         if ($code -ne 0) { throw "测试失败（退出码 $code）" }
         Write-Host '测试通过'

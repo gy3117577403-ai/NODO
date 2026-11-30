@@ -68,7 +68,7 @@
             font-weight: 650;
 
             &[data-model="available"] { color: var(--forest); background: #dff1e6; }
-            &[data-model="pending"] { color: #754e18; background: #faeed7; }
+            &[data-model="pending"], &[data-model="unmatched"] { color: #754e18; background: #faeed7; }
         }
         .nd-aux-unit-rate { white-space: nowrap; }
     }
@@ -212,6 +212,20 @@
         color: #586c63;
     }
     small { font-size: 11px; }
+}
+
+.nd-aux-model-action {
+    .nd-aux-model-stage { height: clamp(220px, 42dvh, 390px); }
+    .nd-aux-model-rules {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 6px 12px;
+        margin: 12px 0 0;
+        padding-top: 8px;
+        border-top: 1px solid #d5e2db;
+        dd { margin: 0; }
+        .nd-library-rule-source { grid-column: 1 / -1; }
+    }
 }
 
 .nd-aux-review-dialog .nd-aux-preview-button, .nd-aux-drawer .nd-aux-preview-button {

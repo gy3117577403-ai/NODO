@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_draw_cost.CoatingWorkbench">
+        <section class="nd-coating" aria-label="喷涂工作区">
+            <t t-set="data" t-value="this.data()"/>
+            <t t-set="review" t-value="this.review()"/>
+            <t t-set="draft" t-value="this.draft()"/>
+            <p t-if="!data &amp;&amp; !this.error() &amp;&amp; !this.result().error" class="nd-coating-empty" role="status"
+                t-out="this.geometryId() ? '正在读取喷涂方案…' : this.phase()"/>
+            <div t-if="this.error() || this.result().error" class="nd-coating-alert" role="alert">
+                <span t-out="this.error() || this.result().error"/>
+                <button t-if="!data" type="button" t-on-click="this.load">重新读取</button>
+                <button t-else="" type="button" t-on-click="this.dismissError">关闭提示</button>
+            </div>
+            <t t-if="data">
+                <t t-set="rows" t-value="this.boardRows()"/>
+                <t t-set="report" t-value="this.liveReport()"/>
+                <t t-set="active" t-value="this.currentPart()"/>
+                <t t-set="selected" t-value="rows.find(row => row.part.id===this.active())"/>
+                <t t-set="currentFace" t-value="this.focusedFace()"/>
+                <t t-set="area" t-value="report ? report.area : this.selectedArea()"/>
+                <t t-set="missing" t-value="this.missingColors()"/>
+                <header class="nd-coating-header">
+                    <div class="nd-coating-heading">
+                        <h3>喷涂方案</h3>
+                        <small t-if="this.conflict()" class="nd-coating-caution">方案已更新，待核对</small>
+                        <small t-elif="data.stale" class="nd-coating-caution">模型变更，待复核</small>
+                        <small t-elif="draft">草稿未保存</small>
+                        <small t-elif="data.versions.length" t-out="(data.current_version?'已存 ':'最近核算 ')+this.versionLabel(data.versions[0].number)"/>
+                        <small t-if="draft?.selection || data.template" class="nd-coating-source" data-coating-applied-template=""
+                            t-att-title="draft?.selection?.name || data.template?.name">
+                            <t t-out="draft?.selection?.name || data.template?.name"/>
+                            <t t-if="!draft?.selection &amp;&amp; data.template?.adjusted"> · 已调整</t>
+                        </small>
+                    </div>
+                    <div class="nd-coating-actions">
+                        <a href="/odoo/coating-prices" target="_blank" rel="noopener">价格库 ↗</a>
+                        <button t-if="data.templates" type="button" t-att-disabled="review || this.choosing() || this.saving() || this.conflict() || this.bulk()"
+                            t-on-click="this.chooseTemplate">套用模板</button>
+                        <button t-if="data.templates &amp;&amp; this.canSaveTemplate()" type="button" t-on-click="this.saveTemplate">另存模板</button>
+                        <button t-if="data.versions.length" type="button" t-on-click="this.openHistory">核算版本</button>
+                    </div>
+                </header>
+                <div t-if="review" class="nd-coating-notice" role="status">
+                    <strong t-out="review.kind==='template'?'预览 · '+review.name:review.name"/>
+                    <span t-if="this.staleReview()" class="nd-coating-caution">当前方案已更新，请重新预览</span>
+                    <span t-elif="review.changes.length"><t t-out="this.accepted().length"/> 项拟采用 · <t t-out="review.changes.length"/> 项差异</span>
+                    <span t-else="">板件范围与颜色一致</span>
+                </div>
+                <div t-elif="this.choosing()" class="nd-coating-notice" role="status">正在匹配模板喷涂面…</div>
+                <div t-elif="this.bulk()" class="nd-coating-notice" role="status">
+                    <strong>外壳主面预览</strong><span><t t-out="this.bulkCount()"/> 件 · <t t-out="this.bulkTargets().length"/> 面</span>
+                </div>
+                <div class="nd-coating-layout">
+                    <div class="nd-coating-model">
+                        <div class="nd-coating-tools" role="group" aria-label="喷涂三维视图工具">
+                            <button type="button" t-att-aria-pressed="this.isolated()?'false':'true'" t-on-click="this.showCabinet">整柜</button>
+                            <button type="button" t-att-disabled="!active" t-att-aria-pressed="this.isolated()?'true':'false'"
+                                t-on-click="() => this.locatePart(active, this.side())">当前件</button>
+                            <span class="nd-coating-tool-line" aria-hidden="true"/>
+                            <button type="button" t-att-aria-pressed="this.doorOpen()?'true':'false'" t-on-click="() => this.togglePose(this.doorOpen)">开门</button>
+                            <button type="button" t-att-aria-pressed="this.exploded()?'true':'false'" t-on-click="() => this.togglePose(this.exploded)">拆解</button>
+                            <button type="button" t-on-click="this.resetView">复位</button>
+                            <button type="button" class="nd-coating-paint" t-att-aria-pressed="this.paint()?'true':'false'"
+                                t-on-click="() => this.paint.set(!this.paint())">查看配色</button>
+                        </div>
+                        <div class="nd-coating-stage" t-ref="this.host" t-att-data-coating-view="this.orientation()"
+                            t-att-data-coating-hit="this.hovered()"
+                            t-on-pointerleave="() => this.hovered.set('')"/>
+                        <div class="nd-coating-model-caption">
+                            <span t-if="currentFace" data-coating-focus="" t-out="currentFace.part.name+' · '+this.sideName(currentFace.part, currentFace.face.side)"/>
+                            <span t-elif="this.editing() &amp;&amp; !review &amp;&amp; !this.bulk()">点实体面选取 · 拖动旋转</span>
+                            <span t-else="">点面定位 · 拖动旋转</span>
+                            <span class="nd-coating-legend"><i aria-hidden="true"/> 已选面
+                                <t t-if="currentFace"><i class="nd-coating-focus-mark" aria-hidden="true"/>定位面</t>
+                                <t t-if="this.paint()"> · 配色示意</t></span>
+                        </div>
+                    </div>
+                    <aside class="nd-coating-sidebar" aria-label="板件喷涂清单">
+                        <div class="nd-coating-list-head">
+                            <h4>板件 <small><t t-out="rows.length"/> 件</small></h4>
+                            <select t-if="this.editing() &amp;&amp; !review &amp;&amp; !this.conflict()" aria-label="批量设置外壳主面"
+                                t-att-value="this.bulk()" t-on-change="ev => this.beginBulk(ev.target.value)">
+                                <option value="" t-att-selected="!this.bulk()">批量设置</option>
+                                <option value="outer" t-att-selected="this.bulk()==='outer'">外壳外侧</option>
+                                <option value="inner" t-att-selected="this.bulk()==='inner'">外壳内侧</option>
+                                <option value="both" t-att-selected="this.bulk()==='both'">外壳内外</option>
+                            </select>
+                        </div>
+                        <div class="nd-coating-filters" role="group" aria-label="筛选喷涂板件">
+                            <button type="button" t-att-aria-pressed="this.filter()==='all'?'true':'false'" t-on-click="() => this.filter.set('all')">全部</button>
+                            <button type="button" t-att-aria-pressed="this.filter()==='pending'?'true':'false'" t-on-click="() => this.filter.set('pending')">
+                                待处理 <t t-out="this.issueCount(rows,'pending')"/></button>
+                            <button type="button" t-att-aria-pressed="this.filter()==='price'?'true':'false'" t-on-click="() => this.filter.set('price')">
+                                缺价 <t t-out="this.issueCount(rows,'price')"/></button>
+                            <button t-if="review" type="button" t-att-aria-pressed="this.filter()==='changes'?'true':'false'" t-on-click="() => this.filter.set('changes')">差异</button>
+                        </div>
+                        <div class="nd-coating-grid-wrap">
+                            <table class="nd-coating-grid" aria-label="板件喷涂矩阵">
+                                <colgroup><col span="1"/><col span="2"/><col span="1"/><col span="1"/></colgroup>
+                                <thead><tr><th scope="col">板件</th><th scope="col">外侧</th><th scope="col">内侧</th><th scope="col">其他面</th><th scope="col">状态</th></tr></thead>
+                                <tbody>
+                                    <tr t-foreach="this.rowsForFilter(rows)" t-as="row" t-key="row.part.id" t-att-data-coating-part="row.part.id"
+                                        t-att-class="{'nd-coating-row-active':this.active()===row.part.id}">
+                                        <th scope="row"><button type="button" class="nd-coating-cell nd-coating-part"
+                                            t-att-title="row.part.name+' · '+row.part.code"
+                                            t-att-aria-label="'定位'+row.part.name" t-on-click="() => this.locatePart(row.part)" t-out="row.part.name"/></th>
+                                        <td t-foreach="row.cells" t-as="cell" t-key="cell.side">
+                                            <button t-if="cell.enabled" type="button" class="nd-coating-cell nd-coating-surface"
+                                                t-att-data-coating-side="cell.side" t-att-data-selected="cell.selected ? 'yes' : null"
+                                                t-att-aria-pressed="this.active()===row.part.id &amp;&amp; this.side()===cell.side?'true':'false'"
+                                                t-att-title="cell.detail || this.sideName(row.part,cell.side)"
+                                                t-att-aria-label="'定位'+row.part.name+this.sideName(row.part,cell.side)"
+                                                t-on-click="() => this.locatePart(row.part,cell.side)" t-out="cell.label"/>
+                                            <span t-else="" class="nd-coating-muted" title="本件无此类面">—</span>
+                                        </td>
+                                        <td>
+                                            <button t-if="review &amp;&amp; row.change" type="button" class="nd-coating-cell nd-coating-change-cell"
+                                                t-att-title="row.change.reason || row.change.kind" t-on-click="() => this.locatePart(row.part)">
+                                                <span class="nd-coating-tag" t-att-data-state="row.change.reason?'review':'change'"
+                                                    t-out="row.change.kind || '待复核'"/>
+                                            </button>
+                                            <span t-else="" class="nd-coating-tag" t-att-data-state="row.state" t-out="row.label" t-att-title="row.reason"/>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p t-if="!this.rowsForFilter(rows).length" class="nd-coating-no-rows">当前筛选下没有板件。</p>
+                        </div>
+                        <section t-if="active" class="nd-coating-inspector" aria-label="当前板件">
+                            <div class="nd-coating-inspector-title">
+                                <strong><t t-out="active.name"/><t t-if="currentFace"> · <t t-out="this.sideName(active,currentFace.face.side)"/></t></strong>
+                                <small t-if="currentFace"><t t-out="this.areaLabel(currentFace.face.area_mm2/1000000)"/> ㎡</small>
+                                <small t-else="" t-out="active.code"/>
+                            </div>
+                            <t t-if="review &amp;&amp; selected.change">
+                                <p t-if="selected.change.reason" class="nd-coating-caution" t-out="selected.change.reason"/>
+                                <t t-else="">
+                                    <div class="nd-coating-compare">
+                                        <div><small>当前</small><span t-out="this.describeScope(selected.change.current,active)"/>
+                                            <small t-if="selected.change.current" t-out="this.colorSummary(selected.change.current)"/></div>
+                                        <div><small t-out="review.kind==='template'?'模板':'我的草稿'"/><span t-out="this.describeScope(selected.change.proposed,active)"/>
+                                            <small t-if="selected.change.proposed" t-out="this.colorSummary(selected.change.proposed)"/></div>
+                                    </div>
+                                    <label class="nd-coating-check"><input type="checkbox" aria-label="采用本件变更"
+                                        t-att-checked="this.accepted().includes(active.id)" t-on-change="ev => this.markChange(active.id,ev.target.checked)"/>采用本件变更</label>
+                                </t>
+                            </t>
+                            <t t-else="">
+                                <p t-if="selected.reason &amp;&amp; selected.state==='review'" class="nd-coating-caution" t-out="selected.reason"/>
+                                <div t-if="this.faceOptions().length &gt; 1 &amp;&amp; currentFace" class="nd-coating-face-switch">
+                                    <select aria-label="当前实体面" t-att-value="this.focused()" t-on-change="ev => this.locateFace(ev.target.value)">
+                                        <option t-foreach="this.faceOptions()" t-as="face" t-key="face.id" t-att-value="face.id"
+                                            t-att-selected="face.id===this.focused()" t-out="face.name"/>
+                                    </select>
+                                </div>
+                                <small t-if="currentFace &amp;&amp; this.selectedKey()!==undefined" class="nd-coating-face-color"
+                                    t-out="this.rateLabel(data.rates[this.selectedKey()],this.selectedKey())"/>
+                                <div t-if="this.editing() &amp;&amp; !review &amp;&amp; !this.bulk()" class="nd-coating-edit-actions">
+                                    <t t-if="currentFace">
+                                        <button type="button" t-on-click="this.pickColor"
+                                            t-out="this.selectedKey() === undefined ? '选色并喷' : '设置色号'"/>
+                                        <button type="button" t-on-click="this.toggleFace"
+                                            t-out="this.selectedKey() === undefined ? '选中此面' : '取消此面'"/>
+                                    </t>
+                                    <t t-else="">
+                                        <button type="button" t-on-click="this.sprayPart">本件全喷同色</button>
+                                        <button type="button" t-on-click="this.exemptPart">本件免喷</button>
+                                    </t>
+                                </div>
+                            </t>
+                        </section>
+                    </aside>
+                </div>
+                <footer class="nd-coating-footer">
+                    <div class="nd-coating-footer-values">
+                        <div class="nd-coating-metric"><small>已选净面积</small>
+                            <strong data-coating-area="" t-out="this.areaLabel(area)"/><span>㎡</span>
+                        </div>
+                        <button type="button" class="nd-coating-metric nd-coating-cost" aria-label="查看喷涂费用明细"
+                            t-att-disabled="!report || (!report.colors.length &amp;&amp; report.pending)" t-on-click="this.openPrices">
+                            <small t-out="report?.total==null &amp;&amp; report?.colors.some(color => color.amount!=null)?'已计原料费':'每台原料费'"/>
+                            <strong data-coating-total="" t-out="this.totalLabel(report)"/>
+                            <span t-if="report?.total!=null || report?.colors.some(color => color.amount!=null)">元/台</span>
+                            <small t-if="report?.reference" class="nd-coating-reference">含参考价</small>
+                        </button>
+                        <button t-if="missing" type="button" class="nd-coating-missing-link" t-on-click="() => this.filter.set('price')">
+                            <t t-out="missing"/> 个色价待补</button>
+                    </div>
+                    <div class="nd-coating-footer-actions">
+                        <small t-if="this.message()" class="nd-coating-feedback" role="status" t-out="this.message()"/>
+                        <t t-if="review">
+                            <button type="button" t-on-click="this.closeReview">取消预览</button>
+                            <button type="button" class="nd-coating-primary" t-att-disabled="!this.staleReview() &amp;&amp; review.kind==='template' &amp;&amp; !this.accepted().length"
+                                t-on-click="this.keepDraft" t-out="this.staleReview()?'重新预览':'带入草稿'"/>
+                        </t>
+                        <t t-elif="this.bulk()">
+                            <button type="button" t-on-click="() => this.beginBulk('')">取消预览</button>
+                            <button type="button" class="nd-coating-primary" t-on-click="this.applyBulk">选色并带入</button>
+                        </t>
+                        <t t-elif="this.conflict()">
+                            <button type="button" class="nd-coating-primary" t-on-click="this.reviewLatest">核对当前版本</button>
+                        </t>
+                        <t t-elif="this.editing()">
+                            <button type="button" t-att-disabled="this.saving()" t-on-click="this.discardDraft" t-out="draft?'放弃修改':'退出编辑'"/>
+                            <button type="button" class="nd-coating-primary" t-att-disabled="this.saving() || (!draft &amp;&amp; !data.stale)"
+                                t-on-click="this.savePlan">保存喷涂方案</button>
+                        </t>
+                        <t t-else="">
+                            <button type="button" t-att-class="data.report.total==null || data.stale?'nd-coating-primary':''" t-on-click="this.startEditing">设置喷涂</button>
+                            <button type="button" t-att-class="data.report.total!=null &amp;&amp; !data.stale?'nd-coating-primary':''"
+                                t-att-disabled="data.stale || data.report.total==null || this.result().loading || this.saving()"
+                                t-att-title="data.stale?'请保存当前模型的方案':data.report.total==null?'请先补齐喷涂范围和色价':''"
+                                t-on-click="this.saveVersion">保存核算版本</button>
+                        </t>
+                    </div>
+                </footer>
+            </t>
+        </section>
+    </t>
+
+    <t t-name="nodo_draw_cost.CoatingTemplatePicker">
+        <Dialog title="'套用喷涂模板'" size="'md'" contentClass="'nd-coating-modal nd-coating-picker'">
+            <div class="nd-coating-fields">
+                <label t-if="this.props.templates.length">模板<select aria-label="喷涂模板" t-att-value="this.selected()"
+                    t-on-change="ev => this.select(ev.target.value)">
+                    <option t-foreach="this.props.templates" t-as="item" t-key="item.id" t-att-value="item.id"
+                        t-att-selected="item.id===this.selected()" t-out="item.name"/>
+                </select></label>
+                <div t-if="this.template()" class="nd-coating-modal-note">
+                    <strong><t t-out="this.template().source"/> · 设计修订 <t t-out="this.template().edit"/></strong>
+                    <small t-if="this.template().note" t-out="this.template().note"/>
+                </div>
+                <p t-else="">暂无模板。保存一份范围和颜色齐备的方案后，可另存为模板。</p>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" t-on-click="this.props.close">取消</button>
+                <button type="button" class="nd-coating-primary" t-on-click="this.choose" t-out="this.selected()?'预览差异':'设置喷涂'"/>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_draw_cost.CoatingTemplateSave">
+        <Dialog title="'另存喷涂模板'" size="'md'" contentClass="'nd-coating-modal nd-coating-template-save'">
+            <form class="nd-coating-fields" t-on-submit.prevent="this.save">
+                <p>保存 <b t-out="this.props.parts"/> 件板件的范围和颜色。应用时按目标柜体重新量取。</p>
+                <label>模板名称<input required="" type="text" maxlength="80" t-att-value="this.name()"
+                    t-on-input="ev => this.name.set(ev.target.value)"/></label>
+                <label>喷涂依据（选填）<input type="text" maxlength="200" t-att-value="this.note()"
+                    t-on-input="ev => this.note.set(ev.target.value)"/></label>
+                <p t-if="this.error()" class="nd-coating-alert" role="alert" t-out="this.error()"/>
+            </form>
+            <t t-set-slot="footer">
+                <button type="button" t-on-click="this.props.close" t-att-disabled="this.saving()">取消</button>
+                <button type="button" class="nd-coating-primary" t-att-disabled="!this.name().trim() || this.saving()" t-on-click="this.save">保存模板</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_draw_cost.CoatingColorDialog">
+        <Dialog title="this.props.title" size="'md'" contentClass="'nd-coating-modal nd-coating-color-dialog'">
+            <form class="nd-coating-fields" t-on-submit.prevent="this.apply">
+                <label t-if="this.options().length">库内色价
+                    <select aria-label="库内色价" t-att-value="this.rate()?this.key():''" t-on-change="ev => this.choose(ev.target.value)">
+                        <option value="" t-att-selected="!this.rate()">直接填写色号</option>
+                        <option t-foreach="this.options()" t-as="rate" t-key="rate.key" t-att-value="rate.key"
+                            t-att-selected="rate.key===this.key()" t-out="this.rateLabel(rate,rate.key)"/>
+                    </select>
+                </label>
+                <div class="nd-coating-color-fields">
+                    <label>色号<input aria-label="色号" maxlength="40" type="text" placeholder="RAL7035" t-att-value="this.code()"
+                        t-on-input="ev => { this.code.set(ev.target.value); this.error.set(''); }"/></label>
+                    <label>纹理<select aria-label="纹理" t-att-value="this.finish()" t-on-change="ev => this.finish.set(ev.target.value)">
+                        <option value="gloss" t-att-selected="this.finish()==='gloss'">平光</option>
+                        <option value="orange" t-att-selected="this.finish()==='orange'">橘纹</option>
+                    </select></label>
+                </div>
+                <div t-if="this.rate()" class="nd-coating-modal-note"><strong><t t-out="this.unitPrice(this.rate().price)"/> 元/㎡</strong>
+                    <small t-out="this.rate().basis==='reference'?'参考价':'业务价'"/></div>
+                <p t-elif="this.normalized()" class="nd-coating-caution">当前色号和纹理待补价，可以先保存喷涂方案。</p>
+                <p t-if="this.error()" class="nd-coating-alert" role="alert" t-out="this.error()"/>
+            </form>
+            <t t-set-slot="footer">
+                <button type="button" t-on-click="this.props.close">取消</button>
+                <button type="button" class="nd-coating-primary" t-att-disabled="!this.normalized()" t-on-click="this.apply">确认色号</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_draw_cost.CoatingLedger">
+        <div class="nd-coating-details-table">
+            <table aria-label="喷涂费用明细">
+                <thead><tr><th>板件</th><th>喷涂面</th><th>颜色与纹理</th><th>面积（㎡）</th>
+                    <th>原料价（元/㎡）</th><th>每台金额（元）</th></tr></thead>
+                <tbody>
+                    <tr t-foreach="rows" t-as="row" t-key="row.key">
+                        <th scope="row"><b t-out="row.name"/><small t-out="row.code"/></th>
+                        <td t-out="row.scope"/>
+                        <td t-out="row.faces.length ? this.rateLabel(row.rate,row.rate_key) : '—'"/>
+                        <td><t t-out="row.faces.length?this.areaLabel(row.area):'—'"/></td>
+                        <td><t t-out="row.rate ? this.unitPrice(row.rate.price) : row.issue || '—'"/>
+                            <small t-if="row.rate" t-att-title="row.rate.source" t-out="row.rate.date+(row.rate.basis==='reference'?' · 参考价':'')"/></td>
+                        <td t-out="this.moneyLabel(row.amount)"/>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </t>
+
+    <t t-name="nodo_draw_cost.CoatingPriceDetails">
+        <Dialog title="'喷涂原料费明细'" size="'xl'" contentClass="'nd-coating-modal nd-coating-price-details'">
+            <t t-set="report" t-value="this.props.report"/>
+            <t t-set="rows" t-value="report.rows"/>
+            <t t-call="nodo_draw_cost.CoatingLedger"/>
+            <small t-if="report.rounding" class="nd-coating-rounding">按未舍入金额汇总，和各行相加相差 <t t-out="this.moneyLabel(report.rounding)"/> 元/台。</small>
+            <details t-if="report.colors.length" class="nd-coating-color-totals">
+                <summary>按颜色汇总</summary>
+                <div t-foreach="report.colors" t-as="color" t-key="color.key">
+                    <span t-out="this.rateLabel(color.rate,color.key)"/>
+                    <span><t t-out="this.areaLabel(color.area)"/> ㎡</span>
+                    <strong t-out="color.amount==null?'未计价':this.moneyLabel(color.amount)+' 元/台'"/>
+                </div>
+            </details>
+            <t t-set-slot="footer">
+                <a href="/odoo/coating-prices" target="_blank" rel="noopener">喷涂价格库 ↗</a>
+                <button type="button" class="nd-coating-primary" t-on-click="this.props.close">返回核对</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_draw_cost.CoatingHistory">
+        <Dialog title="'喷涂核算版本'" size="'xl'" contentClass="'nd-coating-modal nd-coating-history'" footer="false">
+            <div class="nd-coating-history-bar">
+                <label>核算版次<select aria-label="喷涂核算版次" t-att-value="this.selected()" t-on-change="ev => this.load(ev.target.value)">
+                    <option t-foreach="this.props.versions" t-as="version" t-key="version.id" t-att-value="version.id"
+                        t-att-selected="version.id===this.selected()" t-out="this.label(version)"/>
+                </select></label>
+                <strong t-if="this.version()" data-coating-history-total=""><t t-out="this.moneyLabel(this.version().snapshot.total)"/> 元/台</strong>
+            </div>
+            <p t-if="this.error()" class="nd-coating-alert" role="alert" t-out="this.error()"/>
+            <p t-elif="!this.version()" role="status">正在读取核算明细…</p>
+            <t t-else="">
+                <t t-set="version" t-value="this.version()"/>
+                <p class="nd-coating-history-meta">
+                    <t t-out="version.saved_at"/> · 交接版 <t t-out="version.snapshot.source_version"/>
+                    · 设计修订 <t t-out="version.snapshot.edit"/> · <t t-out="this.areaLabel(version.snapshot.area)"/> ㎡/台
+                    <t t-if="version.changes.delta!==null"> · 较上一版 <b t-out="this.moneyLabel(version.changes.delta)"/> 元/台</t>
+                </p>
+                <p t-if="version.snapshot.template" class="nd-coating-history-meta">
+                    模板 <b t-out="version.snapshot.template.name"/><t t-if="version.snapshot.template.adjusted"> · 已调整</t>
+                </p>
+                <t t-set="rows" t-value="version.snapshot.rows"/>
+                <t t-call="nodo_draw_cost.CoatingLedger"/>
+                <small t-if="version.snapshot.rounding" class="nd-coating-rounding">按未舍入金额汇总，和各行相加相差 <t t-out="this.moneyLabel(version.snapshot.rounding)"/> 元/台。</small>
+                <ul t-if="version.changes.rows.length" class="nd-coating-deltas" aria-label="喷涂核算差额">
+                    <li t-foreach="version.changes.rows" t-as="row" t-key="row.key">
+                        <t t-out="row.name"/> · <t t-out="this.rateLabel(null,row.rate_key)"/>
+                        <b><t t-out="this.moneyLabel(row.delta)"/> 元/台</b>
+                    </li>
+                </ul>
+            </t>
+        </Dialog>
+    </t>
+</templates>

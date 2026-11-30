@@ -1,0 +1,438 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="nodo_draw.Workbench" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('nd-quote-entry')]" position="attributes">
+            <attribute name="t-on-click">() => this.openQuote('summary')</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-quote-tabs')]/button[1]" position="before">
+            <button type="button" t-att-aria-pressed="this.quoteSummaryOpen()?'true':'false'"
+                    t-on-click="() => this.openQuote('summary')">核算汇总</button>
+        </xpath>
+        <xpath expr="//t[@t-set='totals']" position="replace"/>
+        <xpath expr="//dl[hasclass('nd-quote-totals')]" position="replace"/>
+        <xpath expr="//section[hasclass('nd-quote-header')]" position="after">
+            <QuoteSummary t-if="this.quoteOpen()" t-key="'summary:'+doc.id" designId="doc.id" edit="doc.edit_number"
+                modelId="this.sheetMeshId()" visible="this.quoteSummaryOpen()" blocked="this.quoteSummaryBlocked()"
+                open="(tab) => this.openQuote(tab)"/>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-quote-sheet')]" position="attributes">
+            <attribute name="t-if" add="!this.quoteSummaryOpen()" separator=" &amp;&amp; "/>
+        </xpath>
+    </t>
+
+    <t t-name="nodo_contract_draw.QuoteSummary">
+        <section t-if="this.props.visible" class="nd-quote-summary"
+                 aria-label="核算汇总" t-att-aria-busy="this.loading()?'true':'false'">
+            <t t-set="data" t-value="this.live()"/>
+            <p t-if="this.props.blocked" class="nd-qs-notice" role="status">请先保存柜体规格、选配或喷涂修改，再查看同版核算。</p>
+            <p t-elif="data?.allowed === false" class="nd-qs-notice" role="status">
+                当前岗位可在零件、辅材、附件和喷涂页核对工程依据。试算金额及版本向核算、批准和管理员开放。
+            </p>
+            <t t-elif="data?.allowed">
+                <t t-set="history" t-value="this.history()"/>
+                <t t-set="value" t-value="history ? history.values : data.values"/>
+                <t t-set="basis" t-value="history ? history.basis : data.basis"/>
+                <t t-set="options" t-value="history ? value.options : this.draft() || value.options"/>
+                <t t-set="rates" t-value="value.pricing?.rates || data.rates"/>
+                <t t-set="complete" t-value="value.pricing &amp;&amp; value.unit != null"/>
+                <t t-set="readonly" t-value="history || !data.can_preview || this.saving() || this.versionLoading()"/>
+                <t t-set="temporary" t-value="!history &amp;&amp; this.hasDraft()"/>
+                <t t-set="baseline" t-value="temporary &amp;&amp; !this.error() ? this.baseline() : null"/>
+                <t t-set="rows" t-value="this.rows(value, basis, rates, baseline)"/>
+                <t t-set="pending" t-value="rows.filter(row => row.tone).length"/>
+                <t t-set="changes" t-value="rows.filter(row => row.delta)"/>
+                <t t-set="compareTotal" t-value="complete &amp;&amp; baseline?.pricing &amp;&amp; baseline.unit != null"/>
+                <t t-set="totalDifference" t-value="compareTotal ? (this.difference(value.unit, baseline.unit) || '0.00') : ''"/>
+                <t t-set="grossDelta" t-value="this.difference(value.pricing?.gross_margin, baseline?.pricing?.gross_margin)"/>
+                <t t-set="netDelta" t-value="this.difference(value.pricing?.net_margin, baseline?.pricing?.net_margin)"/>
+                <t t-set="detailDisabled" t-value="this.versionLoading() || (!history &amp;&amp; (this.loading() || !!this.error()))"/>
+                <t t-set="showCost" t-value="(row) => this.openCostDetail(row, value, basis, rates, history?.header.name || '', !!data.sale)"/>
+                <div class="nd-qs-grid">
+                    <div class="nd-qs-card">
+                        <div class="nd-qs-heading">
+                            <h3>成本明细</h3>
+                            <div class="nd-qs-tools">
+                                <button t-if="pending" type="button" class="nd-qs-filter" t-att-aria-pressed="this.onlyReview()?'true':'false'"
+                                        t-on-click="() => this.onlyReview.set(!this.onlyReview())">
+                                    <t t-out="this.onlyReview() ? '查看全部' : '只看待核对'"/>
+                                    <span class="nd-qs-count" t-out="pending"/>
+                                </button>
+                                <button t-if="!history" type="button" t-on-click="this.refresh" t-att-disabled="this.loading() || this.saving()">刷新价格</button>
+                            </div>
+                        </div>
+                        <div class="nd-qs-table-wrap">
+                            <table class="nd-qs-table" aria-label="逐项成本">
+                                <colgroup><col class="nd-qs-item"/><col/><col class="nd-qs-money"/><col class="nd-qs-money"/><col class="nd-qs-state"/></colgroup>
+                                <thead>
+                                    <tr><th scope="col">成本项</th><th scope="col">计价依据</th>
+                                        <th scope="col" class="nd-qs-number">元/台</th><th scope="col" class="nd-qs-number">本行金额</th><th scope="col">状态</th></tr>
+                                </thead>
+                                <tbody>
+                                    <t t-foreach="rows" t-as="row" t-key="row.key">
+                                        <t t-if="!pending || !this.onlyReview() || row.tone">
+                                            <tr t-att-data-summary-item="row.key">
+                                                <th scope="row">
+                                                    <button class="nd-qs-item-button" type="button" aria-haspopup="dialog" t-att-disabled="detailDisabled"
+                                                            t-att-title="'查看'+row.name+'计价依据'" t-on-click="() => showCost(row)" t-out="row.name"/>
+                                                </th>
+                                                <td class="nd-qs-source" t-out="row.source"/>
+                                                <td class="nd-qs-number">
+                                                    <button type="button" class="nd-qs-amount-button" data-summary-unit="" aria-haspopup="dialog"
+                                                            t-att-disabled="detailDisabled" t-att-title="'查看'+row.name+'计价依据'"
+                                                            t-att-aria-label="row.name+'每台 '+(row.unit == null ? row.status : this.amount(row.unit)+' 元')"
+                                                            t-on-click="() => showCost(row)" t-out="this.amount(row.unit)"/>
+                                                    <small t-if="row.delta" class="nd-qs-row-delta" t-out="row.delta"/>
+                                                </td>
+                                                <td class="nd-qs-number">
+                                                    <button type="button" class="nd-qs-amount-button" data-summary-line="" aria-haspopup="dialog"
+                                                            t-att-disabled="detailDisabled" t-att-title="'查看'+row.name+'计价依据'"
+                                                            t-att-aria-label="row.name+'本行 '+(row.line == null ? row.status : this.amount(row.line)+' 元')"
+                                                            t-on-click="() => showCost(row)" t-out="this.amount(row.line)"/>
+                                                </td>
+                                                <td><span class="nd-qs-badge" t-att-data-tone="row.tone" t-out="row.status"/></td>
+                                            </tr>
+                                        </t>
+                                    </t>
+                                </tbody>
+                                <tfoot>
+                                    <tr><th colspan="2" scope="row">成本合计</th>
+                                        <td class="nd-qs-number" data-summary-cost-unit="" t-out="this.amount(complete ? value.unit : null)"/>
+                                        <td class="nd-qs-number" data-summary-cost-line="" t-out="this.amount(complete ? value.line : null)"/>
+                                        <td t-if="!complete" class="nd-qs-source">待齐备</td><td t-else=""/>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                    <aside class="nd-qs-card nd-qs-side" aria-label="试算条件">
+                        <div class="nd-qs-heading">
+                            <h3>试算条件</h3>
+                            <a t-if="data.sale" class="nd-qs-order" t-att-href="'/odoo/sales/'+data.sale.id"
+                               target="_blank" rel="noopener" t-att-aria-label="'打开销售报价 '+data.sale.name">
+                                <t t-out="data.sale.name"/> <i class="fa fa-external-link" aria-hidden="true"/>
+                            </a>
+                        </div>
+                        <div class="nd-qs-inputs">
+                            <p class="nd-qs-context" t-if="basis">
+                                <span t-out="basis.design"/>
+                                <span class="nd-qs-source">设计 V<t t-out="basis.edit"/><t t-if="value.model"> · 三维批次 <t t-out="value.model"/></t></span>
+                            </p>
+                            <div class="nd-qs-fields">
+                                <label>台数
+                                    <input type="number" min="1" step="1" aria-label="试算台数" t-att-readonly="!!data.sale"
+                                           t-att-value="history ? value.quantity : this.quantity() ?? value.quantity ?? ''"
+                                           t-att-disabled="readonly" t-on-change="this.changeQuantity"/>
+                                </label>
+                                <label>含税折后试算价
+                                    <span class="nd-qs-input-unit">
+                                        <input type="number" min="0.01" step="0.01" aria-label="含税折后试算价"
+                                               t-att-value="options.quote ?? ''" t-att-disabled="readonly"
+                                               t-on-input="event => this.changeAmount(event, 'quote')"/>
+                                        <span>元/台</span>
+                                    </span>
+                                </label>
+                            </div>
+                            <label>成本运费方式
+                                <select aria-label="成本运费方式" t-att-disabled="readonly"
+                                        t-on-change="event => this.editOptions({mode: event.target.value, manual: null})">
+                                    <option value="auto" t-att-selected="options.mode==='auto'">自动 · 按确认计重</option>
+                                    <option value="manual" t-att-selected="options.mode==='manual'">手填 · 按每台金额</option>
+                                </select>
+                            </label>
+                            <label t-if="options.mode==='manual'">手填每台成本运费
+                                <span class="nd-qs-input-unit">
+                                    <input type="number" min="0" step="0.01" aria-label="手填每台成本运费"
+                                           t-att-value="options.manual ?? ''" t-att-disabled="readonly"
+                                           t-on-input="event => this.changeAmount(event, 'manual')"/>
+                                    <span>元/台</span>
+                                </span>
+                            </label>
+                            <div t-if="temporary" class="nd-qs-trial-actions">
+                                <span class="nd-qs-badge" role="status" t-out="this.loading() ? '正在重算…' : '临时试算'"/>
+                                <button type="button" t-on-click="this.restoreTrial"
+                                        t-att-disabled="this.saving() || this.versionLoading()">恢复已存试算</button>
+                            </div>
+                            <p t-elif="!history &amp;&amp; !data.can_preview" class="nd-qs-source">当前岗位可查看试算结果。</p>
+                            <p t-elif="!history &amp;&amp; !data.editable" class="nd-qs-source">临时试算在本页生效。报价进入核算阶段后可保存版本。</p>
+                        </div>
+                        <div class="nd-qs-result">
+                            <dl>
+                                <div class="nd-qs-primary">
+                                    <dt>每台成本</dt><dd><strong t-out="complete ? this.amount(value.unit) : '待齐备'"/>
+                                        <small t-if="complete">元</small>
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>对客试算合计</dt>
+                                    <dd><t t-out="value.options.quote == null || !value.quantity ? '—' : this.amount(value.options.quote * value.quantity)"/> <small>元</small></dd>
+                                </div>
+                                <div role="status" t-if="!value.pricing &amp;&amp; value.unit != null" class="nd-qs-source">
+                                    已计 <t t-out="this.amount(value.unit)"/> 元/台，待补齐试算价相关费用
+                                </div>
+                            </dl>
+                            <div class="nd-qs-ratios">
+                                <div><span>毛利率</span><b data-summary-gross="" t-out="value.pricing?.gross_margin == null ? '—' : this.amount(value.pricing.gross_margin)+'%'"/>
+                                    <small t-if="grossDelta" class="nd-qs-delta" data-summary-delta="gross" t-out="grossDelta+' 个百分点'"/>
+                                </div>
+                                <div><span>净利率</span><b data-summary-net="" t-out="value.pricing?.net_margin == null ? '—' : this.amount(value.pricing.net_margin)+'%'"/>
+                                    <small t-if="netDelta" class="nd-qs-delta" data-summary-delta="net" t-out="netDelta+' 个百分点'"/>
+                                </div>
+                            </div>
+                        </div>
+                        <div t-if="changes.length" class="nd-qs-changes">
+                            <button type="button" class="nd-qs-change-toggle" aria-label="查看成本变化"
+                                    t-att-aria-description="changes.length+' 项'+(compareTotal ? '，每台差额 '+totalDifference+' 元' : '')"
+                                    t-att-aria-expanded="this.changesOpen()?'true':'false'"
+                                    t-on-click="() => this.changesOpen.set(!this.changesOpen())">
+                                <span class="nd-qs-change-title">成本变化 <small t-out="changes.length+' 项'"/></span>
+                                <span class="nd-qs-change-total">
+                                    <b t-if="compareTotal" data-summary-delta="unit"
+                                       t-out="totalDifference+' 元'"/>
+                                </span>
+                            </button>
+                            <section t-if="this.changesOpen()" class="nd-qs-change-body" aria-label="成本变化明细">
+                                <div t-if="compareTotal" class="nd-qs-change-baseline">
+                                    <span>每台成本</span>
+                                    <span><t t-out="this.amount(baseline.unit)"/> → <b t-out="this.amount(value.unit)"/> 元</span>
+                                </div>
+                                <div class="nd-qs-change-columns">
+                                    <span>费用</span><span>改动前 → 当前</span><span>差额</span>
+                                </div>
+                                <ul>
+                                    <li t-foreach="changes" t-as="change" t-key="change.key" t-att-data-cost-change="change.key">
+                                        <button type="button" class="nd-qs-change-item" aria-haspopup="dialog" t-att-disabled="detailDisabled"
+                                                t-att-aria-label="'查看'+change.name+'计价依据'"
+                                                t-att-aria-description="this.amount(change.previous)+' 元改为 '+this.amount(change.unit)+' 元，每台差额 '+change.delta+' 元'"
+                                                t-on-click="() => showCost(change)">
+                                            <b t-out="change.name"/>
+                                            <span class="nd-qs-change-values"><t t-out="this.amount(change.previous)"/> → <t t-out="this.amount(change.unit)"/></span>
+                                            <span class="nd-qs-change-amount"><b t-out="change.delta"/></span>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </section>
+                        </div>
+                        <div class="nd-qs-version">
+                            <label>核算版本
+                                <select aria-label="核算版本" t-att-disabled="this.saving()" t-on-change="this.selectVersion">
+                                    <option value="" t-att-selected="!history">当前试算</option>
+                                    <option t-foreach="data.versions" t-as="version" t-key="version.id" t-att-value="version.id"
+                                            t-att-selected="history?.header.id===version.id">
+                                        <t t-out="version.name"/> · <t t-out="version.quantity || '—'"/> 台
+                                        <t t-out="version.mode==='manual' ? ' · 手填运费' : ' · 自动运费'"/>
+                                    </option>
+                                </select>
+                            </label>
+                            <p t-if="this.versionLoading()" role="status">正在读取版本…</p>
+                            <p t-elif="history" data-summary-version="">
+                                <t t-out="'查看 '+history.header.name"/>
+                                <small t-if="!basis"> · 旧版仅记录试算结果</small>
+                            </p>
+                            <p t-elif="!temporary &amp;&amp; data.current" data-summary-version="" t-out="'已保存 '+data.current.name"/>
+                            <p t-elif="!temporary &amp;&amp; data.updated" class="nd-qs-badge" data-tone="review"
+                               t-out="data.legacy ? (data.editable ? '可另存完整核算依据' : '早期版本可回看试算结果') : (data.editable ? '金额或依据有更新，可保存新版本' : '金额或依据有更新')"/>
+                            <button t-if="data.editable &amp;&amp; !history" type="button" class="nd-qs-save"
+                                    t-att-disabled="!this.canSave(data)" t-on-click="this.save">
+                                <t t-out="this.saving() ? '正在保存…' : '保存核算版本'"/>
+                            </button>
+                        </div>
+                    </aside>
+                </div>
+                <p t-if="value.pricing?.error" class="nd-qs-notice nd-qs-error" role="alert" t-out="value.pricing.error"/>
+            </t>
+            <p t-elif="!this.error()" class="nd-qs-notice" role="status">正在读取当前柜体的成本…</p>
+            <div t-if="this.error() &amp;&amp; !this.props.blocked" class="nd-qs-notice nd-qs-error" role="alert">
+                <span t-out="this.error()"/>
+                <button type="button" t-on-click="this.refresh" t-att-disabled="this.loading()">重新读取</button>
+            </div>
+        </section>
+    </t>
+
+    <t t-name="nodo_contract_draw.QuoteCostDetailDialog">
+        <t t-set="row" t-value="this.props.row"/>
+        <t t-set="value" t-value="this.props.value"/>
+        <t t-set="basis" t-value="this.props.basis"/>
+        <t t-set="rates" t-value="this.props.rates"/>
+        <t t-set="version" t-value="this.props.version"/>
+        <t t-set="cost" t-value="basis?.costs?.[row.key]"/>
+        <t t-set="partial" t-value="row.key === 'accessory' &amp;&amp; row.unit != null &amp;&amp; cost?.rows?.some(item => item.amount == null)"/>
+        <Dialog title="row.name+'计价依据'" size="row.tab ? 'lg' : 'md'" contentClass="'nd-qs-cost-dialog'" modalRef="this.modal">
+            <div t-if="basis || version" class="nd-qs-dialog-context">
+                <span t-if="version" class="nd-qs-badge" t-out="'历史 '+version"/>
+                <span t-if="basis" class="nd-qs-design" t-out="basis.design"/>
+                <span t-if="basis">设计 V<t t-out="basis.edit"/></span>
+                <span t-if="value.model">三维批次 <t t-out="value.model"/></span>
+            </div>
+            <div class="nd-qs-dialog-amounts">
+                <dl>
+                    <div><dt t-out="partial ? '每台已计小计' : '每台金额'"/>
+                        <dd><strong data-cost-dialog-unit="" t-out="this.amount(row.unit)"/> <small>元/台</small></dd></div>
+                    <div><dt><t t-out="partial ? '本行已计小计' : '本行金额'"/><small t-if="value.quantity" t-out="value.quantity+' 台'"/></dt>
+                        <dd><b data-cost-dialog-line="" t-out="this.amount(row.line)"/> <small>元</small></dd></div>
+                    <div t-if="row.delta" class="nd-qs-dialog-compare">
+                        <dt>试算前 <t t-out="this.amount(row.previous)"/> 元/台</dt>
+                        <dd><b data-cost-dialog-delta="" t-out="row.delta"/> <small>元/台</small></dd>
+                    </div>
+                </dl>
+                <span class="nd-qs-badge" t-att-data-tone="row.tone" t-out="row.status"/>
+            </div>
+            <t t-call="nodo_contract_draw.QuoteSummaryDetail"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-on-click="this.props.close">关闭</button>
+                <button t-if="row.tab &amp;&amp; !version" type="button" class="btn btn-primary nd-qs-basis-action" t-on-click="this.openBasis">
+                    <t t-out="this.basisActions[row.tab]"/><i class="fa fa-angle-right ms-2" aria-hidden="true"/>
+                </button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_contract_draw.QuoteSummaryDetail">
+        <section class="nd-qs-rule" aria-label="计价规则">
+            <h5>计价规则</h5>
+            <t t-if="row.key === 'sheet'">
+                <p class="nd-qs-formula">基础重量 × <t t-out="cost?.waste_factor ?? '板材损耗系数'"/> × 板材单价</p>
+                <p>按展开外轮廓面积、板厚、密度和件数计算基础重量。开孔区域计入面积，按材质和厚度从板料成本库取价。</p>
+            </t>
+            <t t-elif="row.key === 'auxiliary'">
+                <p class="nd-qs-formula">各规格每台用量 × 辅材单价，逐项加总</p>
+                <p t-if="this.props.linkedSale">按原 JA／JE 辅材表确定 AE 柜的标配用量。锁具等条件标配按柜高及门型适用规则取料。</p>
+                <p t-else="">按原 JA／JE 辅材表取标配用量，加上本版保存的自选。价格按配置规格匹配辅料库。</p>
+            </t>
+            <t t-elif="row.key === 'accessory'">
+                <p class="nd-qs-formula">每台选配用量 × 对应采购规格单价，逐项加总</p>
+                <p>按选配型号及采购规格从附件价格库取价。待补价的规格会在明细中标出。</p>
+            </t>
+            <t t-elif="row.key === 'coating'">
+                <p class="nd-qs-formula">已选喷涂面的净面积 × 色号与纹理对应的原料单价</p>
+                <p>按同版三维记录的内外面汇总，从喷涂价格库取原料单价。</p>
+            </t>
+            <t t-elif="row.key === 'labor'">
+                <p class="nd-qs-formula">（基础人工费 ＋ 重量系数 × 适用板件净重）× 人工调整系数</p>
+                <p>适用旧 JE 规则的 AE 柜按同版三维实体净重计工。其他规格以核准的人工规则为准。</p>
+            </t>
+            <t t-elif="row.key === 'freight'">
+                <p class="nd-qs-formula">手填按每台运费取值。自动按每台确认计重 × <t t-out="value.freight.rate"/> 元/kg。</p>
+                <p>自动计重合计柜体计价重量和确认计入的附件重量。有附件计重待核对时，先显示已确认的部分。</p>
+            </t>
+            <t t-elif="row.key === 'manufacturing' || row.key === 'management'">
+                <p class="nd-qs-formula">含税折后试算单价 × <t t-out="rates[row.key]"/>%</p>
+                <p t-if="row.unit != null" class="nd-qs-calculation"><t t-out="this.amount(value.options.quote)"/> × <t t-out="rates[row.key]"/>%
+                    ＝ <b t-out="this.amount(row.unit)"/> 元/台</p>
+            </t>
+            <t t-elif="row.key === 'tax'">
+                <p class="nd-qs-formula">（试算单价 − 板料 − 辅材 − 附件 − 喷涂原料 − 成本运费）× <t t-out="rates.tax"/>%</p>
+                <p>按旧表的内部核算口径计提。税基小于零时提示核对试算价和扣减项。</p>
+            </t>
+        </section>
+        <div t-if="row.key === 'sheet' &amp;&amp; cost?.rows?.length" class="nd-qs-detail-wrap">
+            <table class="nd-qs-detail-table nd-qs-sheet-detail" aria-label="板件展开与价格依据">
+                <thead><tr><th>板件 / 图号</th><th class="nd-qs-number">件数</th><th class="nd-qs-number">展开 m²/件</th>
+                    <th class="nd-qs-number">厚度 mm</th><th class="nd-qs-number">计价 kg/台</th><th class="nd-qs-number">元/kg</th>
+                    <th class="nd-qs-number">元/台</th><th>价源与状态</th></tr></thead>
+                <tbody><tr t-foreach="cost.rows" t-as="part" t-key="part.key" t-att-data-area-review="part.needs_review ? 'pending' : undefined">
+                    <td><b t-out="part.name"/> <small t-out="part.code"/></td>
+                    <td class="nd-qs-number" t-out="part.quantity"/>
+                    <td class="nd-qs-number" t-out="part.area?.toFixed(6) ?? '—'"/>
+                    <td class="nd-qs-number" t-out="part.thickness"/>
+                    <td class="nd-qs-number"><t t-out="part.billable_weight?.toFixed(3) ?? '—'"/>
+                        <small t-if="part.weight != null" t-out="'基础 '+part.weight.toFixed(3)"/></td>
+                    <td class="nd-qs-number" t-out="this.amount(part.unit)"/>
+                    <td class="nd-qs-number" t-out="part.amount?.toFixed(3) ?? '—'"/>
+                    <td>
+                        <span t-out="this.priceBasis(part.basis) || (part.unit == null ? '待补价' : '')"/>
+                        <span t-if="part.needs_review" class="nd-qs-badge" data-tone="review">面积待校核</span>
+                        <small t-if="part.price_source" t-out="part.price_source"/>
+                    </td>
+                </tr></tbody>
+            </table>
+        </div>
+        <p t-if="row.key === 'sheet' &amp;&amp; cost?.rows?.length" class="nd-qs-note">板件金额保留三位小数，合计按原值汇总后取到分。</p>
+        <div t-if="['auxiliary', 'accessory'].includes(row.key) &amp;&amp; cost?.rows?.length" class="nd-qs-detail-wrap">
+            <table class="nd-qs-detail-table" aria-label="每台采购规格与单价">
+                <thead><tr><th>物料 / 规格</th><th class="nd-qs-number">每台用量</th><th class="nd-qs-number">单价</th>
+                    <th class="nd-qs-number">元/台</th><th>价源与状态</th></tr></thead>
+                <tbody><tr t-foreach="cost.rows" t-as="item" t-key="item_index">
+                    <td><b t-out="item.name"/><small t-out="[item.code, item.specification || item.variant_label].filter(value => value).join(' · ')"/>
+                        <small t-if="item.condition" t-out="item.condition"/></td>
+                    <td class="nd-qs-number"><t t-out="item.quantity"/> <t t-out="item.unit_label"/></td>
+                    <td class="nd-qs-number"><t t-out="this.amount(item.price)"/><small t-if="item.price != null &amp;&amp; item.unit_label" t-out="'元/'+item.unit_label"/></td>
+                    <td class="nd-qs-number" t-out="this.amount(item.amount)"/>
+                    <td>
+                        <span t-if="item.issue || item.price == null" class="nd-qs-badge" data-tone="review" t-out="item.issue || item.price_state || '待补价'"/>
+                        <span t-else="" t-out="this.priceBasis(item.basis) || item.price_state"/>
+                        <small t-out="item.price_source || (row.key === 'accessory' ? item.source : '')"/>
+                    </td>
+                </tr></tbody>
+            </table>
+        </div>
+        <div t-if="row.key === 'coating' &amp;&amp; cost?.colors?.length" class="nd-qs-detail-wrap">
+            <table class="nd-qs-detail-table" aria-label="喷涂颜色单价与净面积">
+                <thead><tr><th>色号 / 纹理</th><th>喷涂范围</th><th class="nd-qs-number">净面积 m²</th><th class="nd-qs-number">元/m²</th>
+                    <th class="nd-qs-number">元/台</th><th>价源与状态</th></tr></thead>
+                <tbody><tr t-foreach="cost.colors" t-as="color" t-key="color.key">
+                    <td><b t-out="color.code || '待选色'"/> <small t-out="color.finish"/></td>
+                    <td t-out="color.scope"/>
+                    <td class="nd-qs-number" t-out="color.area.toFixed(6)"/>
+                    <td class="nd-qs-number" t-out="this.amount(color.rate?.price)"/>
+                    <td class="nd-qs-number" t-out="this.amount(color.amount)"/>
+                    <td>
+                        <t t-if="color.rate"><span t-out="this.priceBasis(color.rate.basis)"/><small t-out="color.rate.source"/></t>
+                        <span t-else="" class="nd-qs-badge" data-tone="review" t-out="color.code ? '待补色价' : '待选色'"/>
+                    </td>
+                </tr></tbody>
+            </table>
+        </div>
+        <ul t-if="row.key === 'coating' &amp;&amp; cost?.issues?.length" class="nd-qs-issues">
+            <li t-foreach="cost.issues" t-as="item" t-key="item_index"><t t-out="item.name"/> · <t t-out="item.issue"/></li>
+        </ul>
+        <t t-if="row.key === 'labor' &amp;&amp; value.labor.amount != null">
+            <t t-set="labor" t-value="value.labor"/>
+            <p class="nd-qs-calculation">（<t t-out="labor.base"/> ＋ <t t-out="labor.rate"/> × <t t-out="labor.net_weight.toFixed(6)"/> kg）× <t t-out="labor.adjustment"/>
+                ＝ <b t-out="this.amount(labor.amount)"/> 元/台</p>
+            <p class="nd-qs-note" t-out="labor.reference?.source"/>
+            <div t-if="labor.parts?.length" class="nd-qs-detail-wrap">
+                <table class="nd-qs-detail-table" aria-label="逐件计工净重">
+                    <thead><tr><th>计工板件</th><th class="nd-qs-number">每台件数</th><th class="nd-qs-number">净重 kg/台</th></tr></thead>
+                    <tbody><tr t-foreach="labor.parts" t-as="part" t-key="part.name">
+                        <td t-out="part.name"/><td class="nd-qs-number" t-out="part.quantity"/>
+                        <td class="nd-qs-number" t-out="part.weight.toFixed(6)"/>
+                    </tr></tbody>
+                </table>
+            </div>
+        </t>
+        <t t-elif="row.key === 'freight'">
+            <t t-set="fee" t-value="value.freight"/>
+            <p t-if="value.options.mode === 'manual' &amp;&amp; fee.amount != null" class="nd-qs-calculation">本次按手填 <b t-out="this.amount(fee.amount)"/> 元/台核算。</p>
+            <p class="nd-qs-note">
+                自动计重参考 · 柜体计价重 <t t-out="fee.cabinet_weight == null ? '待核对' : fee.cabinet_weight.toFixed(3)+' kg'"/>。
+                <t t-if="fee.known != null">已确认计重对应 <b t-out="this.amount(fee.known)"/> 元/台。</t>
+            </p>
+            <div t-if="fee.rows?.length" class="nd-qs-detail-wrap">
+                <table class="nd-qs-detail-table" aria-label="附件自动运费计重">
+                    <thead><tr><th>附件</th><th class="nd-qs-number">每台用量</th><th class="nd-qs-number">计重 kg/台</th><th>状态</th></tr></thead>
+                    <tbody><tr t-foreach="fee.rows" t-as="item" t-key="item_index">
+                        <td><b t-out="item.name"/><small t-out="item.code"/></td><td class="nd-qs-number" t-out="item.quantity"/>
+                        <td class="nd-qs-number" t-out="item.weight?.toFixed(3) ?? '—'"/>
+                        <td><span class="nd-qs-badge" t-att-data-tone="item.state === 'pending' ? 'review' : ''"
+                                t-out="({pending:'待核对计重', include:'计入自动运费', exclude:'已确认免计'})[item.state]"/></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </t>
+        <div t-elif="row.key === 'tax' &amp;&amp; value.pricing?.tax_base != null" class="nd-qs-detail-wrap">
+            <table class="nd-qs-detail-table nd-qs-tax-detail" aria-label="内部税费扣减明细">
+                <thead><tr><th>税基构成</th><th class="nd-qs-number">元/台</th></tr></thead>
+                <tbody><tr t-foreach="this.taxInputs(value)" t-as="input" t-key="input.label">
+                    <th scope="row" t-out="input.label"/>
+                    <td class="nd-qs-number"><t t-out="input.deduct ? '−' : ''"/><t t-out="this.amount(input.amount)"/></td>
+                </tr></tbody>
+                <tfoot><tr><th scope="row">每台税基</th><td class="nd-qs-number" data-summary-tax-base="" t-out="this.amount(value.pricing.tax_base)"/></tr></tfoot>
+            </table>
+        </div>
+        <p t-if="row.key === 'tax' &amp;&amp; value.pricing?.tax != null" class="nd-qs-calculation">
+            <t t-out="this.amount(value.pricing.tax_base)"/> × <t t-out="rates.tax"/>% ＝ <b t-out="this.amount(value.pricing.tax)"/> 元/台
+        </p>
+        <p t-if="row.key === 'tax' &amp;&amp; value.pricing?.error" class="nd-qs-dialog-error" role="alert" t-out="value.pricing.error"/>
+        <p t-if="version &amp;&amp; !basis &amp;&amp; row.tab" class="nd-qs-note">此版本保存了费用金额。逐件用量和价源随新版核算记录保存。</p>
+    </t>
+</templates>

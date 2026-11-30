@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="coating_price_list" model="ir.ui.view">
+        <field name="name">nodo.cost.coating.price.list</field>
+        <field name="model">nodo.cost.coating.price</field>
+        <field name="arch" type="xml">
+            <list string="喷涂价格库" delete="0">
+                <field name="color_code"/><field name="color_name"/><field name="finish"/>
+                <field name="price_per_m2" width="150px"/><field name="effective_from"/>
+                <field name="basis" widget="badge" decoration-warning="basis == 'reference'" decoration-success="basis == 'business'"/>
+                <field name="source_note" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="coating_price_form" model="ir.ui.view">
+        <field name="name">nodo.cost.coating.price.form</field>
+        <field name="model">nodo.cost.coating.price</field>
+        <field name="arch" type="xml">
+            <form string="喷涂原料价格" delete="0">
+                <sheet>
+                    <widget name="web_ribbon" title="已停用" bg_color="text-bg-warning" invisible="active"/>
+                    <group>
+                        <group><field name="color_code" placeholder="RAL7035"/><field name="color_name"/><field name="finish"/></group>
+                        <group><field name="price_per_m2"/><field name="effective_from"/><field name="basis"/>
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <group><field name="source_note"/></group>
+                    <p class="text-muted">按每平方米喷涂面的原料费维护。</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="coating_price_search" model="ir.ui.view">
+        <field name="name">nodo.cost.coating.price.search</field>
+        <field name="model">nodo.cost.coating.price</field>
+        <field name="arch" type="xml">
+            <search string="查找喷涂原料价格">
+                <field name="color_code"/><field name="color_name"/><field name="finish"/>
+                <filter name="archive" string="已停用" domain="[('active','=',False)]"/>
+                <filter name="reference" string="参考价" domain="[('basis','=','reference')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_coating_prices" model="ir.actions.act_window">
+        <field name="name">喷涂价格库</field>
+        <field name="res_model">nodo.cost.coating.price</field>
+        <field name="view_mode">list,form</field>
+        <field name="path">coating-prices</field>
+    </record>
+    <menuitem id="menu_coating_prices" name="喷涂价格库" parent="menu_root" action="action_coating_prices" sequence="20"/>
+</odoo>

@@ -1,0 +1,195 @@
+{
+  "repository": "daidai1007/jingneng-odoo",
+  "commit": "496dd33d38bba66d64c27b92e84a290a47acd55f",
+  "nativeFiles": [
+    {
+      "path": "辅材模型/014_铰链/铰链.SLDPRT",
+      "sha256": "fdb1b8898c07d07d727b9d55791936f70b925e32250045efaef1330ef167dec5",
+      "size": 230477
+    },
+    {
+      "path": "辅材模型/014_铰链/铰链安装片.SLDPRT",
+      "sha256": "76f013964b36747fca91367d93eb54733fe4df361408e73a4ea532c9ebba8f2b",
+      "size": 414723
+    },
+    {
+      "path": "辅材模型/020_吊环/吊环.SLDPRT",
+      "sha256": "fb2701421be583b4320149a393e3b73fd14b4779625fb4bcc12edae40f83c1aa",
+      "size": 247747
+    },
+    {
+      "path": "辅材模型/AE箱双门密封胶/AE箱双门密封胶.SLDPRT",
+      "sha256": "d900050704c4b6c44cb1817c6146c95bbe405ff2792aecf970474cc94b7b2d00",
+      "size": 88229
+    },
+    {
+      "path": "辅材模型/MS813转舌锁/MS813_不锈钢.SLDPRT",
+      "sha256": "dbbb854c519da8038cf3b6cd4f786a88c631b56aae3f2a594a5964ef2684ec7c",
+      "size": 197098
+    },
+    {
+      "path": "辅材模型/MS813转舌锁/MS813_锌合金_RAL7035.SLDPRT",
+      "sha256": "23e5c5c7a5f525595c6b97cfd8b0b74ad564e5c94ef1c231f29723145125eb6b",
+      "size": 198730
+    },
+    {
+      "path": "辅材模型/MS821连杆锁/MS821_不锈钢.SLDPRT",
+      "sha256": "0d14a44341a1293853935b1bf13ac7f4b42ea6e06021fec84e932a8ff997778c",
+      "size": 152295
+    },
+    {
+      "path": "辅材模型/MS821连杆锁/MS821_塑料_RAL7035.SLDPRT",
+      "sha256": "a864244dfd53551723a729e5143647383830a50854ab131ce7ebc1ec3ef04cdf",
+      "size": 179065
+    },
+    {
+      "path": "辅材模型/锁杆-大锁头/锁杆-大锁头.SLDPRT",
+      "sha256": "5037e36f1c67968683293b36cb82c7e1b5e46d8e37188a9b5f0447aa9acb8466",
+      "size": 271737
+    }
+  ],
+  "models": [
+    {
+      "id": "jn-fixed-base",
+      "code": "JN-FIXED-BASE",
+      "name": "固定底座",
+      "categoryName": "底座与支撑",
+      "version": 1,
+      "kind": "step",
+      "path": "附件模型/007_固定底座/固定底座.STEP",
+      "sha256": "729c8f61bce3424784bd9d025d00fb661a59cd36b6f911ec6c0fba186d00d166",
+      "size": 1551598
+    },
+    {
+      "id": "jn-ms813-zinc",
+      "code": "JN-MS813-ZINC",
+      "name": "MS813 转舌锁 · 锌合金 RAL7035",
+      "categoryName": "锁具与门控",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/MS813转舌锁/MS813_锌合金_RAL7035.blend",
+      "sha256": "eee5ee103c4c6f67474cee06dce4e1d2ea2813d698df3377aa1db7edca976835",
+      "size": 132123,
+      "auxiliary": [
+        "30102000002",
+        "steel"
+      ]
+    },
+    {
+      "id": "jn-ms813-stainless",
+      "code": "JN-MS813-STAINLESS",
+      "name": "MS813 转舌锁 · 不锈钢",
+      "categoryName": "锁具与门控",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/MS813转舌锁/MS813_不锈钢.blend",
+      "sha256": "89bc84b996400654841c44902653190e88423a6298b17dec712cb494d239d83c",
+      "size": 132127,
+      "auxiliary": [
+        "30102000002",
+        "stainless"
+      ]
+    },
+    {
+      "id": "jn-ms821-plastic",
+      "code": "JN-MS821-PLASTIC",
+      "name": "MS821 连杆锁 · 塑料 RAL7035",
+      "categoryName": "锁具与门控",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/MS821连杆锁/MS821_塑料_RAL7035.blend",
+      "sha256": "f25330e5a3a843a86eeaac58e0e0d2d31207b3e5fc0d7de5e0dd8d379839b0d0",
+      "size": 131281,
+      "auxiliary": [
+        "30104000002",
+        "steel"
+      ]
+    },
+    {
+      "id": "jn-ms821-stainless",
+      "code": "JN-MS821-STAINLESS",
+      "name": "MS821 连杆锁 · 不锈钢",
+      "categoryName": "锁具与门控",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/MS821连杆锁/MS821_不锈钢.blend",
+      "sha256": "de9bb39ee2c9d6039657527638ab4ae125f659a988bdb1f0ec80ab4a460bfa22",
+      "size": 128000,
+      "auxiliary": [
+        "30104000002",
+        "stainless"
+      ]
+    },
+    {
+      "id": "jn-ae-double-seal",
+      "code": "JN-AE-DOUBLE-SEAL",
+      "name": "AE 箱双门密封胶",
+      "categoryName": "密封与紧固",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/AE箱双门密封胶/AE箱双门密封胶.blend",
+      "sha256": "8970ca513531529188b1d81aa925ce1bd5301ac22f9f1f68c623cbcf178f06f9",
+      "size": 96076,
+      "auxiliary": [
+        "30215000004",
+        "common"
+      ]
+    },
+    {
+      "id": "jn-ae-hinge",
+      "code": "JN-AE-HINGE",
+      "name": "铰链",
+      "categoryName": "铰链与连接",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/014_铰链/铰链.blend",
+      "sha256": "6cbcc5916ecc151c1f247f8461177812fe168f185433ba0532b29b5faaecd57e",
+      "size": 156151,
+      "auxiliary": {
+        "matchNote": "需核对采购编码 30209000001 对应的铰链配件范围。"
+      }
+    },
+    {
+      "id": "jn-ae-hinge-plate",
+      "code": "JN-AE-HINGE-PLATE",
+      "name": "铰链安装片",
+      "categoryName": "铰链与连接",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/014_铰链/铰链安装片.blend",
+      "sha256": "d1cb978a9bc8815ab583a9823a51b48c7ffcfca6cc58b10e6376ad41224fc894",
+      "size": 254072,
+      "auxiliary": {
+        "matchNote": "需核对安装片与采购配件、焊接件的对应关系。"
+      }
+    },
+    {
+      "id": "jn-ae-eye-bolt",
+      "code": "JN-AE-EYE-BOLT",
+      "name": "吊环 · 4568.000",
+      "categoryName": "安装与固定",
+      "version": 1,
+      "kind": "step",
+      "path": "附件模型/020_吊环/吊环.STEP",
+      "sha256": "421c9484916e4912626329d82a8da47067a6894858f684ded84a89c52ffa1243",
+      "size": 170262,
+      "auxiliary": {
+        "matchNote": "已登记 Rittal 4568.000 源模型，待核对采购编码 30315000020 的供货规格和材质。"
+      }
+    },
+    {
+      "id": "jn-ae-lock-rod",
+      "code": "JN-AE-LOCK-ROD",
+      "name": "锁杆 · 大锁头",
+      "categoryName": "锁具与门控",
+      "version": 1,
+      "kind": "mesh",
+      "path": "辅材模型/锁杆-大锁头/锁杆-大锁头.blend",
+      "sha256": "1b6ec3d80074ac09fd69f5e326e0e3031a8ae97f0828f607d1b1b081012a7066",
+      "size": 160680,
+      "auxiliary": {
+        "matchNote": "需核对采购编码 30199000155 和 30199000156 分别对应的杆长。"
+      }
+    }
+  ]
+}

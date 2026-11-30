@@ -1,0 +1,18 @@
+.nd-production-job .o_statusbar_buttons > .btn {
+    min-height: 44px;
+    font-size: 16px;
+}
+
+.nd-production-job {
+    .nd-production-materials table :is(th, td):not(:first-child),
+    .nd-production-parts table :is(th, td):nth-child(n+4) {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+}
+
+.nd-production-handoff .o_list_table td[name="block_note"] {
+    white-space: normal;
+    min-width: 13rem;
+}

@@ -1,0 +1,49 @@
+.nd-aux-model-price-dialog {
+    --nd-ap-line: #d5e3da;
+    --nd-ap-accent: #20584a;
+    color: #18342d;
+    .modal-body { background: #f1f6f2; }
+    .nd-ap-content { display: grid; gap: 12px; padding: 14px; }
+    .nd-ap-model {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--nd-ap-line);
+        border-radius: 6px;
+        background: #e6f0e9;
+        h3 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+        small { color: #5f726a; font-size: 12px; font-variant-numeric: tabular-nums; }
+        strong { color: var(--nd-ap-accent); font-size: 13px; }
+    }
+    .nd-ap-fields {
+        display: grid;
+        grid-template-columns: minmax(0, .85fr) minmax(0, 1.1fr) minmax(0, .9fr);
+        gap: 10px;
+        padding: 11px 12px;
+        border: 1px solid var(--nd-ap-line);
+        border-radius: 6px;
+        background: #fff;
+        font-size: 12px;
+        input, select {
+            display: block;
+            width: 100%;
+            min-height: 34px;
+            margin-top: 4px;
+            padding: 4px 7px;
+            border: 1px solid var(--nd-ap-line);
+            border-radius: 4px;
+            color: #18342d;
+            background: #fff;
+        }
+        input[readonly] { background: #f3f7f4; }
+    }
+    .nd-ap-note { grid-column: 1 / -1; }
+    .nd-ap-error { margin: 0; color: #875322; font-size: 12px; }
+}
+
+@media (max-width: 540px) {
+    .nd-aux-model-price-dialog .nd-ap-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

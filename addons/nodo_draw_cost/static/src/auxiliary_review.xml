@@ -60,6 +60,7 @@
                 <div t-else="" class="nd-aux-model-empty">
                     <i class="oi" data-icon="deployed_code" aria-hidden="true"/>
                     <b role="status" t-out="this.status()"/>
+                    <small t-if="this.result().status==='unmatched'" t-out="this.result().note"/>
                     <button t-if="this.result().status==='unlinked'" type="button" class="nd-aux-preview-button"
                         t-att-disabled="example?.loading" t-on-click="this.showExample"
                         t-out="example?.loading?'正在读取示例…':'预览示例模型'"/>
@@ -69,10 +70,20 @@
                 </div>
             </div>
             <div t-if="model" class="nd-aux-model-meta">
-                <small><t t-if="example?.model"><t t-out="model.name"/> · </t><t t-out="this.version(model)"/></small>
+                <small><t t-out="model.name"/> · <t t-out="this.version(model)"/></small>
                 <small t-if="model.mesh">拖动旋转 · 滚轮缩放</small>
                 <small t-if="linked &amp;&amp; !example?.model">安装面 · <t t-out="this.faceNames(linked)"/></small>
             </div>
+            <dl t-if="this.props.showRules &amp;&amp; linked" class="nd-aux-model-rules" aria-label="安装规则">
+                <t t-set="selected" t-value="linked"/>
+                <t t-call="nodo_draw.AccessoryRules"/>
+            </dl>
         </section>
+    </t>
+
+    <t t-name="nodo_draw_cost.AuxiliaryModelAction">
+        <div class="nd-aux-model-action">
+            <AuxiliaryModelPreview rateId="this.props.action.params.rateId" showRules="true"/>
+        </div>
     </t>
 </templates>

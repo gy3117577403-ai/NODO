@@ -1,0 +1,57 @@
+<odoo>
+    <record id="accessory_price_list" model="ir.ui.view">
+        <field name="name">nodo.cost.accessory.price.list</field>
+        <field name="model">nodo.cost.accessory.price</field>
+        <field name="arch" type="xml">
+            <list string="附件价格库" delete="0">
+                <field name="name"/><field name="code"/><field name="specification"/>
+                <field name="unit"/><field name="price_per_unit"/><field name="basis"/>
+                <field name="category" groups="base.group_system"/>
+                <field name="standard_role" groups="base.group_system"/>
+            </list>
+        </field>
+    </record>
+    <record id="accessory_price_form" model="ir.ui.view">
+        <field name="name">nodo.cost.accessory.price.form</field>
+        <field name="model">nodo.cost.accessory.price</field>
+        <field name="arch" type="xml">
+            <form string="附件档案" delete="0">
+                <sheet>
+                    <widget name="web_ribbon" title="价格已归档" bg_color="text-bg-secondary" invisible="active"/>
+                    <group>
+                        <group string="采购规格">
+                            <field name="code" readonly="id"/><field name="name"/>
+                            <field name="specification" readonly="id"/><field name="unit" readonly="id"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="价格">
+                            <field name="price_per_unit"/><field name="basis"/><field name="source_note"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <group string="目录与选用规则" groups="base.group_system">
+                        <field name="category"/><field name="standard_role"/><field name="selection_note"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="accessory_price_search" model="ir.ui.view">
+        <field name="name">nodo.cost.accessory.price.search</field>
+        <field name="model">nodo.cost.accessory.price</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', ('name','ilike',self), ('code','ilike',self)]"/>
+                <field name="specification"/>
+                <filter name="unpriced" string="待补价" domain="[('price_per_unit','=',0)]"/>
+                <separator/><filter name="archived" string="已归档" domain="[('active','=',False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_accessory_prices" model="ir.actions.act_window">
+        <field name="name">附件价格库</field><field name="path">accessory-prices</field>
+        <field name="res_model">nodo.cost.accessory.price</field><field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="accessory_price_search"/>
+    </record>
+    <menuitem id="menu_accessory_prices" name="附件价格库" parent="menu_root" action="action_accessory_prices" sequence="16"/>
+</odoo>

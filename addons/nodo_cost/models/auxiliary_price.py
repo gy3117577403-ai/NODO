@@ -1,5 +1,5 @@
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 UNITS = [('piece', '件'), ('set', '套'), ('metre', '米')]
@@ -35,6 +35,35 @@ class AuxiliaryPrice(models.Model):
         roles = self.env.ref('nodo_base.group_role_engineering') | self.env.ref('base.group_system')
         roles._bus_send(PRICE_TOPIC, {})
 
+    def _check_material_management(self, operation):
+        if not self.env.su and not self.env.user.has_group('base.group_system'):
+            raise AccessError('仅管理员可归档、恢复或删除辅料档案。')
+        self.check_access(operation)
+        if any(item.company_id != self.env.company for item in self):
+            raise AccessError('请切换到物料所属公司后再操作。')
+
+    def _material_references(self):
+        self.ensure_one()
+        return []
+
+    def auxiliary_material_management(self):
+        self.ensure_one()
+        self._check_material_management('read')
+        return dict(active=self.active, references=self._material_references())
+
+    def _check_material_unused(self):
+        if len(self.try_lock_for_update()) != len(self):
+            raise UserError('物料正在变更，请重新打开菜单核对。')
+        for item in self:
+            reasons = item._material_references()
+            if reasons:
+                raise UserError(f'「{item.name}」仍在使用：' + '、'.join(reasons))
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_if_material_unused(self):
+        self._check_material_management('unlink')
+        self._check_material_unused()
+
     @api.model_create_multi
     def create(self, vals_list):
         vals_list = [dict(vals, code=(vals.get('code') or '').strip().upper()) for vals in vals_list]
@@ -59,6 +88,12 @@ class AuxiliaryPrice(models.Model):
                 old = item.company_id.id if field == 'company_id' else item[field]
                 if vals[field] != old:
                     raise ValidationError('已建档物料的采购标识固定。规格或单位变化时，请为新规格登记独立编码。')
+        if 'active' in vals:
+            changed = self.filtered(lambda item: item.active != bool(vals['active']))
+            if changed:
+                changed._check_material_management('write')
+                if not vals['active']:
+                    changed._check_material_unused()
         result = super().write(vals)
         self._notify_workbenches()
         return result

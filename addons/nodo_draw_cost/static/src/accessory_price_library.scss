@@ -1,0 +1,439 @@
+
+$accessory-ui: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+$accessory-model: "Bahnschrift", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+$accessory-category-colors: (
+    base: (#694b36, #f7eee6, #af8666),
+    interior: (#305279, #eaf2fa, #6387b0),
+    door: (#654380, #f2edf7, #9878b1),
+    ventilation: (#245f69, #e9f4f5, #55919a),
+    mounting: (#7b405c, #f8edf2, #ac7891),
+    connection: (#445569, #edf1f6, #778aa3),
+    electrical: (#465e2d, #eef4e8, #829b65),
+    sample: (#425b53, #ebf1ee, #7c9b90),
+);
+
+.nd-accessory-prices, .nd-ac-comparison {
+    font-family: $accessory-ui;
+
+    .nd-ac-model-type {
+        font-family: $accessory-model;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: .012em;
+    }
+
+    .nd-ac-select {
+        min-width: 0;
+        min-height: 34px;
+        padding: 4px 9px;
+        border: 1px solid $nodo-border;
+        border-radius: 6px;
+        background: #fff;
+        color: $nodo-text;
+        font-size: 13px;
+        appearance: auto;
+        &:focus-visible { outline: 2px solid $nodo-primary; outline-offset: 1px; }
+    }
+}
+
+.nd-aux-catalog.nd-accessory-prices {
+    --nd-al-ink: #{$nodo-text};
+    --nd-al-muted: #{$nodo-text-muted};
+    --nd-al-green: #{$nodo-primary};
+    --nd-al-line: #{$nodo-border};
+    --nd-al-mint: #e9f2ee;
+    --nd-al-missing: #{$nodo-warning-text};
+
+    @each $category, $colors in $accessory-category-colors {
+        [data-category="#{$category}"] {
+            --nd-ac-category-ink: #{nth($colors, 1)};
+            --nd-ac-category-surface: #{nth($colors, 2)};
+            --nd-ac-category-edge: #{nth($colors, 3)};
+        }
+    }
+
+    display: grid;
+    grid-template-columns: clamp(258px, 24%, 348px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+    background: #e9eeeb;
+    font-size: 14px;
+
+    .nd-al-index, .nd-ac-workspace, .nd-al-blank {
+        grid-row: 1;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--nd-al-line);
+        border-radius: 10px;
+        background: #fff;
+    }
+    .nd-ac-catalog-head {
+        display: grid;
+        flex: none;
+        gap: 9px;
+        padding: 16px 14px 12px;
+        border-bottom: 1px solid var(--nd-al-line);
+        h2 { margin: 0 0 2px; color: var(--nd-al-ink); font-size: 16px; font-weight: 600; }
+    }
+    .nd-ac-search {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 10px;
+        border: 1px solid var(--nd-al-line);
+        border-radius: 6px;
+        background: #f7faf8;
+        color: var(--nd-al-muted);
+
+        &:focus-within { outline: 2px solid var(--nd-al-green); outline-offset: 1px; background: #fff; }
+        input {
+            width: 100%;
+            min-width: 0;
+            min-height: 37px;
+            padding: 4px 0;
+            border: 0;
+            outline: none;
+            background: transparent;
+            color: var(--nd-al-ink);
+            font: inherit;
+            font-size: 14px;
+        }
+        input::placeholder { color: var(--nd-al-muted); }
+    }
+    .nd-ac-search-icon {
+        position: relative;
+        flex: 0 0 12px;
+        height: 12px;
+        border: 1.5px solid currentColor;
+        border-radius: 50%;
+        &::after {
+            position: absolute;
+            right: -4px;
+            bottom: -2px;
+            width: 5px;
+            height: 1.5px;
+            background: currentColor;
+            transform: rotate(45deg);
+            content: "";
+        }
+    }
+    .nd-ac-filters {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 7px;
+    }
+    .nd-ac-category-filter[data-category]:not([data-category=""]) {
+        border-color: var(--nd-ac-category-edge, var(--nd-al-line));
+        background: var(--nd-ac-category-surface, #f4f5f3);
+        color: var(--nd-ac-category-ink, var(--nd-al-ink));
+        font-weight: 600;
+    }
+
+    .nd-al-list { padding: 5px 9px 10px; scrollbar-width: thin; }
+    .nd-ac-category-group + .nd-ac-category-group { margin-top: 9px; }
+    .nd-al-index-caption {
+        margin: 1px 0 4px;
+        padding: 6px 9px;
+        border: 0;
+        border-inline-start: 3px solid var(--nd-ac-category-edge, #92998e);
+        border-radius: 4px;
+        background: var(--nd-ac-category-surface, #f4f5f3);
+        color: var(--nd-ac-category-ink, #4f5b4e);
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .nd-ac-family-toggle {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 7px;
+        width: 100%;
+        min-height: 43px;
+        padding: 7px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: #fff;
+        text-align: left;
+        &:hover, &[aria-expanded="true"] { background: #f2f6f3; }
+        &[aria-expanded="true"] .nd-ac-chevron { transform: rotate(90deg); }
+    }
+    .nd-ac-family-name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-wrap: anywhere;
+        color: var(--nd-al-ink);
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .nd-ac-family-count, .nd-ac-family-missing {
+        color: var(--nd-al-muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .nd-ac-family-missing { color: var(--nd-al-missing); }
+    .nd-ac-chevron { flex: 0 0 10px; text-align: center; font-family: $accessory-ui; font-size: 20px; line-height: .9; }
+
+    .nd-ac-series {
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        padding: 7px 2px 5px 6px;
+        scrollbar-width: thin;
+
+        button {
+            flex: none;
+            min-height: 26px;
+            padding: 3px 4px;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: transparent;
+            color: var(--nd-al-muted);
+            font-family: $accessory-model;
+            font-size: 12px;
+            line-height: 1.3;
+            white-space: nowrap;
+            &:hover { border-color: var(--nd-al-line); background: #f7faf8; }
+            &[aria-pressed="true"] {
+                border-color: #cedfd6;
+                background: var(--nd-al-mint);
+                color: var(--nd-al-green);
+                font-weight: 600;
+            }
+        }
+    }
+
+    .nd-ac-rows { padding: 1px 0 3px; }
+    .nd-ac-grouped .nd-ac-rows {
+        margin: 3px 0 7px 11px;
+        padding-inline-start: 6px;
+        border-inline-start: 1px solid var(--nd-al-line);
+    }
+    .nd-al-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-width: 0;
+        min-height: 40px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        &:hover { background: #f2f6f3; }
+        &[aria-pressed="true"] {
+            border: 0;
+            background: var(--nd-al-mint);
+            color: var(--nd-al-green);
+        }
+    }
+    .nd-ac-model-text {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+        &.nd-ac-model-type { font-size: 16px; }
+    }
+    .nd-al-item[aria-pressed="true"] .nd-ac-model-text { font-weight: 600; }
+    .nd-ac-row-label { min-width: 0; }
+    .nd-ac-row-side { display: flex; flex: none; align-items: center; gap: 7px; }
+    .nd-ac-selected-arrow { color: var(--nd-al-green); font-family: $accessory-ui; font-size: 19px; line-height: 1; }
+    .nd-al-row-price.is-priced { color: var(--nd-al-ink); font-family: $accessory-model; font-size: 14px; }
+
+    .nd-ac-workspace {
+        display: flex;
+        flex-direction: column;
+    }
+    .nd-ac-workhead {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        min-height: 83px;
+        padding: 12px 18px 11px;
+        border-bottom: 1px solid var(--nd-al-line);
+    }
+    .nd-ac-title-block { min-width: 0; }
+    .nd-ac-path {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        color: var(--nd-al-muted);
+        font-size: 12px;
+        line-height: 1.4;
+        span { color: #85958d; }
+        .nd-ac-path-category { color: var(--nd-ac-category-ink, var(--nd-al-muted)); font-weight: 600; }
+    }
+    .nd-ac-workhead h1 {
+        margin-top: 4px;
+        color: var(--nd-al-ink);
+        font-size: clamp(22px, 2vw, 28px);
+        font-weight: 600;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+    .nd-ac-compare-action {
+        flex: none;
+        min-height: 37px;
+        padding: 6px 13px;
+        border: 1px solid var(--nd-al-green);
+        border-radius: 6px;
+        background: var(--nd-al-green);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        &:hover { background: $nodo-primary-hover; }
+    }
+    .nd-ac-workbody {
+        display: grid;
+        flex: 1;
+        grid-template-columns: minmax(0, 1fr) clamp(238px, 31%, 310px);
+        min-height: 0;
+    }
+    .nd-al-preview, .nd-al-detail { grid-area: auto; border: 0; border-radius: 0; }
+    .nd-al-viewport {
+        min-height: 0;
+        background-color: #f0f4f1;
+        background-image: linear-gradient(#d7e4dc 1px, transparent 1px),
+                          linear-gradient(90deg, #d7e4dc 1px, transparent 1px);
+        background-size: 38px 38px;
+    }
+    .nd-al-preview-foot { padding: 8px 12px; font-size: 12px; }
+    .nd-al-detail { border-inline-start: 1px solid var(--nd-al-line); }
+    .nd-al-price {
+        margin: 0 16px;
+        padding: 20px 0 16px;
+        border: 0;
+        border-bottom: 1px solid var(--nd-al-line);
+        border-radius: 0;
+        background: transparent;
+    }
+    .nd-al-price-value { color: var(--nd-al-ink); }
+    .nd-al-price-value strong { font-family: $accessory-model; font-size: 27px; font-weight: 600; }
+    .nd-al-price-missing { display: block; margin-top: 4px; font-size: 17px; font-weight: 500; }
+    .nd-al-role-badge[data-role="pending"] { color: var(--nd-al-muted); background: #eef2ef; }
+    .nd-al-detail-section { padding: 12px 16px 10px; }
+    .nd-al-detail-section h2 { padding: 1px 0 5px; border: 0; font-size: 14px; font-weight: 600; }
+    .nd-al-facts {
+        border: 0;
+        border-radius: 0;
+        font-size: 13px;
+        > div { grid-template-columns: minmax(76px, .9fr) minmax(0, 1.4fr); align-items: baseline; }
+        dt, dd { padding: 7px 0; }
+        dt { border: 0; background: transparent; padding-inline-end: 5px; }
+        dd { text-align: end; font-variant-numeric: tabular-nums; }
+    }
+    .nd-ac-archive {
+        margin: 0 16px;
+        border-top: 1px solid var(--nd-al-line);
+        summary {
+            padding: 10px 0;
+            color: var(--nd-al-green);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        dd { text-align: start; }
+    }
+    .nd-ac-reference-note { margin: 4px 0; }
+    .nd-al-blank .nd-al-button { margin-top: 10px; }
+}
+
+.nd-ac-reference-note {
+    padding: 8px 10px;
+    border: 1px solid #eee1c9;
+    border-radius: 6px;
+    color: #875821;
+    background: #fcf7ed;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.nd-ac-comparison {
+    color: $nodo-text;
+    overflow: hidden;
+
+    .modal-title { font-size: 18px !important; font-weight: 600; }
+    .modal-footer { justify-content: flex-end !important; }
+    .nd-ac-reference-note { margin: 0 0 12px; }
+    .nd-ac-compare-table-wrap { overflow-x: auto; border: 1px solid $nodo-border; border-radius: 8px; }
+    .nd-ac-compare-table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        background: #fff;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+
+        th, td { padding: 10px 12px; border-bottom: 1px solid $nodo-border; overflow-wrap: anywhere; text-align: start; }
+        th + th, td { border-inline-start: 1px solid $nodo-border; }
+        thead th { padding: 12px; vertical-align: top; background: #f6f9f7; font-weight: 600; }
+        tr > :first-child { width: 22%; }
+        thead th.is-current { background: #e9f2ee; color: $nodo-primary; }
+        thead small { display: block; margin: 1px 0 4px; color: $nodo-text-muted; font-size: 12px; font-weight: 500; }
+        thead strong { display: block; font-size: 17px; font-weight: 600; }
+        thead select { width: 100%; font-size: 15px; font-weight: 500; }
+        tbody th { color: $nodo-text-muted; font-size: 13px; font-weight: 500; }
+        tbody tr:last-child > * { border-bottom: 0; }
+        .is-different td { color: $nodo-primary; font-weight: 600; }
+        .is-pending { color: #875821; }
+    }
+    .nd-ac-view-model, .nd-ac-toggle-third {
+        padding: 4px 7px;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        color: $nodo-primary;
+        font: inherit;
+        font-weight: 500;
+        &:hover { border-color: $nodo-border; background: #f5f8f6; }
+        &:focus-visible { outline: 2px solid $nodo-primary; }
+    }
+    .nd-ac-view-model { margin: 3px 0 0 -6px; font-size: 12px; }
+    .nd-ac-toggle-third { margin-inline-end: auto; }
+}
+
+@media (max-width: 1190px) {
+    .nd-aux-catalog.nd-accessory-prices {
+        grid-template-columns: clamp(223px, 28%, 300px) minmax(0, 1fr);
+        grid-template-rows: minmax(640px, auto);
+        .nd-ac-workbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+        .nd-al-viewport { min-height: 360px; }
+        .nd-al-detail { border-inline-start: 0; border-top: 1px solid var(--nd-al-line); }
+    }
+}
+
+@media (max-width: 650px) {
+    .nd-aux-catalog.nd-accessory-prices {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        .nd-ac-workspace, .nd-al-blank { grid-area: auto; }
+        .nd-al-viewport { min-height: 295px; }
+    }
+    .nd-ac-comparison .nd-ac-compare-table { min-width: 548px; }
+}
+
+.nd-aux-model-price-dialog .nd-ac-specification {
+    display: grid;
+    gap: 5px;
+    margin: 0 0 12px;
+    color: #314e45;
+    font-size: 12px;
+    font-weight: 600;
+
+    input {
+        width: 100%;
+        padding: 7px 8px;
+        border: 1px solid #c9d9d0;
+        border-radius: 5px;
+        color: #18342d;
+        background: #fff;
+        font: inherit;
+    }
+    input[readonly] { background: #f4f8f6; }
+}

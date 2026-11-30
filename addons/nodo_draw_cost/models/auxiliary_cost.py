@@ -1,12 +1,21 @@
 from decimal import Decimal, ROUND_HALF_UP
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from odoo.addons.nodo_cost.models.auxiliary_price import UNITS, VARIANTS
 from odoo.addons.nodo_draw.models import sheet_settings, specification, standard_drawings
 
 from .. import auxiliary_rules as rules
+
+
+# Mount references for the AE05.1000.700.01 right leaf and the registered V01 meshes.
+AE_LATCH_ASSETS = {
+    ('MS813', 'steel'): ('JN-MS813-ZINC', 'eee5ee103c4c6f67474cee06dce4e1d2ea2813d698df3377aa1db7edca976835'),
+    ('MS813', 'stainless'): ('JN-MS813-STAINLESS', '89bc84b996400654841c44902653190e88423a6298b17dec712cb494d239d83c'),
+    ('MS821', 'steel'): ('JN-MS821-PLASTIC', 'f25330e5a3a843a86eeaac58e0e0d2d31207b3e5fc0d7de5e0dd8d379839b0d0'),
+    ('MS821', 'stainless'): ('JN-MS821-STAINLESS', 'de9bb39ee2c9d6039657527638ab4ae125f659a988bdb1f0ec80ab4a460bfa22'),
+}
 
 
 def rounded_money(amount):
@@ -55,6 +64,17 @@ class DrawAuxiliaryCost(models.Model):
     auxiliary_choices = fields.Json(string='已保存的辅材选配', readonly=True, copy=False)
     auxiliary_revision = fields.Integer(string='辅材选配修订号', readonly=True, copy=False)
 
+    @api.model
+    def handoff_bom(self, payload):
+        result = super().handoff_bom(payload)
+        design = self.sudo().browse(result['design_id'])
+        codes = {row['code'].strip().upper() for row in design.bom['lines']}
+        if codes:
+            self.env['nodo.cost.auxiliary.price'].sudo().with_context(active_test=False).search([
+                ('company_id', '=', design.company_id.id), ('code', 'in', list(codes)),
+            ])._mark_material_reference_change()
+        return result
+
     def _auxiliary_spec(self, proposed):
         current = self.settings
         materials = sheet_settings.for_design(current)['materials']
@@ -74,6 +94,25 @@ class DrawAuxiliaryCost(models.Model):
                 except (ValueError, OverflowError) as error:
                     raise UserError('柜体尺寸须为 1 至 10000 mm。') from error
         return spec
+
+    def _lock_mount_preview(self, spec, profile, scheme, row, rate):
+        if profile.get('template') != 'AE-DOUBLE-02' or (spec['width'], spec['depth']) != (1000, 300):
+            return None
+        result = dict(scheme=scheme, price=row['price'], basis=row['basis'], issue=row['issue'], mesh=None)
+        model = rate.sudo().cad_model_id if rate else None
+        if not model or model.company_id != self.company_id or model.company_id != self.env.company:
+            return dict(result, status='模型待关联')
+        asset = model.definition.get('sourceAsset', {})
+        if ((model.code, asset.get('sha256')) != AE_LATCH_ASSETS.get((scheme, rate.variant))
+                or model.version != 1 or model.state != 'pending'
+                or model.definition.get('kind') != 'mesh' or model.definition.get('auxiliary') != [rate.code, rate.variant]):
+            return dict(result, status='型号或图版待核对')
+        if not model._preview_path('mesh'):
+            return dict(result, status='模型文件未就绪')
+        face_only = scheme == 'MS813'
+        return dict(result, mesh=f'/nodo/draw/accessory/{model.id}/mesh', code=model.code, version=model.version,
+                    face='door_right', seam_inset=35, source_y=0 if face_only else 58.5, face_only=face_only,
+                    status='孔型不符 · 仅外观预览' if face_only else '孔位已对齐 · 安装尺寸待核对')
 
     def _auxiliary_calculation(self, proposed, draft):
         spec = self._auxiliary_spec(proposed)
@@ -153,12 +192,16 @@ class DrawAuxiliaryCost(models.Model):
 
         standard_rows = []
         lock_codes = rules.LOCKS.get(selected_lock, ())
+        lock_mount = None
         for row in standard:
             rate = by_key.get((row['code'], row['variant']))
             issue = '待核对采购单位' if rate and rate.unit != row['unit'] else ''
             if rate and rate.scope not in ('any', kind):
                 issue = '单价档案的适用柜型不符'
-            standard_rows.append(priced(dict(row, lock_item=row['code'] in lock_codes), rate, issue))
+            fact = priced(dict(row, lock_item=row['code'] in lock_codes), rate, issue)
+            standard_rows.append(fact)
+            if lock_codes and row['code'] == lock_codes[0]:
+                lock_mount = self._lock_mount_preview(spec, profile, selected_lock, fact, rate)
         standard_amount, standard_missing = subtotal, missing
 
         prior_lock = rules.default_lock(self.settings['height'])
@@ -178,7 +221,10 @@ class DrawAuxiliaryCost(models.Model):
 
         optional_rows = []
         requested = {}
-        for row in self.bom['lines']:
+        attachment_rows = self._attachment_handoff_indices()
+        for index, row in enumerate(self.bom['lines']):
+            if index in attachment_rows:
+                continue
             code = row['code'].strip().upper()
             info = requested.setdefault(code, dict(name=row['name'], quantity=0))
             info['quantity'] += row['quantity']
@@ -224,7 +270,7 @@ class DrawAuxiliaryCost(models.Model):
                     saved=dict(items=saved['items'], lock=dict(scheme=saved['lock']['scheme'], reason=saved['lock']['reason'],
                                                                confirm=False) if saved['lock'] else None),
                     auto_lock=auto_lock, selected_lock=selected_lock, lock_pending=lock_pending, lock_change=lock_change,
-                    lock_context=lock_context)
+                    lock_context=lock_context, lock_mount=lock_mount)
 
     def preview_auxiliary_costs(self, spec=None, draft=None):
         self._check_read()
@@ -257,5 +303,9 @@ class DrawAuxiliaryCost(models.Model):
             confirmed = None
         selected = dict(items=[dict(id=item_id, quantity=qty) for item_id, qty in sorted(picked.items())], lock=confirmed)
         if selected != existing:
+            affected = set(previous_qty) | set(picked)
+            self.env['nodo.cost.auxiliary.price'].with_context(active_test=False).search([
+                ('company_id', '=', self.company_id.id), ('id', 'in', list(affected)),
+            ])._mark_material_reference_change()
             self.sudo().write(dict(auxiliary_choices=selected, auxiliary_revision=self.auxiliary_revision + 1))
         return self.preview_auxiliary_costs()

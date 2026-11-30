@@ -24,7 +24,7 @@
         </div>
         <div class="nd-save-version">
             <span><b><t t-out="usage.rows.length"/> 种 · <t t-out="usage.pieces"/> 件</b> · 合计 <t t-out="usage.area.toFixed(6)"/> m²</span>
-            <button type="button" t-att-disabled="this.saving() || prices?.total == null" t-on-click="this.saveVersion"
+            <button t-if="!prices?.shared" type="button" t-att-disabled="this.saving() || prices?.total == null" t-on-click="this.saveVersion"
                     t-out="this.saving()?'正在保存…':'保存核算版本'"/>
         </div>
         <p t-if="this.saveError()" role="alert" class="nd-rate-status" t-out="this.saveError()"/>

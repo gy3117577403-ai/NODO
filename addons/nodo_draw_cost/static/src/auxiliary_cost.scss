@@ -9,6 +9,30 @@
     .nd-layout[hidden], .nd-quote-sheet[hidden] { display: none; }
     .nd-quote-sheet:not([hidden]) { display: contents; }
 
+    .nd-lock-mount-card {
+        display: grid;
+        gap: 5px;
+        padding: 9px 12px;
+        border: 1px solid var(--stroke);
+        border-radius: 8px;
+        color: var(--ink);
+        background: #ffffffed;
+        box-shadow: 0 2px 8px #28494212;
+    }
+    .nd-lock-mount-heading {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 3px 9px;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+
+        b { font-size: 14px; }
+        span, small { color: var(--muted); }
+        strong { color: var(--forest); }
+    }
+    .nd-lock-mount-note { color: #785216; }
+
     .nd-quote-header {
         flex: 0 0 auto;
         display: flex;

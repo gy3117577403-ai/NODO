@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_quotation_list_followup" model="ir.ui.view">
+        <field name="name">sale.order.quotation.list.nodo.followup</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_quotation_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="string">报价单号</attribute>
+            </field>
+            <field name="user_id" position="attributes">
+                <attribute name="string">负责人</attribute>
+                <attribute name="optional">show</attribute>
+            </field>
+            <field name="user_id" position="after">
+                <field name="nodo_customer_feedback" widget="badge" optional="show"
+                       decoration-info="nodo_customer_feedback in ('pending', 'contact')"
+                       decoration-warning="nodo_customer_feedback in ('drawing_change', 'price_change')"
+                       decoration-success="nodo_customer_feedback == 'accepted'"
+                       decoration-danger="nodo_customer_feedback == 'lost'"/>
+                <field name="nodo_next_followup_at" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_quotation_form_followup" model="ir.ui.view">
+        <field name="name">sale.order.quotation.form.nodo.followup</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="nodo_sale_form_open_quote"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='nodo_price_lines']" position="after">
+                <page name="nodo_followup" string="客户跟进" invisible="not nodo_contract or not id"
+                      groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,base.group_system">
+                    <field name="nodo_can_record_followup" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="user_id" string="负责人" readonly="1"/>
+                            <field name="nodo_next_followup_at"/>
+                        </group>
+                        <group>
+                            <field name="nodo_followup_version"/>
+                            <field name="nodo_customer_feedback" widget="badge"
+                                   decoration-info="nodo_customer_feedback in ('pending', 'contact')"
+                                   decoration-warning="nodo_customer_feedback in ('drawing_change', 'price_change')"
+                                   decoration-success="nodo_customer_feedback == 'accepted'"
+                                   decoration-danger="nodo_customer_feedback == 'lost'"/>
+                        </group>
+                    </group>
+                    <div class="d-flex align-items-center gap-2 my-2" invisible="not nodo_can_record_followup">
+                        <button name="action_nodo_open_followup" string="登记客户反馈" type="object" class="btn-primary"/>
+                        <span class="text-muted" invisible="nodo_customer_feedback not in ('drawing_change','price_change')">
+                            需要修订时，由批准人退回选型。
+                        </span>
+                    </div>
+                    <p class="text-muted mb-2" invisible="nodo_followup_version">发出已批准的报价后可登记客户反馈。</p>
+                    <field name="nodo_feedback_event_ids" readonly="1" nolabel="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="occurred_at"/>
+                            <field name="version_label"/>
+                            <field name="kind" string="反馈" widget="badge" width="[115px]"
+                                   decoration-warning="kind in ('drawing_change','price_change')"
+                                   decoration-danger="kind == 'lost'" decoration-success="kind == 'accepted'"/>
+                            <field name="note" string="情况说明"/>
+                            <field name="followup_at"/>
+                            <field name="actor_id"/>
+                        </list>
+                    </field>
+                </page>
+                <page name="nodo_flow" string="流转记录" invisible="not nodo_contract or not id"
+                      groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,base.group_system">
+                    <field name="nodo_quote_event_ids" readonly="1" nolabel="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="occurred_at"/>
+                            <field name="version_label"/>
+                            <field name="kind" widget="badge" width="[125px]" decoration-success="kind in ('approve','accepted','agreement_reviewed','agreement_signed','order_confirmed')"
+                                   decoration-info="kind in ('submit_costing','calculate','submit_approval','send')"
+                                   decoration-warning="kind in ('return_selection','drawing_change','price_change')"
+                                   decoration-danger="kind == 'lost'"/>
+                            <field name="actor_id"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_quote_followup_form" model="ir.ui.view">
+        <field name="name">nodo.contract.quote.followup.form</field>
+        <field name="model">nodo.contract.quote.followup</field>
+        <field name="arch" type="xml">
+            <form string="登记客户反馈">
+                <group>
+                    <field name="order_id" readonly="1" options="{'no_open': True}"/>
+                    <field name="version_id" domain="[('order_id', '=', order_id), ('sent_at', '!=', False)]"
+                           options="{'no_create': True, 'no_open': True}"/>
+                    <field name="kind"/>
+                    <field name="followup_at" invisible="kind == 'lost'"/>
+                    <field name="note" placeholder="填写客户回复或失标原因"/>
+                </group>
+                <p class="text-muted" invisible="kind != 'lost'">失标适用于当前已发出的版本，登记后结束本单跟进。</p>
+                <footer>
+                    <button name="action_record" string="保存反馈" type="object" class="btn-primary"/>
+                    <button string="取消" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

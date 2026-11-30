@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_draw_cost.AuxiliaryModelPriceDialog">
+        <t t-set="model" t-value="this.props.model"/>
+        <t t-set="form" t-value="this.form()"/>
+        <Dialog title="model.rate?.price?'编辑单价':'填写单价'" size="'md'"
+            contentClass="'nd-aux-model-price-dialog'" withBodyPadding="false">
+            <div class="nd-ap-content">
+                <div class="nd-ap-model">
+                    <div><h3 t-out="model.name"/><small t-out="this.version(model)"/></div>
+                    <strong t-out="this.priceLabel(model)"/>
+                </div>
+                <div class="nd-ap-fields">
+                    <label>计价单位
+                        <input t-if="model.rate" type="text" t-att-value="this.unitLabel(form.unit)" readonly="readonly"/>
+                        <select t-else="" name="unit" t-att-disabled="this.saving()" t-on-change="this.updateField">
+                            <option value="" t-att-selected="!form.unit">选择单位</option>
+                            <option t-foreach="this.units" t-as="unit" t-key="unit[0]"
+                                t-att-value="unit[0]" t-att-selected="unit[0]===form.unit" t-out="unit[1]"/>
+                        </select>
+                    </label>
+                    <label>单价（元）
+                        <input type="number" name="amount" min="0" step="0.0001" inputmode="decimal"
+                            t-att-value="form.amount" t-att-disabled="this.saving()" t-on-input="this.updateField"
+                            placeholder="留空为待补价"/>
+                    </label>
+                    <label>价格性质
+                        <select name="basis" t-att-disabled="this.saving()" t-on-change="this.updateField">
+                            <option value="reference" t-att-selected="form.basis==='reference'">参考价</option>
+                            <option value="business" t-att-selected="form.basis==='business'">业务价</option>
+                        </select>
+                    </label>
+                    <label class="nd-ap-note">价格依据
+                        <input type="text" name="note" maxlength="240" t-att-value="form.note"
+                            t-att-disabled="this.saving()" t-on-input="this.updateField"/>
+                    </label>
+                </div>
+                <p t-if="this.error()" class="nd-ap-error" role="alert" t-out="this.error()"/>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="this.saveDisabled" t-on-click="this.save">
+                    <t t-out="this.saving()?'正在保存…':'保存单价'"/>
+                </button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="this.saving()" t-on-click="this.props.close">取消</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

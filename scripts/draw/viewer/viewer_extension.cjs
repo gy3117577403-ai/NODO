@@ -8,8 +8,10 @@ module.exports = function extendViewer(source) {
     const visibleBounds = "objects.filter(o=>o.group.visible&&(!focusIds||focusIds.includes(o.part.id))).forEach(o=>bounds.expandByObject(o.mesh));";
     const fitCorners = "for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){";
     const changes = [
-        [imports, imports + "\nimport {pickDrillPlane} from '@nodo/drill-pick';\nimport {createInstallationHighlight} from '@nodo/installation-highlight';"],
-        [props, "catalogPreview?:boolean;installationFace?:string;sheetSelection?:boolean;drill?:{pick:(point:ReturnType<typeof pickDrillPlane>)=>void};" + props],
+        [imports, imports + "\nimport {pickDrillPlane} from '@nodo/drill-pick';\nimport {createInstallationHighlight} from '@nodo/installation-highlight';" +
+            "\nimport {createCoatingColors,pickCoatingFace} from '@nodo/coating-selection';"],
+        [props, "catalogPreview?:boolean;installationFace?:string;sheetSelection?:boolean;drill?:{pick:(point:ReturnType<typeof pickDrillPlane>)=>void};" +
+            "coating?:{faces:string[];focus:string;candidates?:string[];colors?:Record<string,number>;pick:(id:string)=>void;hover:(id:string)=>void};" + props],
         // On the usage table, tint the actual selected solids. For interior parts,
         // let the surrounding assembly show their installation position through the skin.
         ["const nextPartsKey=", "const nextPartsKey=String(!!p.sheetSelection)+"],
@@ -23,8 +25,10 @@ module.exports = function extendViewer(source) {
             "o.mat.emissive.setHex(0x1a664b);o.edgeMat.color.setHex(0x0f6650);}\n" +
             "     else if(dimmed){o.mat.opacity=.17;o.edgeMat.opacity=.16;}"],
         ["const accessories=createAccessoryGizmo", "const installationHighlight=createInstallationHighlight(scene);\n  const accessories=createAccessoryGizmo"],
-        ["renderer.render(scene,camera);", "installationHighlight.update(p.installationFace&&p.model.faces.find(face=>face.id===p.installationFace),objects);\n   renderer.render(scene,camera);"],
-        ["gizmo.dispose();controls.removeEventListener", "gizmo.dispose();installationHighlight.dispose();controls.removeEventListener"],
+        ["function setRay(e:Sample)", "const coatingColors=createCoatingColors(objects);\n  function setRay(e:Sample)"],
+        ["renderer.render(scene,camera);", "installationHighlight.update(p.installationFace&&p.model.faces.find(face=>face.id===p.installationFace),objects);\n" +
+            "   coatingColors.update(p.coating);\n   renderer.render(scene,camera);"],
+        ["gizmo.dispose();controls.removeEventListener", "gizmo.dispose();installationHighlight.dispose();coatingColors.dispose();controls.removeEventListener"],
         ["antialias:true,alpha:false", "antialias:true,alpha:!!props.catalogPreview"],
         ["renderer.setClearColor('#e9edef')", "renderer.setClearColor('#e9edef',props.catalogPreview?0:1)"],
         // Catalogue parts can be much smaller than a cabinet. Fit their real
@@ -32,7 +36,12 @@ module.exports = function extendViewer(source) {
         ["let distance=200;", "let distance=live.current.catalogPreview?controls.minDistance:200;"],
         [dispatch, "   setRay(e);\n   const drill=live.current.drill;\n" +
             "   if(drill){drill.pick(pickDrillPlane(ray,live.current.model.faces,objects));return;}\n" +
+            "   if(live.current.coating){live.current.coating.pick(pickCoatingFace(ray,objects));return;}\n" +
             "   const accessory=accessories.select(ray);"],
+        ["const pointerMove=(e:PointerEvent)=>{\n   if(live.current.paused)return;",
+            "const pointerMove=(e:PointerEvent)=>{\n   if(live.current.paused)return;\n" +
+            "   if(live.current.coating&&!e.buttons){setRay(e);const id=pickCoatingFace(ray,objects);" +
+            "live.current.coating.hover(id);renderer.domElement.style.cursor=id?'pointer':'';return;}"],
         ["const rightPivot=", "const explodeUp=new THREE.Vector3(0,0,1);\n  const rightPivot="],
         // Apply each door's spread in cabinet axes, independent of hinge angle.
         [movingDoor, "o.group.position.applyAxisAngle(explodeUp,-door.rotation.z).sub(pivot);" +

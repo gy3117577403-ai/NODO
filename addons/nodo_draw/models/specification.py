@@ -88,6 +88,8 @@ def edit(old, raw, lines, library):
         code, face = choice.get('code', ''), choice.get('face', '')
         if not isinstance(code, str) or not isinstance(face, str) or (code and code not in library) or (face and face not in FACES):
             raise ValueError('附件型号或安装面无效')
+        if lines[int(key)].get('quote_specification') and code and code != lines[int(key)]['code']:
+            raise ValueError('请从报价的附件选配更改型号')
         new['matches'][key] = {'code': code, 'face': face}
     holes = raw.get('holes', [])
     if not isinstance(holes, list) or len(holes) > 300:
@@ -146,9 +148,12 @@ def position_values(position):
 
 def match_row(settings, lines, library, i):
     line = lines[i]
+    if line.get('assembly_issue'):
+        return dict(code=line['code'], face='', issue=line['assembly_issue'])
     choice = settings['matches'].get(str(i), {})
-    code = choice.get('code') or line['code']
-    if code not in library and not choice.get('code'):
+    picked_code = line['code'] if line.get('quote_specification') else choice.get('code')
+    code = picked_code or line['code']
+    if code not in library and not picked_code:
         alias = code.strip().casefold()
         candidates = [key for key, model in library.items() if any(name.strip().casefold() == alias for name in model.get('aliases', []))]
         if len(candidates) > 1:
@@ -252,6 +257,6 @@ def parameters(settings, library, revision):
             definition['assetPath'] = 'library/' + m['assetHash'] + '.step'
         p['accessories'].append({**{k: item[k] for k in ('id','face','u','v','rotation')},
             'anchor':placement.get('anchor','center'),'anchorV':placement.get('anchorV','center'),
-            'side':'outside','definition':definition,
+            'side':placement.get('side','outside'),'definition':definition,
             **{k:m[k] for k in ('height','thickness','overhang')}})
     return p

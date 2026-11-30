@@ -112,7 +112,7 @@ class SaleOrderLine(models.Model):
                         key.startswith('default_') and key[8:] not in SELECTION_FIELDS | {'nodo_contract', 'company_id'}
                         for key in self.env.context
                     ):
-                        raise AccessError('请在选型中填写单柜信息，金额由原报价服务回填。')
+                        raise AccessError('请在选型中填写单柜信息，金额由核算流程回填。')
         return super().create(vals_list)
 
     def write(self, vals):

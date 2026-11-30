@@ -1,7 +1,7 @@
 import re
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 from . import specification as spec, workbench
 
@@ -12,7 +12,8 @@ CATEGORIES = {
 }
 PREVIEW_KEY = re.compile(r'[a-z0-9][a-z0-9_-]{0,100}-v[1-9][0-9]*')
 PREVIEW_FILES = {'mesh': ('meshes', '.json'), 'thumbnail': ('thumbnails', '.png')}
-MODEL_TYPES = {'step': '固定 STEP', 'lock': '固定尺寸', 'canopy': '按柜体尺寸', 'base': '按柜体尺寸'}
+MODEL_TYPES = {'step': '固定 STEP', 'mesh': '预览网格', 'lock': '固定尺寸',
+               'canopy': '按柜体尺寸', 'base': '按柜体尺寸'}
 
 
 class DrawAccessory(models.Model):
@@ -29,6 +30,11 @@ class DrawAccessory(models.Model):
     definition = fields.Json(required=True)
     preview_key = fields.Char(required=True)
     _unique_version = models.Constraint('UNIQUE(company_id,code,version)', '同一公司的附件型号版本已存在。')
+
+    @api.constrains('state', 'definition')
+    def _check_preview_mesh(self):
+        if any(item.state == 'available' and item.definition.get('kind') == 'mesh' for item in self):
+            raise ValidationError('预览网格仅用于查看。启用装配需先登记经校核的 CAD 实体版本。')
 
     @api.model
     def _init_builtin_catalog(self):
@@ -82,7 +88,7 @@ class DrawAccessory(models.Model):
     def list_accessory_models(self):
         workbench.guard(self.env)
         items = self.search([('company_id', '=', self.env.company.id), ('state', '!=', 'retired')])
-        return [item._card() for item in items]
+        return [item._card() for item in items if not item.definition.get('auxiliary')]
 
     def _card(self):
         definition = self.definition

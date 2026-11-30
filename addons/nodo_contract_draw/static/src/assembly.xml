@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract_draw.SelectionAssemblyButton" t-inherit="nodo_contract.QuoteSelectionTable" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_quote_row_actions')]" position="inside">
+            <button t-if="row.line_id &amp;&amp; row.draw_assembly" type="button" class="btn btn-outline-secondary btn-sm"
+                    t-att-disabled="this.busy" t-on-click="() => this.openAssemblyStatus(row)">装配状态</button>
+        </xpath>
+    </t>
+
+    <t t-name="nodo_contract_draw.WorkbenchAssemblyStatus" t-inherit="nodo_draw.Workbench" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click=&quot;() => this.apply('generate')&quot;]" position="attributes">
+            <attribute name="t-att-disabled">this.busy() || !!this.accessoryPicker() || !!this.doc()?.sale_assembly_preview || !!this.doc()?.order_handoff</attribute>
+            <attribute name="t-att-title">this.doc()?.order_handoff ? '订单工程副本用于技术核对' : this.doc()?.sale_assembly_preview ? '销售装配核对版，生产图待技术确认' : ''</attribute>
+        </xpath>
+        <xpath expr="//button[@t-on-click=&quot;() => this.apply('generate')&quot;]" position="after">
+            <span t-if="this.doc()?.sale_assembly_preview" class="badge rounded-pill text-bg-light">销售装配核对版</span>
+            <a t-if="this.doc()?.order_handoff" class="badge rounded-pill text-bg-light"
+               t-att-href="'/odoo/order-handoffs/' + this.doc().order_handoff.id" title="查看来源图纸和交接记录"
+               t-out="'订单工程副本 · ' + this.doc().order_handoff.drawing"/>
+        </xpath>
+        <xpath expr="//button[@t-on-click='this.openDesign']" position="before">
+            <button type="button" t-on-click="() => this.action.doAction('nodo_contract_draw.action_order_handoffs')">订单交接</button>
+            <button type="button" t-if="this.doc()?.order_handoff" t-on-click="this.openOrderRelease">技术校核</button>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-assembly-actions')]" position="attributes">
+            <attribute name="t-if">lines.length &amp;&amp; !this.doc()?.sale_assembly_preview</attribute>
+        </xpath>
+        <xpath expr="//aside[hasclass('nd-assembly')]//select[@t-att-aria-label] | //div[hasclass('nd-placement')]//input | //div[hasclass('nd-placement')]//select" position="attributes">
+            <attribute name="t-att-disabled">!!this.doc()?.sale_assembly_preview</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="nodo_contract_draw.AssemblyStatus">
+        <Dialog title="'装配状态'" size="'lg'">
+            <div t-if="this.error()" class="alert alert-danger py-2" role="alert" t-out="this.error()"/>
+            <t t-set="data" t-value="this.data()"/>
+            <div t-if="!data &amp;&amp; this.loading()" class="text-muted py-2">正在读取装配状态…</div>
+            <section t-if="data" aria-label="销售选配与工程装配">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                    <div>
+                        <strong class="d-block" t-out="data.status"/>
+                        <small t-if="data.detail" class="text-warning d-block" t-out="data.detail"/>
+                    </div>
+                </div>
+                <t t-if="data.costs" t-call="nodo_contract_draw.CabinetCosts"/>
+                <div t-if="data.lock" class="alert alert-warning py-2 mb-3" t-out="data.lock"/>
+                <div t-if="data.rows.length" class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr><th>附件与采购规格</th><th class="text-end">每台</th>
+                                <th t-if="data.show_cost" class="text-end">成本单价</th>
+                                <th t-if="data.show_cost" class="text-end">成本金额</th><th>装配状态</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="data.rows" t-as="item" t-key="item.attachment" t-att-data-assembly-item="item.code">
+                                <td><strong t-out="item.name"/>
+                                    <small class="d-block text-muted" t-out="item.code ? item.code + '　' + item.specification : item.specification"/>
+                                </td>
+                                <td class="text-end text-nowrap" t-out="item.quantity === null ? '待确认' : item.quantity + ' 件'"/>
+                                <td t-if="data.show_cost" class="text-end">
+                                    <span t-out="this.amount(item.price)"/>
+                                    <small class="d-block text-muted" t-out="item.price_state"/>
+                                </td>
+                                <td t-if="data.show_cost" class="text-end" t-out="this.amount(item.amount)"/>
+                                <td t-out="item.status"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-att-disabled="this.loading()" t-on-click="() => this.refresh()">刷新状态</button>
+                <a t-if="this.data()?.workbench" t-att-href="this.data().workbench" class="btn btn-primary">查看三维装配</a>
+                <a t-if="this.data()?.workbench" t-att-href="this.data().workbench + '&amp;tab=coating'"
+                   class="btn btn-secondary">核对同版喷涂面</a>
+                <button type="button" class="btn btn-link ms-auto" t-on-click="this.props.close">关闭</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_contract_draw.CabinetCosts">
+        <t t-set="costs" t-value="data.costs"/>
+        <t t-set="sheet" t-value="costs.sheet"/>
+        <t t-set="coating" t-value="costs.coating"/>
+        <section class="border rounded p-3 mb-3" aria-label="单柜成本核对">
+            <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
+                <h5 class="mb-0">单柜成本核对</h5>
+                <small class="text-muted">元/台</small>
+            </div>
+            <div class="row row-cols-2 row-cols-lg-5 g-2">
+                <t t-set="metrics" t-value="[
+                    ['sheet', '板料', sheet.amount, sheet.label],
+                    ['auxiliary', '标配辅材', costs.auxiliary.amount, costs.auxiliary.label],
+                    ['accessory', data.missing ? '已计价附件' : '附件', costs.accessory.amount, costs.accessory.label],
+                    ['coating', '喷涂原料', coating.amount, coating.label],
+                    ['total', '四项合计', costs.total, costs.total === null ? '' : '内部成本']
+                ]"/>
+                <div t-foreach="metrics" t-as="metric" t-key="metric[0]" class="col">
+                    <div class="bg-light rounded h-100 p-2">
+                        <small class="d-block text-muted" t-out="metric[1]"/>
+                        <t t-set="pendingCoating" t-value="metric[2] === null &amp;&amp; ['coating', 'total'].includes(metric[0])"/>
+                        <strong class="d-block fs-5 text-nowrap" t-att-data-cabinet-cost="metric[0]"
+                                t-att-class="pendingCoating ? 'text-warning-emphasis' : ''"
+                                t-att-data-assembly-cost="metric[0] === 'accessory' ? 'true' : undefined"
+                                t-out="pendingCoating ? '待核对' : this.amount(metric[2])"/>
+                        <small t-if="metric[3]" class="d-block text-muted" t-out="metric[3]"/>
+                        <small t-if="metric[0] === 'coating' &amp;&amp; coating.area !== null" class="d-block text-muted">
+                            <t t-out="this.amount(coating.area, 3)"/> ㎡
+                        </small>
+                        <small t-if="metric[0] === 'total' &amp;&amp; pendingCoating &amp;&amp; costs.subtotal !== null"
+                               class="d-block text-muted">已核三项 <t t-out="this.amount(costs.subtotal)"/></small>
+                    </div>
+                </div>
+            </div>
+            <button t-if="sheet.state === 'failed' || sheet.state === 'measure'" type="button"
+                    class="btn btn-sm btn-link px-0 mt-1" t-att-disabled="this.loading()"
+                    t-on-click="() => this.refresh(true)" t-out="sheet.state === 'failed' ? '重试板料取量' : '开始板料取量'"/>
+            <details class="mt-2">
+                <summary class="fw-semibold">核对取量与单价</summary>
+                <div t-if="sheet.rows?.length" class="table-responsive mt-2">
+                    <div class="fw-semibold">板料 <small class="fw-normal text-muted">按展开外轮廓计料，开孔计入，损耗系数 <t t-out="sheet.waste_factor"/></small></div>
+                    <table class="table table-sm align-middle mb-2" aria-label="板料明细">
+                        <thead><tr><th>板件</th><th class="text-end">件数</th><th class="text-end">计价 kg</th>
+                            <th class="text-end">元/kg</th><th class="text-end">金额</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="sheet.rows" t-as="row" t-key="row.key">
+                                <td><t t-out="row.name"/> <small class="text-muted text-nowrap"><t t-out="row.thickness"/> mm</small>
+                                    <small t-if="row.needs_review" class="d-block text-muted">面积待校核</small></td>
+                                <td class="text-end" t-out="row.quantity"/>
+                                <td class="text-end" t-out="this.amount(row.billable_weight, 3)"/>
+                                <td class="text-end" t-out="row.unit === undefined ? '待补价' : this.amount(row.unit)"/>
+                                <td class="text-end" t-out="this.amount(row.amount, 3)"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div t-if="costs.auxiliary.rows.length" class="table-responsive mt-2">
+                    <div class="fw-semibold">标配辅材</div>
+                    <table class="table table-sm align-middle mb-0" aria-label="标配辅材明细">
+                        <thead><tr><th>物料</th><th class="text-end">每台用量</th><th class="text-end">单价</th>
+                            <th class="text-end">金额</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="costs.auxiliary.rows" t-as="row" t-key="row.code">
+                                <td><t t-out="row.name"/><small t-if="row.issue" class="d-block text-warning" t-out="row.issue"/></td>
+                                <td class="text-end"><t t-out="row.quantity"/> <t t-out="row.unit_label"/></td>
+                                <td class="text-end" t-out="this.amount(row.price)"/>
+                                <td class="text-end" t-out="this.amount(row.amount)"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            <details t-if="coating.colors.length || coating.issues.length" class="mt-2" data-cabinet-coating-details="">
+                <summary class="fw-semibold">核对喷涂面与色价</summary>
+                <div class="table-responsive mt-2" t-if="coating.colors.length">
+                    <table class="table table-sm align-middle mb-0" aria-label="喷涂原料按色号明细">
+                        <thead>
+                            <tr><th>色号与纹理</th><th>喷涂范围</th><th class="text-end">净面积（㎡）</th>
+                                <th class="text-end">元/㎡</th><th class="text-end">金额</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="coating.colors" t-as="row" t-key="row.key" t-att-data-sale-coating-color="row.key">
+                                <td><strong t-out="row.code || '待选色'"/> <small class="text-muted" t-out="row.finish"/></td>
+                                <td t-out="row.scope"/>
+                                <td class="text-end" t-out="this.amount(row.area, 6)"/>
+                                <td class="text-end" t-out="row.rate ? this.amount(row.rate.price) : row.code ? '待补价' : '—'"/>
+                                <td class="text-end" t-out="this.amount(row.amount)"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <ul t-if="coating.issues.length" class="mt-2 mb-0 small text-warning-emphasis">
+                    <li t-foreach="coating.issues" t-as="row" t-key="row.key">
+                        <t t-out="row.name"/> · <t t-out="row.issue"/>
+                    </li>
+                </ul>
+            </details>
+            <t t-if="data.trial" t-call="nodo_contract_draw.CostTrial"/>
+        </section>
+    </t>
+
+    <t t-name="nodo_contract_draw.CostTrial">
+        <t t-set="trial" t-value="data.trial"/>
+        <t t-set="saved" t-value="this.savedTrial()"/>
+        <t t-set="value" t-value="saved ? saved.values : trial.values"/>
+        <t t-set="freight" t-value="value.freight"/>
+        <t t-set="labor" t-value="value.labor"/>
+        <t t-set="pricing" t-value="value.pricing"/>
+        <section class="border-top pt-3 mt-3" aria-label="人工与成本运费">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h6 class="m-0">人工与成本运费 <small class="fw-normal text-muted ms-1"><t t-out="value.quantity || '—'"/> 台</small></h6>
+                <select t-if="trial.versions.length" class="form-select form-select-sm w-auto" aria-label="成本试算版本"
+                        t-att-value="saved ? saved.header.id : 0" t-on-change="this.readSavedTrial">
+                    <option value="0" t-att-selected="!saved">当前试算</option>
+                    <option t-foreach="trial.versions" t-as="version" t-key="version.id" t-att-value="version.id"
+                            t-att-selected="saved?.header.id === version.id"
+                            t-out="version.name + ' · ' + version.quantity + ' 台 · ' + (version.mode === 'auto' ? '自动' : '手填')"/>
+                </select>
+            </div>
+            <div class="row row-cols-1 row-cols-md-3 g-2">
+                <div class="col">
+                    <div class="rounded bg-light p-2 h-100">
+                        <small class="text-muted d-block">人工 · 元/台</small>
+                        <strong class="d-block fs-5" data-labor-unit="" t-out="this.amount(labor.amount)"/>
+                        <small class="d-block text-muted" t-out="labor.label"/>
+                        <small t-if="labor.net_weight !== null" class="d-block text-muted">
+                            净重 <t t-out="this.amount(labor.net_weight, 3)"/> kg</small>
+                        <small t-if="labor.line !== undefined" class="d-block text-muted">
+                            本行 <t t-out="this.amount(labor.line)"/> 元</small>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="rounded bg-light p-2 h-100">
+                        <small class="text-muted d-block">成本运费 · 元/台</small>
+                        <strong class="d-block fs-5" data-freight-unit=""
+                                t-att-class="freight.amount === null ? 'text-warning-emphasis' : ''"
+                                t-out="freight.amount === null ? '待核对' : this.amount(freight.amount)"/>
+                        <small t-if="freight.label" class="d-block text-muted" t-out="freight.label"/>
+                        <small t-if="freight.line !== null" class="d-block text-muted">本行 <t t-out="this.amount(freight.line)"/> 元</small>
+                        <small t-if="freight.cabinet_weight !== null" class="d-block text-muted">
+                            柜体计价重 <t t-out="this.amount(freight.cabinet_weight, 3)"/> kg
+                        </small>
+                        <small t-if="freight.known !== null" class="d-block text-muted" data-freight-known="">
+                            自动已计 <t t-out="this.amount(freight.known)"/> 元/台 · 本行 <t t-out="this.amount(freight.known_line)"/> 元
+                        </small>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="rounded bg-light p-2 h-100">
+                        <small class="text-muted d-block" t-out="pricing ? '成本单价 · 元/台' : '已有成本小计 · 元/台'"/>
+                        <strong class="d-block fs-5" data-trial-unit=""
+                                t-att-class="value.unit === null ? 'text-warning-emphasis' : ''"
+                                t-out="value.unit === null ? '待核对' : this.amount(value.unit)"/>
+                        <small class="d-block text-muted">原四项 <t t-out="this.amount(value.prior)"/> 元/台</small>
+                        <small class="d-block text-muted">本行 <strong data-trial-line="" t-out="value.line === null ? '待核对' : this.amount(value.line)"/> 元</small>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-end gap-2 mt-2">
+                <label class="small d-flex flex-column">成本运费
+                    <select class="form-select form-select-sm w-auto" aria-label="成本运费方式"
+                            t-att-disabled="saved || !trial.editable || this.loading() || this.savingCost()"
+                            t-att-value="value.options.mode" t-on-change="this.changeFreightMode">
+                        <option value="auto" t-att-selected="value.options.mode === 'auto'">自动 · 1 元/kg</option>
+                        <option value="manual" t-att-selected="value.options.mode === 'manual'">手填</option>
+                    </select>
+                </label>
+                <label t-if="value.options.mode === 'manual'" class="small d-flex flex-column">元/台
+                    <input type="number" class="form-control form-control-sm" aria-label="手填每台成本运费" min="0" step="0.01"
+                           t-att-disabled="saved || !trial.editable || this.loading() || this.savingCost()"
+                           t-att-value="value.options.manual ?? ''" t-on-change="this.changeManualFreight"/>
+                </label>
+                <label t-if="!saved || pricing" class="small d-flex flex-column">
+                    <t t-out="data.local_pricing ? '含税折后价（元/台）' : '试算报价（元/台）'"/>
+                    <input type="number" class="form-control form-control-sm" min="0.01" step="0.01"
+                           t-att-aria-label="data.local_pricing ? '含税折后价' : '试算报价'"
+                           t-att-disabled="saved || !trial.editable || this.loading() || this.savingCost()"
+                           t-att-value="value.options.quote ?? ''" t-on-change="this.changeTrialQuote"/>
+                </label>
+                <button t-if="!saved &amp;&amp; trial.editable" type="button" class="btn btn-outline-primary btn-sm ms-auto"
+                        t-att-disabled="!trial.can_save || this.loading() || this.savingCost() || !!this.error()"
+                        t-on-click="this.saveCostTrial">保存成本试算</button>
+                <small t-if="saved || trial.current" class="text-muted" data-saved-trial=""
+                       t-out="saved ? '查看 ' + saved.header.name : '已保存 ' + trial.current.name"/>
+            </div>
+            <div t-if="data.local_pricing &amp;&amp; !saved &amp;&amp; trial.editable" class="small text-muted mt-2">
+                柜价已含对客运费。保存成本试算后，回到报价单点「计算报价」。
+            </div>
+            <div t-if="pricing" class="border rounded mt-2">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 text-end text-nowrap" aria-label="费用与利润试算">
+                        <thead class="table-light">
+                            <tr>
+                                <th>制造成本 <t t-out="pricing.rates.manufacturing"/>%</th>
+                                <th>管理费 <t t-out="pricing.rates.management"/>%</th>
+                                <th>税基</th>
+                                <th>税费 <t t-out="pricing.rates.tax"/>%</th>
+                                <th>毛利率</th>
+                                <th>净利率</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td data-pricing="manufacturing" t-out="this.amount(pricing.manufacturing)"/>
+                                <td data-pricing="management" t-out="this.amount(pricing.management)"/>
+                                <td data-pricing="tax_base" t-att-class="pricing.error ? 'text-danger' : ''"
+                                    t-out="pricing.tax_base === null ? '待核对' : this.amount(pricing.tax_base)"/>
+                                <td data-pricing="tax" t-out="pricing.tax === null ? '待核对' : this.amount(pricing.tax)"/>
+                                <td class="fw-semibold" data-pricing="gross_margin"
+                                    t-out="pricing.gross_margin === null ? '待核对' : this.amount(pricing.gross_margin) + '%'"/>
+                                <td class="fw-semibold" data-pricing="net_margin"
+                                    t-out="pricing.net_margin === null ? '待核对' : this.amount(pricing.net_margin) + '%'"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="small text-muted px-2 py-1">金额按元/台。税基 = 试算报价 − 板料 − 辅材 − 附件 − 成本运费 − 喷涂原料。</div>
+            </div>
+            <div t-if="pricing?.error" class="alert alert-danger py-2 mt-2 mb-0" role="alert" t-out="pricing.error"/>
+            <ul t-if="freight.rows.some(item => item.state === 'pending')" class="small text-warning-emphasis my-2 ps-3">
+                <li t-foreach="freight.rows.filter(item => item.state === 'pending')" t-as="item" t-key="item_index">
+                    <t t-out="item.name"/> · 自动计重待核对
+                </li>
+            </ul>
+            <details t-if="labor.net_weight !== null" class="small mt-2">
+                <summary class="fw-semibold">核对 JE 净重与旧表</summary>
+                <div class="mt-2">
+                    <div>（<t t-out="labor.base"/> ＋ <t t-out="labor.rate"/> × <t t-out="this.amount(labor.net_weight, 3)"/> kg）× <t t-out="this.amount(labor.adjustment, 1)"/></div>
+                    <div class="text-muted">旧 JE 对照柜 1000 × 300 × 1000 mm，材料重量2 <t t-out="labor.reference.weight"/> kg。
+                        高度不同，重量差 <t t-out="this.amount(labor.reference.difference, 3)"/> kg。</div>
+                </div>
+                <table class="table table-sm mt-2 mb-0" aria-label="计工板件净重">
+                    <thead><tr><th>板件</th><th class="text-end">件数</th><th class="text-end">同版净重（kg）</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="labor.parts" t-as="part" t-key="part.name">
+                            <td t-out="part.name"/><td class="text-end" t-out="part.quantity"/>
+                            <td class="text-end" t-out="this.amount(part.weight, 3)"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </details>
+        </section>
+    </t>
+</templates>

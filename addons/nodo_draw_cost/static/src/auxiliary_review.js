@@ -1,11 +1,14 @@
 import {Component, onMounted, onWillUnmount, signal, t, useProps} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
+import {registry} from "@web/core/registry";
 import {useService} from "@web/core/utils/hooks";
+import {standardActionServiceProps} from "@web/webclient/actions/action_plugin";
 import {AccessoryMesh, accessoryFaceNames, accessoryPreviewExample} from "@nodo_draw/accessory_library";
 import {unitPrice} from "./live_sheet_prices";
 
 const states = {
     unlinked: "待关联模型",
+    unmatched: "模型待匹配",
     retired: "模型已停用",
     other_company: "请切换到档案所属公司",
     no_mesh: "预览文件待生成",
@@ -15,13 +18,13 @@ const states = {
 };
 
 export const modelStatusLabel = status => ({
-    available:"已关联模型", pending:"模型待工程核对", retired:"模型已停用", unlinked:"待关联模型",
-})[status] || states.missing;
+    available:"已关联模型", pending:"模型待工程核对",
+})[status] || states[status] || states.missing;
 
 export class AuxiliaryModelPreview extends Component {
     static template = "nodo_draw_cost.AuxiliaryModelPreview";
     static components = {AccessoryMesh};
-    props = useProps({rateId:t.number()});
+    props = useProps({rateId:t.number(), showRules:t.boolean().optional()});
     result = signal({status:"loading"});
     example = signal(null);
     request = 0;
@@ -65,6 +68,14 @@ export class AuxiliaryModelPreview extends Component {
         }
     }
 }
+
+class AuxiliaryModelAction extends Component {
+    static template = "nodo_draw_cost.AuxiliaryModelAction";
+    static components = {AuxiliaryModelPreview};
+    props = useProps({...standardActionServiceProps});
+}
+
+registry.category("actions").add("nodo_draw_cost.auxiliary_model_view", AuxiliaryModelAction);
 
 export class AuxiliaryReview extends Component {
     static template = "nodo_draw_cost.AuxiliaryReview";

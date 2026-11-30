@@ -9,9 +9,12 @@
                 <attribute name="js_class">nodo_auxiliary_library</attribute>
             </list>
             <field name="scope" position="after">
+                <field name="active" column_invisible="1"/>
+                <field name="directory_info" column_invisible="1"/>
                 <field name="cad_model_status" widget="badge" decoration-success="cad_model_status == 'available'"
-                    decoration-warning="cad_model_status == 'pending'" decoration-muted="cad_model_status in ('unlinked', 'retired')"/>
+                    decoration-warning="cad_model_status in ('pending', 'unmatched')" decoration-muted="cad_model_status in ('unlinked', 'retired')"/>
                 <field name="cad_model_label" optional="show"/>
+                <field name="cad_imported_at"/>
             </field>
         </field>
     </record>
@@ -20,20 +23,25 @@
         <field name="model">nodo.cost.auxiliary.price</field>
         <field name="inherit_id" ref="nodo_cost.auxiliary_library_form"/>
         <field name="arch" type="xml">
+            <field name="scope" position="after">
+                <field name="directory_category" groups="base.group_system"/>
+            </field>
             <sheet position="inside">
                 <field name="company_id" invisible="1"/>
                 <group string="三维模型与安装规则" name="cad_model">
                     <group>
                         <field name="cad_model_status" widget="badge" decoration-success="cad_model_status == 'available'"
-                            decoration-warning="cad_model_status == 'pending'" decoration-muted="cad_model_status in ('unlinked', 'retired')"/>
+                            decoration-warning="cad_model_status in ('pending', 'unmatched')" decoration-muted="cad_model_status in ('unlinked', 'retired')"/>
                         <field name="cad_model_id" groups="base.group_system" options="{'no_create': True, 'no_open': True}"/>
-                        <field name="cad_model_label" groups="!base.group_system" invisible="cad_model_status == 'unlinked'"/>
+                        <field name="cad_match_note" groups="base.group_system" invisible="cad_model_id"/>
+                        <field name="cad_model_label" groups="!base.group_system" invisible="cad_model_status in ('unlinked', 'unmatched')"/>
+                        <field name="cad_imported_at" invisible="cad_model_status in ('unlinked', 'unmatched')"/>
                     </group>
                     <group>
-                        <div class="text-muted" colspan="2" invisible="cad_model_status != 'unlinked'">待实际型号核对后关联附件库中的对应版本。</div>
+                        <div class="text-muted" colspan="2" invisible="cad_model_status != 'unlinked'">待核对实际型号后关联对应的三维版本。</div>
                         <button name="action_open_cad_model" string="查看三维与安装规则" type="object" class="btn-secondary"
                             groups="nodo_base.group_role_engineering,base.group_system"
-                            invisible="not id or cad_model_status in ('unlinked', 'retired')"/>
+                            invisible="not id or cad_model_status in ('unlinked', 'unmatched', 'retired')"/>
                     </group>
                 </group>
             </sheet>
@@ -47,7 +55,8 @@
             <filter name="unpriced" position="after">
                 <separator/>
                 <filter name="model_unlinked" string="待关联模型" domain="[('cad_model_status', '=', 'unlinked')]"/>
-                <filter name="model_linked" string="已有模型关联" domain="[('cad_model_status', '!=', 'unlinked')]"/>
+                <filter name="model_unmatched" string="模型待匹配" domain="[('cad_model_status', '=', 'unmatched')]"/>
+                <filter name="model_linked" string="已有模型关联" domain="[('cad_model_status', 'not in', ('unlinked', 'unmatched'))]"/>
             </filter>
         </field>
     </record>

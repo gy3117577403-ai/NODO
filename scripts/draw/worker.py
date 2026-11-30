@@ -41,6 +41,10 @@ def install_assets(work, parameters):
             raise ValueError('模型版本引用无效')
         source = (VENDOR / 'fc-plate-t5' / 'T_shaped_5_holes-Plate.step'
                   if digest == T_PLATE_HASH else HARDWARE / (digest + '.step'))
+        if not source.is_file():
+            catalog = read(Path(__file__).with_name('jingneng_attachment_catalog.json'))
+            if any(entry['kind'] == 'step' and entry['sha256'] == digest for entry in catalog['models']):
+                source = EXCHANGE / 'catalog' / 'sources' / catalog['commit'] / (digest + '.step')
         if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
             raise ValueError('附件 STEP 校验值与选用版本不一致')
         (work / 'library').mkdir(exist_ok=True)
@@ -101,16 +105,18 @@ def run_job(folder, uv):
     try:
         preview = payload['operation'] == 'preview'
         usage = payload['operation'] == 'sheet_usage'
-        if usage:
+        coating = payload['operation'] == 'coating_geometry'
+        if usage or coating:
             token = payload['model_token']
             if not re.fullmatch('[0-9a-f]{32}', token):
-                raise ValueError('用量表的模型编号无效')
+                raise ValueError('取量的模型编号无效')
             model_folder = EXCHANGE / token
             model = read(model_folder / 'status.json')
             if (model['state'] != 'done' or model.get('files', {}).get('mesh') != 'mesh.json'
                     or not re.fullmatch('run-[0-9a-f]{32}', model['run'])):
-                raise ValueError('用量表的来源模型尚未就绪')
-            args = [str(Path(__file__).with_name('sheet_usage.py')),
+                raise ValueError('取量的来源模型尚未就绪')
+            script_name = 'coating_geometry.py' if coating else 'sheet_usage.py'
+            args = [str(Path(__file__).with_name(script_name)),
                     str(model_folder / model['run'] / 'mesh.json'), str(work)]
         else:
             p = payload['parameters']
@@ -133,6 +139,8 @@ def run_job(folder, uv):
         if usage:
             files = {r['key']: r['key'] + '.svg' for r in read(work/'usage.json')['rows']}
             info = {'files': {**files, 'usage': 'usage.json'}}
+        elif coating:
+            info = {'files': {'mesh': 'mesh.json', 'coating': 'coating.json'}}
         elif preview:
             mesh = read(work/'mesh.json')
             issues = [v['message'] for v in mesh.get('accessoryValidation',{}).get('issues',[])]

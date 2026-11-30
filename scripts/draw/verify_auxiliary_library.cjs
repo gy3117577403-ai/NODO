@@ -140,8 +140,8 @@ async function verify() {
 
         const models = await call(engineer, "nodo.draw.accessory", "list_accessory_models", []);
         await readAdminLibrary(browser, models.find(item => item.state === "available"));
-        await quote.getByRole("button", {name:"附件库", exact:true}).click();
-        await quote.getByRole("region", {name:"附件型号", exact:true}).getByRole("button").first().waitFor();
+        await reader.goto(origin + "/odoo/accessory-price-library");
+        await reader.getByRole("complementary", {name:"附件目录", exact:true}).locator("[data-accessory-code]").first().waitFor();
         const [after] = await call(costing, priceModel, "read", [[rate.id], ["price_per_unit", "cad_model_status"]]);
         assert.deepEqual(after, {id:rate.id, price_per_unit:rate.price_per_unit, cad_model_status:"unlinked"});
         console.log(JSON.stringify({menu:"辅料库", sameRateId:rate.id, price:rate.price_per_unit,

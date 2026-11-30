@@ -1,5 +1,6 @@
 # 在 odoo shell 中执行：为每类 NODO 角色各建一个测试用户（只建缺少的，不改已有用户）。
 # 由 scripts/nodo.ps1 seed-users 调用；新建用户的随机密码打印到标准输出，由脚本写入本地账号文件。
+import os
 import secrets
 
 # (登录名前缀, 角色, 界面显示的姓名, 角色组)。姓名按成品呈现，不带「测试」等字样。
@@ -13,6 +14,12 @@ ROLES = [
     ("operator", "车间操作", "车间操作工", "nodo_base.group_role_operator"),
     ("quality", "质检", "质检专员", "nodo_base.group_role_quality"),
 ]
+if os.environ.get('NODO_COLLEAGUE_TRIAL') == '1':
+    ROLES.extend([
+        ('drawing-release', '技术放行', '技术放行负责人', 'nodo_contract_draw.group_role_drawing_release'),
+        ('buyer', '采购经办', '采购经办', 'nodo_supply.group_purchase_buyer'),
+        ('warehouse', '仓库', '仓库员', 'stock.group_stock_manager'),
+    ])
 
 Users = env["res.users"].with_context(no_reset_password=True)
 for key, label, display_name, group_xmlid in ROLES:

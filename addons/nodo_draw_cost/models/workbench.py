@@ -31,10 +31,10 @@ class DrawDesign(models.Model):
         return self.env['nodo.cost.sheet.price'].search_read([('company_id', '=', self.company_id.id)],
             ['category', 'grade', 'supply_condition', 'thickness_mm', 'price_per_kg', 'basis', 'display_name'])
 
-    def _native_sheet_inputs(self, usage_id):
+    def _native_sheet_inputs(self, usage_id, *, shared=False):
         jobs = self.env['nodo.draw.job']
         usage = jobs.search([('id', '=', usage_id), ('design_id', '=', self.id),
-            ('edit_number', '=', self.edit_number), ('preview_user_id', '=', self.env.uid),
+            ('edit_number', '=', self.edit_number), ('preview_user_id', '=', False if shared else self.env.uid),
             ('operation', '=', 'sheet_usage')], limit=1)
         if not usage:
             raise UserError('请重新打开当前版本的板料用量。')
@@ -52,9 +52,9 @@ class DrawDesign(models.Model):
             raise UserError('展开清单的图号或图版已变化，请重新打开当前版本的板料用量。')
         return data, parameters, profile
 
-    def _sheet_calculation(self, usage_id):
+    def _sheet_calculation(self, usage_id, *, shared=False):
         self._check_read()
-        data, parameters, profile = self._native_sheet_inputs(usage_id)
+        data, parameters, profile = self._native_sheet_inputs(usage_id, shared=shared)
         rows, weights = [], {}
         loss_total = billable_total = Decimal(0)
         for part in data['rows']:

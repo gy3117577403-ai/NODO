@@ -1,7 +1,7 @@
 {
     'name': 'NODO Contract',
     'summary': '单柜选型、报价核算、审批及转销售订单',
-    'version': '20.0.2.1.0',
+    'version': '20.0.2.3.0',
     'category': 'Sales',
     'author': 'NODO',
     'license': 'Other proprietary',
@@ -12,6 +12,9 @@
         'views/product_views.xml',
         'views/drawing_views.xml',
         'views/quote_views.xml',
+        'views/quote_followup.xml',
+        'data/agreement_sequence.xml',
+        'views/agreement_views.xml',
         'data/drawing_cron.xml',
         'report/customer_quote.xml',
     ],

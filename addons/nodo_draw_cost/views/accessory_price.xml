@@ -1,0 +1,13 @@
+<odoo>
+    <record id="action_accessory_price_library" model="ir.actions.client">
+        <field name="name">附件价格库</field>
+        <field name="tag">nodo_draw_cost.accessory_price_library</field>
+        <field name="path">accessory-price-library</field>
+    </record>
+    <record id="nodo_cost.menu_accessory_prices" model="ir.ui.menu">
+        <field name="action" eval="'ir.actions.client,%s' % ref('action_accessory_price_library')"/>
+    </record>
+    <record id="nodo_draw.menu_accessory_library" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+</odoo>

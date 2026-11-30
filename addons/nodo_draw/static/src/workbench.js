@@ -150,6 +150,8 @@ export class Workbench extends Component {
         const versions = this.docs().filter(item => item.source === design.source);
         return design.source + " · " + design.name + (versions.length > 1 ? " · 交接版 " + design.source_version : "");
     }
+    threeDisplayModel(mesh) { return mesh; }
+    threeDisplayOrientation(orientation) { return orientation; }
     updateThree(){
         const mesh = this.displayMesh(), open = this.opened(), paused = this.viewportPaused(), reset = this.viewReset();
         const selection = this.accessoryPicker();
@@ -176,8 +178,9 @@ export class Workbench extends Component {
                 ? mesh.parts.filter(item => item.id !== part).map(item => item.id) : noParts};
         }
         const orientation = {view:boardView ? boardViews[boardView.face] : "iso", restore:this.cameraRestore()};
-        this.threeView?.update(mesh, !boardView && open, paused, reset,
-            {parts, holePreview:overlay, drilling:drill, orientation, explode, installationFace:selection?.face,
+        this.threeView?.update(this.threeDisplayModel(mesh), !boardView && open, paused, reset,
+            {parts, holePreview:overlay, drilling:drill, orientation:this.threeDisplayOrientation(orientation),
+                explode, installationFace:selection?.face,
                 sheetSelection:this.usageOpen()});
     }
     cabinetParts() { return this.displayMesh()?.parts ?? noParts; }
@@ -484,6 +487,7 @@ export class Workbench extends Component {
         this.viewReset.set(reset);
     }
     assemblyOpen() { return !this.showFiles() && this.tab() === "assembly"; }
+    assemblyLines() { return this.doc().assembly_lines ?? this.doc().bom.lines; }
     openAccessoryLibrary() { return this.action.doAction("nodo_draw.action_accessory_library"); }
     openAssembly() {
         if (this.assemblyOpen()) {
@@ -589,7 +593,7 @@ export class Workbench extends Component {
     }
     chooseAccessory(i){
         if (this.busy()) return;
-        const doc = this.doc(), form = this.form(), row = this.rowInfo(i), line = doc.bom.lines[i];
+        const doc = this.doc(), form = this.form(), row = this.rowInfo(i), line = this.assemblyLines()[i];
         const face = row.validFace ? row.face : "";
         const kind = form.kind === "double" ? "双开门" : "单开门";
         this.accessoryPicker.set({row:i, label:`${doc.bom.source} ${kind} · 第 ${i+1} 行 ${line.code} × ${line.quantity}`,
@@ -643,9 +647,10 @@ export class Workbench extends Component {
         this.patch({matches:{...f.matches,[i]:{code,face}},assembly_positions:Object.fromEntries(remaining)});
     }
     rowInfo(i){
-        const form=this.form(),line=this.doc().bom.lines[i],choice=form.matches[i]||{};
+        const form=this.form(),line=this.assemblyLines()[i],choice=form.matches[i]||{};
+        if (line.assembly_issue) return {code:line.code, model:null, face:"", placed:0, validFace:false, status:line.assembly_issue};
         const library=this.doc().library;
-        let code=choice.code||line.code;
+        let code=line.quote_specification ? line.code : choice.code||line.code;
         const alias=code.trim().toLowerCase();
         const candidates=!Object.hasOwn(library,code) && !choice.code ? Object.entries(library).filter(([,model])=>model.aliases?.some(value=>value.trim().toLowerCase()===alias)) : [];
         if (candidates.length===1) code=candidates[0][0];

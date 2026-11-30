@@ -1,0 +1,20 @@
+{
+    'name': 'NODO 销售选配与工程装配',
+    'summary': '从销售选型发起装配预览并交接已签约订单',
+    'version': '20.0.1.6.0',
+    'author': 'NODO',
+    'category': 'Hidden',
+    'license': 'Other proprietary',
+    'depends': ['nodo_contract', 'nodo_draw_cost'],
+    'data': ['security/drawing_release_groups.xml', 'security/ir.access.csv', 'views/product_views.xml',
+             'views/accessory_freight.xml', 'views/order_handoff.xml', 'views/order_release.xml'],
+    'assets': {'web.assets_backend': [
+        'nodo_contract_draw/static/src/assembly.js',
+        'nodo_contract_draw/static/src/assembly.xml',
+        'nodo_contract_draw/static/src/quote_summary.js',
+        'nodo_contract_draw/static/src/quote_summary.xml',
+        'nodo_contract_draw/static/src/quote_summary.scss',
+        'nodo_contract_draw/static/src/order_handoff.scss',
+    ]},
+    'installable': True,
+}

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_order_release_list" model="ir.ui.view">
+        <field name="name">nodo.draw.order.release.list</field>
+        <field name="model">nodo.draw.order.release</field>
+        <field name="arch" type="xml">
+            <list string="放行记录" create="0" edit="0" delete="0">
+                <field name="order_reference"/>
+                <field name="name"/>
+                <field name="quote_reference"/>
+                <field name="drawing_revision"/>
+                <field name="state" widget="badge" decoration-success="state == 'released'"
+                       decoration-warning="state == 'review'" decoration-muted="state == 'superseded'"/>
+                <field name="design_edit"/>
+                <field name="submitted_by"/>
+                <field name="released_by"/>
+                <field name="released_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_order_release_form" model="ir.ui.view">
+        <field name="name">nodo.draw.order.release.form</field>
+        <field name="model">nodo.draw.order.release</field>
+        <field name="arch" type="xml">
+            <form string="技术校核与放行" class="nd-order-release-form" create="0" delete="0" duplicate="0">
+                <header>
+                    <button type="object" name="action_submit_release" string="提交技术复核" class="oe_highlight"
+                            invisible="state != 'draft' or blockers" groups="nodo_base.group_role_engineering,base.group_system"/>
+                    <button type="object" name="action_approve_release" string="复核并正式放行" class="oe_highlight"
+                            invisible="state != 'review' or job_state != 'done' or blockers"
+                            groups="nodo_contract_draw.group_role_drawing_release,base.group_system"
+                            confirm="确认已核对当前候选图纸、工艺证明和 BOM 并锁定正式工程版本？"/>
+                    <button type="object" name="action_return_release" string="退回技术校核"
+                            invisible="state != 'review'" groups="nodo_base.group_role_engineering,base.group_system"
+                            confirm="退回后需要按当前设计重新提交全部必检项，确认退回？"/>
+                    <button type="object" name="action_download_release" string="下载正式图包" class="oe_highlight"
+                            invisible="state not in ('released','superseded')"/>
+                    <button type="object" name="action_download_release_drawing" string="下载总装 DWG"
+                            invisible="state not in ('released','superseded')"/>
+                    <button type="object" name="action_download_release_bom" string="下载工程 BOM"
+                            invisible="state not in ('released','superseded')"/>
+                    <button type="object" name="action_next_release" string="新建改版" invisible="state != 'released'"
+                            groups="nodo_base.group_role_engineering,base.group_system"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,review,released"/>
+                </header>
+                <sheet>
+                    <div class="nd-release-header">
+                        <div class="oe_title">
+                            <h1><field name="product_name" readonly="1"/></h1>
+                            <div class="nd-release-title-version"><span>工程版</span><field name="name" readonly="1"/></div>
+                        </div>
+                        <div class="nd-release-meta">
+                            <label for="order_reference"/><field name="order_reference" readonly="1"/>
+                            <label for="quote_reference"/><field name="quote_reference" readonly="1"/>
+                            <label for="drawing_number"/><field name="drawing_number" readonly="1"/>
+                            <label for="drawing_revision"/><field name="drawing_revision" readonly="1"/>
+                        </div>
+                    </div>
+                    <group invisible="not submitted_by">
+                        <group>
+                            <field name="design_edit" invisible="not design_edit"/>
+                            <field name="submitted_by" invisible="not submitted_by" options="{'no_open': True}"/>
+                            <field name="submitted_at" invisible="not submitted_at"/>
+                        </group>
+                        <group>
+                            <field name="released_by" invisible="not released_by" options="{'no_open': True}"/>
+                            <field name="released_at" invisible="not released_at"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning nd-release-status" role="status" invisible="not blockers">
+                        <strong>放行前需完成</strong><field name="blockers" readonly="1" nolabel="1"/>
+                    </div>
+                    <div class="alert alert-info nd-release-status" role="status" invisible="state != 'review'">
+                        <field name="job_state" widget="badge" readonly="1" decoration-success="job_state == 'done'"
+                               decoration-danger="job_state == 'failed'" decoration-info="job_state in ('queued','running')"/>
+                        <field name="job_note" readonly="1" invisible="job_state != 'failed'"/>
+                        <button type="object" name="action_refresh_release" string="刷新出图状态" class="btn btn-secondary btn-sm"
+                                invisible="job_state not in ('queued','running')"/>
+                        <button type="object" name="action_preview_candidate" string="查看候选总装图" class="btn btn-secondary btn-sm"
+                                invisible="job_state != 'done' or blockers"/>
+                        <button type="object" name="action_candidate_bom" string="查看候选 BOM" class="btn btn-secondary btn-sm"
+                                invisible="job_state != 'done' or blockers"/>
+                    </div>
+                    <div class="alert alert-secondary" role="status" invisible="state != 'superseded'">本版已由后续工程版替代，下载为历史归档。</div>
+                    <group string="正式归档" invisible="state not in ('released','superseded')">
+                        <field name="archive_digest"/>
+                    </group>
+                    <group string="上次退回" invisible="not return_note"><field name="return_note" nolabel="1"/></group>
+                    <notebook groups="nodo_base.group_role_engineering,base.group_system">
+                        <page string="技术校核" name="engineering_checks">
+                            <div class="text-muted mb-2" invisible="state != 'draft'">点击核对项填写结果或上传依据。</div>
+                            <field name="check_ids" readonly="state != 'draft'" nolabel="1">
+                                <list create="0" delete="0">
+                                    <field name="name"/>
+                                    <field name="criterion" optional="hide"/>
+                                    <field name="verdict" decoration-success="verdict == 'passed'"
+                                           decoration-warning="verdict == 'pending'" decoration-danger="verdict == 'failed'"/>
+                                    <field name="evidence"/>
+                                    <field name="filename" string="安装图或依据" readonly="1"/>
+                                    <field name="checked_by" optional="hide" options="{'no_open': True}"/>
+                                    <field name="checked_at" optional="hide"/>
+                                </list>
+                                <form string="核对项目" create="0" delete="0">
+                                    <group>
+                                        <field name="name"/>
+                                        <field name="criterion"/>
+                                        <field name="verdict"/>
+                                        <field name="evidence"/>
+                                        <field name="filename" invisible="1"/>
+                                        <field name="evidence_pdf" filename="filename" options="{'accepted_file_extensions': '.pdf'}"/>
+                                        <field name="checked_by"/>
+                                        <field name="checked_at"/>
+                                    </group>
+                                </form>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_engineering_release_history" model="ir.actions.act_window">
+        <field name="name">放行记录</field>
+        <field name="res_model">nodo.draw.order.release</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_order_release_list"/>
+        <field name="path">engineering-releases</field>
+    </record>
+    <record id="view_order_handoff_release" model="ir.ui.view">
+        <field name="name">nodo.contract.handoff.form.engineering.release</field>
+        <field name="model">nodo.contract.handoff</field>
+        <field name="inherit_id" ref="view_order_handoff_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_design']" position="after">
+                <button name="action_open_engineering_release" type="object" string="技术校核" invisible="state != 'accepted'"
+                        groups="nodo_base.group_role_engineering,base.group_system"/>
+                <button name="action_open_release_history" type="object" string="放行记录" invisible="state != 'accepted'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

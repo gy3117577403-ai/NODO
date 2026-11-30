@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_engineering_list" model="ir.ui.view">
+        <field name="name">nodo.supply.engineering.list</field>
+        <field name="model">nodo.supply.engineering</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0">
+                <field name="name"/>
+                <field name="product_name"/>
+                <field name="quote_reference"/>
+                <field name="drawing_revision"/>
+                <field name="engineering_number"/>
+                <field name="state" widget="badge" decoration-success="state == 'ready'"
+                       decoration-warning="state in ('tracking','revision')" decoration-info="state in ('to_transfer','sent')"/>
+                <field name="delivery_date"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_engineering_form" model="ir.ui.view">
+        <field name="name">nodo.supply.engineering.form</field>
+        <field name="model">nodo.supply.engineering</field>
+        <field name="arch" type="xml">
+            <form string="工程采购交接" class="nd-supply-engineering" create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_receive_transfer" string="接收采购交接" type="object" class="oe_highlight" invisible="not can_receive"/>
+                    <button name="action_read_current_version" string="查工程来源与差异" type="object" invisible="not current_transfer_id"/>
+                    <field name="state" widget="badge" decoration-success="state == 'ready'" decoration-warning="state in ('tracking','revision')"/>
+                    <field name="can_receive" invisible="1"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1><h6><field name="product_name"/></h6></div>
+                    <group>
+                        <group>
+                            <field name="quote_reference"/>
+                            <field name="drawing_number"/>
+                            <field name="drawing_revision"/>
+                        </group>
+                        <group>
+                            <field name="engineering_number"/>
+                            <field name="delivery_date"/>
+                            <field name="current_transfer_id" options="{'no_open': True}"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning" role="status" invisible="not gate_note"><field name="gate_note" nolabel="1"/></div>
+                    <notebook>
+                        <page name="materials" string="外购与备料">
+                            <field name="material_ids" nolabel="1">
+                                <list create="0" delete="0" no_open="1" decoration-muted="not needed">
+                                    <field name="needed" column_invisible="True"/>
+                                    <field name="name"/>
+                                    <field name="code"/>
+                                    <field name="kind" optional="hide"/>
+                                    <field name="status" decoration-warning="status == '待工程校核'"/>
+                                    <field name="required_qty"/>
+                                    <field name="unit"/>
+                                    <field name="stock_qty" optional="hide"/>
+                                    <field name="received_qty" optional="hide"/>
+                                    <field name="ordered_qty"/>
+                                    <field name="draft_qty"/>
+                                    <field name="gap_qty"/>
+                                    <field name="due_on"/>
+                                    <field name="lead_state" widget="badge" decoration-danger="lead_state == 'urgent'" optional="hide"/>
+                                    <field name="follow_on" optional="hide"/>
+                                    <button name="action_open_detail" type="object" string="物料详情"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="versions" string="版本交接记录">
+                            <field name="transfer_ids" nolabel="1">
+                                <list create="0" delete="0" no_open="1">
+                                    <field name="name"/>
+                                    <field name="quote_reference"/>
+                                    <field name="drawing_revision"/>
+                                    <field name="sent_by"/>
+                                    <field name="sent_at"/>
+                                    <field name="received_by"/>
+                                    <field name="received_at"/>
+                                    <button name="action_open_version" type="object" string="查该版来源"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_engineering_version_form" model="ir.ui.view">
+        <field name="name">nodo.supply.engineering.version.form</field>
+        <field name="model">nodo.supply.engineering.version</field>
+        <field name="arch" type="xml">
+            <form string="工程采购来源" class="nd-supply-version" create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_download_bom" type="object" string="下载同版工程 BOM"/>
+                    <button name="action_open_engineering_version" type="object" string="打开来源工程版"
+                            groups="nodo_base.group_role_engineering,base.group_system"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="order_reference"/>
+                            <field name="quote_reference"/>
+                            <field name="drawing_number"/>
+                            <field name="drawing_revision"/>
+                        </group>
+                        <group>
+                            <field name="sent_by"/>
+                            <field name="sent_at"/>
+                            <field name="received_by"/>
+                            <field name="received_at"/>
+                        </group>
+                    </group>
+                    <group><field name="digest"/></group>
+                    <group string="物料变更"><field name="differences" nolabel="1"/></group>
+                    <notebook>
+                        <page name="manufacturing" string="自制件"><field name="manufacturing" nolabel="1"/></page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_engineering_material_form" model="ir.ui.view">
+        <field name="name">nodo.supply.engineering.material.form</field>
+        <field name="model">nodo.supply.engineering.material</field>
+        <field name="arch" type="xml">
+            <form string="工程采购物料" class="nd-supply-material" create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_create_purchase_draft" type="object" string="按缺口生成采购草稿" class="oe_highlight" invisible="not can_draft"/>
+                    <button name="action_open_linked_purchases" type="object" string="查关联采购单"/>
+                    <field name="status" widget="badge" decoration-warning="status == '待工程校核'"
+                           decoration-success="status == '需求已覆盖'"/>
+                </header>
+                <sheet>
+                    <field name="can_draft" invisible="1"/>
+                    <field name="can_manage" invisible="1"/>
+                    <field name="can_plan" invisible="1"/>
+                    <field name="needed" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="工程需求">
+                            <field name="flow_id" options="{'no_create': True}"/>
+                            <field name="engineering_number"/>
+                            <field name="code"/>
+                            <field name="specification" invisible="not specification"/>
+                            <field name="kind"/>
+                            <field name="unit"/>
+                            <field name="bom_qty" invisible="kind != 'buy'"/>
+                        </group>
+                        <group string="本版缺口">
+                            <field name="required_qty"/>
+                            <field name="stock_qty" readonly="not can_manage"/>
+                            <field name="stock_reference" readonly="not can_manage"/>
+                            <field name="ordered_qty"/>
+                            <field name="received_qty"/>
+                            <field name="draft_qty"/>
+                            <field name="gap_qty"/>
+                        </group>
+                    </group>
+                    <group string="原料用量核定" invisible="kind != 'raw'">
+                        <field name="planned_qty" readonly="not can_plan"/>
+                        <field name="plan_basis" readonly="not can_plan"/>
+                        <field name="plan_version"/>
+                    </group>
+                    <group string="供货与物料映射">
+                        <group>
+                            <field name="supplier_id" readonly="not can_manage" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="product_id" readonly="not can_manage" domain="[('purchase_ok','=',True)]" options="{'no_create': True, 'no_open': True}"/>
+                        </group>
+                        <group>
+                            <field name="included_in_id" readonly="not can_manage" invisible="kind != 'buy'"
+                                   domain="[('flow_id','=',flow_id),('id','!=',id),('needed','=',True),('kind','=','buy')]"
+                                   options="{'no_create': True, 'no_open': True}"/>
+                            <field name="mapping_basis" readonly="not can_manage"/>
+                        </group>
+                    </group>
+                    <group string="交期跟进">
+                        <group>
+                            <field name="buyer_id" readonly="not can_manage" domain="[('share','=',False),('company_ids','in',[company_id])]" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="needed_on" readonly="not can_manage"/>
+                            <field name="follow_on" readonly="not can_manage"/>
+                            <field name="lead_basis" readonly="not can_manage"/>
+                        </group>
+                        <group>
+                            <field name="lead_confirmed" readonly="not can_manage"/>
+                            <field name="lead_days" readonly="not can_manage"/>
+                            <field name="buffer_days" readonly="not can_manage"/>
+                            <field name="due_on"/>
+                            <field name="lead_state" widget="badge" decoration-danger="lead_state == 'urgent'"/>
+                        </group>
+                    </group>
+                    <group string="旧版物料处置" invisible="needed"><field name="disposition" readonly="not can_manage" nolabel="1"/></group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_engineering" model="ir.actions.act_window">
+        <field name="name">工程采购交接</field>
+        <field name="res_model">nodo.supply.engineering</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_engineering_list"/>
+        <field name="path">engineering-procurement</field>
+    </record>
+    <menuitem id="menu_engineering_procurement" name="工程交接" parent="nodo_supply.menu_supply_root"
+              action="action_engineering" sequence="5"
+              groups="nodo_supply.group_purchase_buyer,nodo_supply.group_purchase_manager,nodo_base.group_role_engineering,base.group_system"/>
+</odoo>

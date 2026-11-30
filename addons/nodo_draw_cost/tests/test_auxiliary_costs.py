@@ -1,8 +1,11 @@
+from unittest.mock import patch
+
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 from odoo.addons.nodo_draw_cost import auxiliary_rules as rules
+from odoo.addons.nodo_draw_cost.models.auxiliary_cost import AE_LATCH_ASSETS
 
 
 @tagged('nodo', 'post_install', '-at_install')
@@ -53,6 +56,48 @@ class TestAuxiliaryCosts(TransactionCase):
         self.assertEqual((ring['code'], ring['quantity']), (rules.RING, 2))
         self.assertIsNone(self.calculation(height=None)['total'])
 
+    def test_lock_preview_uses_the_same_price_row_and_registered_variant(self):
+        models = self.env['nodo.draw.accessory']
+        variants = {}
+        for (scheme, variant), (code, sha256) in AE_LATCH_ASSETS.items():
+            rate_code = rules.LOCKS[scheme][0]
+            row = self.book.search([('code', '=', rate_code), ('variant', '=', variant)])
+            if not row:
+                row = self.book.create(dict(code=rate_code, variant=variant, name=rules.ITEMS[rate_code][0],
+                                            unit='piece', price_per_unit=23))
+            model = models.create(dict(company_id=self.env.company.id, code=code, name=code, version=1,
+                                       state='pending', category='锁具与门控', preview_key=f'{code.lower()}-v1',
+                                       definition=dict(kind='mesh', sourceAsset=dict(sha256=sha256),
+                                                       auxiliary=[rate_code, variant])))
+            row.cad_model_id = model
+            variants[scheme, variant] = row, model
+
+        with patch.object(type(models), '_preview_path', return_value=True):
+            for height, scheme, price, face_only, y in ((800, 'MS813', 5.2, True, 0),
+                                                         (801, 'MS821', 9, False, 58.5)):
+                for variant, material in [('steel', 'cold_rolled'), ('stainless', 'stainless')]:
+                    row, model = variants[scheme, variant]
+                    result = self.calculation(height=height, material=material)
+                    mount = result['lock_mount']
+                    lock_row = next(item for item in result['standard'] if item['code'] == row.code)
+                    self.assertEqual(result['selected_lock'], scheme)
+                    self.assertEqual(mount['price'], lock_row['price'])
+                    self.assertEqual(mount['price'], price if variant == 'steel' else 23)
+                    self.assertEqual(mount['mesh'], f'/nodo/draw/accessory/{model.id}/mesh')
+                    self.assertEqual((mount['face'], mount['seam_inset'], mount['face_only'], mount['source_y']),
+                                     ('door_right', 35, face_only, y))
+
+            self.assertIsNone(self.calculation(height=800, width=999)['lock_mount'])
+            self.assertIsNone(self.calculation(height=800, kind='single')['lock_mount'])
+            price, model = variants['MS813', 'steel']
+            price.price_per_unit = 0
+            missing = self.calculation(height=800)['lock_mount']
+            self.assertIsNotNone(missing['mesh'])
+            self.assertIsNone(missing['price'])
+            self.assertEqual(missing['issue'], '待补价')
+            model.definition = dict(model.definition, sourceAsset=dict(sha256='unverified'))
+            self.assertIsNone(self.calculation(height=800)['lock_mount']['mesh'])
+
     def test_optional_preserved_and_rechecked_when_kind_changes(self):
         edit = self.design.edit_number
         initial = self.save([(self.extra, 2), (self.stripe, 1.25)])
@@ -84,7 +129,11 @@ class TestAuxiliaryCosts(TransactionCase):
         self.assertEqual(selected['standard'][0]['quantity'], 6)
         self.assertEqual(selected['optional'][0]['quantity'], 2)
         self.assertIsNone(self.calculation(material='stainless')['total'])
-        hinge.active = False
+        with self.assertRaisesRegex(UserError, '标配规则'):
+            hinge.active = False
+        # Old price books can already contain an archived referenced record.
+        with patch.object(type(hinge), '_check_material_unused'):
+            hinge.active = False
         self.assertIsNone(self.calculation()['total'])
         self.assertEqual(self.calculation()['saved']['items'], selected['saved']['items'])
 

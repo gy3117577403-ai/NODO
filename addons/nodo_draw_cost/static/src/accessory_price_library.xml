@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_draw_cost.AccessoryPriceLibrary">
+        <main class="nd-aux-catalog nd-accessory-prices" aria-label="附件价格库">
+            <t t-set="groups" t-value="this.directory(this.rows())"/>
+            <t t-set="row" t-value="this.selected(groups)"/>
+            <aside class="nd-al-index" aria-label="附件目录">
+                <header class="nd-ac-catalog-head">
+                    <h2>型号目录</h2>
+                    <label class="nd-ac-search">
+                        <span class="nd-ac-search-icon" aria-hidden="true"/>
+                        <input type="search" aria-label="搜索附件名称、型号或规格" placeholder="搜索型号、名称或规格"
+                            t-att-value="this.query()" t-on-input="event => this.setQuery(event.target.value)"
+                            t-on-keydown="event => this.searchKey(event, groups)"/>
+                    </label>
+                    <div class="nd-ac-filters">
+                        <select class="nd-ac-select nd-ac-category-filter" aria-label="附件类别" t-att-value="this.categoryFilter()"
+                            t-att-data-category="this.categoryFilter()"
+                            t-on-change="event => this.categoryFilter.set(event.target.value)">
+                            <option value="">全部类别</option>
+                            <option t-foreach="this.catalog().categories" t-as="category" t-key="category[0]"
+                                t-att-value="category[0]" t-out="category[1]"/>
+                        </select>
+                        <select class="nd-ac-select" aria-label="标配筛选" t-att-value="this.filter()"
+                            t-on-change="event => this.filter.set(event.target.value)">
+                            <option t-foreach="this.filters" t-as="filter" t-key="filter[0]" t-att-value="filter[0]" t-out="filter[1]"/>
+                        </select>
+                    </div>
+                </header>
+                <div t-if="!this.error()" class="nd-al-list" t-ref="this.list" t-on-wheel="() => this.menu.set(null)">
+                    <section t-foreach="groups" t-as="group" t-key="group.key" class="nd-ac-category-group"
+                        t-att-aria-label="group.label" t-att-data-category="group.key">
+                        <h3 class="nd-al-index-caption" t-out="group.label"/>
+                        <section t-foreach="group.families" t-as="family" t-key="family.key" class="nd-ac-family"
+                            t-att-class="{'nd-ac-grouped':family.isGrouped}" t-att-aria-label="family.isGrouped?family.name:undefined">
+                            <t t-set="expanded" t-value="!family.isGrouped || this.isExpanded(family, row)"/>
+                            <button t-if="family.isGrouped" type="button" class="nd-ac-family-toggle"
+                                t-att-aria-expanded="expanded?'true':'false'" t-on-click="() => this.toggleFamily(family, row)">
+                                <span class="nd-ac-family-name"><span class="nd-ac-chevron" aria-hidden="true">›</span><t t-out="family.name"/></span>
+                                <span class="nd-ac-family-count">
+                                    <t t-out="family.modelCount"/> 个型号<t t-if="family.entries.length > family.modelCount"> · <t t-out="family.entries.length"/> 项规格</t>
+                                </span>
+                                <span t-if="family.allMissing" class="nd-ac-family-missing">待补价</span>
+                            </button>
+                            <t t-if="expanded">
+                                <div t-if="family.isGrouped &amp;&amp; family.series.length" class="nd-ac-series" role="group" aria-label="型号系列">
+                                    <button t-foreach="['', ...family.series]" t-as="series" t-key="series" type="button"
+                                        t-att-aria-pressed="family.chosenSeries===series?'true':'false'"
+                                        t-on-click="() => this.setSeries(family,series)" t-out="series || '全部'"/>
+                                </div>
+                                <div class="nd-ac-rows">
+                                    <button t-foreach="family.rows" t-as="item" t-key="item.key" type="button" class="nd-al-item"
+                                        t-att-data-accessory-code="item.code" t-att-data-rate-id="item.rate?.id"
+                                        t-att-aria-pressed="row?.key===item.key?'true':'false'"
+                                        t-att-aria-haspopup="this.canManage()?'menu':undefined"
+                                        t-on-click="() => this.choose(item)" t-on-contextmenu="event => this.openMenu(event, item)">
+                                        <span class="nd-ac-row-label">
+                                            <span class="nd-ac-model-text" t-att-class="{'nd-ac-model-type':family.isGrouped}"
+                                                t-out="family.isGrouped?item.title:item.name"/>
+                                            <small t-if="!family.isGrouped &amp;&amp; item.title!==item.code &amp;&amp; item.title!==item.name &amp;&amp; !item.secondary"
+                                                t-out="item.title"/>
+                                            <small t-if="item.secondary" t-out="item.secondary"/>
+                                        </span>
+                                        <span class="nd-ac-row-side">
+                                            <span t-if="!family.isGrouped || !family.allMissing" class="nd-al-row-price"
+                                                t-att-class="{'is-priced':item.rate?.active &amp;&amp; item.rate.price,
+                                                    'is-missing':item.priceLabel==='待补价'}" t-out="item.priceLabel"/>
+                                            <span t-if="row?.key===item.key" class="nd-ac-selected-arrow" aria-hidden="true">›</span>
+                                        </span>
+                                    </button>
+                                </div>
+                            </t>
+                        </section>
+                    </section>
+                </div>
+            </aside>
+            <section t-if="this.error()" class="nd-al-blank" role="alert">
+                <p t-out="this.error()"/>
+                <button type="button" class="nd-al-button" t-on-click="this.reload">重新读取</button>
+            </section>
+            <t t-elif="row">
+                <t t-set="model" t-value="this.version(row)"/>
+                <t t-set="rate" t-value="row.rate"/>
+                <t t-set="family" t-value="this.familyFor(groups, row)"/>
+                <section class="nd-ac-workspace" aria-label="当前附件">
+                    <header class="nd-ac-workhead">
+                        <div class="nd-ac-title-block">
+                            <p class="nd-ac-path" t-att-data-category="row.category">
+                                <span class="nd-ac-path-category" t-out="this.categoryName(row)"/>
+                                <t t-if="model?.catalog_specification"><span aria-hidden="true">/</span><t t-out="row.name"/></t>
+                            </p>
+                            <h1 t-att-class="{'nd-ac-model-type':model?.catalog_specification}"
+                                t-out="model?.catalog_specification || row.name"/>
+                        </div>
+                        <button t-if="family?.isGrouped" type="button" class="nd-ac-compare-action"
+                            t-on-click="() => this.openComparison(family, row)">对比型号</button>
+                    </header>
+                    <div class="nd-ac-workbody">
+                        <section class="nd-al-preview" aria-label="附件三维预览">
+                            <div class="nd-al-viewport">
+                                <AccessoryMesh t-if="model?.mesh" t-key="model.id" src="model.mesh" name="model.name"/>
+                                <div t-else="" class="nd-al-empty" role="status">
+                                    <span class="nd-al-empty-icon" aria-hidden="true"><i class="oi" data-icon="deployed_code"/></span>
+                                    <h3 t-out="model &amp;&amp; !this.catalog().can_preview?'三维预览限技术岗位和管理员':'暂无三维预览'"/>
+                                </div>
+                            </div>
+                            <footer t-if="model?.mesh" class="nd-al-preview-foot">拖动旋转 · 滚轮缩放</footer>
+                        </section>
+                        <aside class="nd-al-detail" aria-label="附件价格详情">
+                            <section class="nd-al-price" aria-label="当前单价">
+                                <div class="nd-al-price-head">
+                                    <small>当前单价</small>
+                                    <span t-if="rate?.active &amp;&amp; rate.price" t-att-class="'nd-al-price-basis nd-al-basis-'+rate.basis"
+                                        t-out="rate.basis==='reference'?'参考价':'业务价'"/>
+                                </div>
+                                <div t-if="rate?.active &amp;&amp; rate.price" class="nd-al-price-value">
+                                    <strong t-out="this.amount(rate.price)"/>
+                                    <span>元 / <t t-out="this.unitLabel[rate.unit]"/></span>
+                                </div>
+                                <b t-else="" t-att-class="rate?.active===false?'nd-al-muted':'nd-al-price-missing'" t-out="row.priceLabel"/>
+                            </section>
+                            <div class="nd-al-detail-body">
+                                <section class="nd-al-detail-section" aria-label="附件规格与规则">
+                                    <h2 class="nd-al-rule-heading">附件规格
+                                        <span class="nd-al-role-badge" t-att-data-role="row.role" t-out="this.ruleLabel(row.role)"/>
+                                    </h2>
+                                    <p t-if="model?.shared_reference" class="nd-ac-reference-note">共用参考模型 · 供货规格待核对</p>
+                                    <dl class="nd-al-facts">
+                                        <div t-if="rate"><dt>采购规格</dt><dd t-out="rate.specification"/></div>
+                                        <div t-if="this.modelBounds(model)"><dt>模型外廓</dt><dd t-out="this.modelBounds(model)"/></div>
+                                        <div><dt>适用柜型</dt><dd t-out="this.kinds(model)"/></div>
+                                        <div><dt>安装面</dt><dd t-out="this.installationFace(model)"/></div>
+                                        <div><dt>工程状态</dt><dd t-out="this.stateLabel(model)"/></div>
+                                        <div t-if="rate?.selection_note"><dt>选用依据</dt><dd t-out="rate.selection_note"/></div>
+                                    </dl>
+                                </section>
+                                <details t-if="model" class="nd-ac-archive">
+                                    <summary>模型档案与安装依据</summary>
+                                    <dl class="nd-al-facts">
+                                        <div><dt>库内编码</dt><dd t-out="row.code"/></div>
+                                        <div><dt>模型版次</dt><dd>
+                                            <select t-if="row.versions.length > 1" class="nd-ac-select" aria-label="模型版次"
+                                                t-att-value="model.id" t-on-change="event => this.selectedVersionId.set(Number(event.target.value))">
+                                                <option t-foreach="row.versions" t-as="version" t-key="version.id" t-att-value="version.id"
+                                                    t-out="this.versionLabel(version)"/>
+                                            </select>
+                                            <t t-else="" t-out="this.versionLabel(model)"/>
+                                        </dd></div>
+                                        <div><dt>接入时间</dt><dd><time t-att-datetime="model.imported_at" t-out="this.formatTime(model.imported_at)"/></dd></div>
+                                        <t t-if="this.catalog().can_preview">
+                                            <t t-set="selected" t-value="model"/>
+                                            <t t-call="nodo_draw.AccessoryRules"/>
+                                        </t>
+                                    </dl>
+                                </details>
+                                <details t-if="rate" class="nd-ac-archive">
+                                    <summary>价格档案</summary>
+                                    <dl class="nd-al-facts">
+                                        <div t-if="!model"><dt>库内编码</dt><dd t-out="row.code"/></div>
+                                        <div><dt>价格依据</dt><dd t-out="rate.note || '—'"/></div>
+                                        <div><dt>更新时间</dt><dd t-out="this.formatTime(rate.updated_at)"/></div>
+                                    </dl>
+                                </details>
+                            </div>
+                            <footer t-if="this.canEdit() &amp;&amp; (model || rate)" class="nd-al-detail-actions">
+                                <button t-if="model &amp;&amp; rate" type="button" class="nd-al-button nd-al-secondary"
+                                    t-on-click="() => this.openPrice(row, model, true)">新增规格</button>
+                                <button t-if="rate?.active!==false" type="button" class="nd-al-button"
+                                    t-on-click="() => this.openPrice(row, model)" t-out="rate?.price?'编辑单价':'填写单价'"/>
+                            </footer>
+                        </aside>
+                    </div>
+                </section>
+            </t>
+            <section t-else="" class="nd-al-blank" role="status">
+                <p>没有符合条件的附件</p>
+                <button type="button" class="nd-al-button" t-on-click="this.resetFilters">清除筛选</button>
+            </section>
+            <t t-set="menu" t-value="this.menu()"/>
+            <div t-if="menu" class="nd-al-material-menu" role="menu" aria-label="附件档案操作" t-att-style="menu.style">
+                <header><b t-out="menu.row.name"/><small t-out="menu.row.reference"/></header>
+                <button type="button" role="menuitem" t-att-disabled="this.archiveBusy()" t-on-click="() => this.editArchive(menu.row)">
+                    <i class="fa fa-pencil" aria-hidden="true"/> <t t-out="menu.row.rate?'编辑档案':'建立档案'"/>
+                </button>
+                <t t-if="menu.status">
+                    <button type="button" role="menuitem"
+                        t-att-disabled="this.archiveBusy() || (menu.status.active &amp;&amp; menu.status.references.length)"
+                        t-on-click="() => this.manageArchive(menu, menu.status.active?'archive':'restore')">
+                        <i class="fa fa-archive" aria-hidden="true"/> <t t-out="menu.status.active?'归档价格':'恢复价格'"/>
+                    </button>
+                    <button type="button" role="menuitem" class="nd-al-delete-material"
+                        t-att-disabled="this.archiveBusy() || menu.status.references.length"
+                        t-on-click="() => this.manageArchive(menu, 'delete')">
+                        <i class="fa fa-trash-o" aria-hidden="true"/> 删除价格档案
+                    </button>
+                    <div t-if="menu.status.references.length" class="nd-al-reference-reasons" role="status" aria-label="引用原因">
+                        <b>正在使用</b>
+                        <ul><li t-foreach="menu.status.references" t-as="reason" t-key="reason" t-out="reason"/></ul>
+                    </div>
+                </t>
+                <p t-elif="menu.error" class="nd-al-reference-reasons" role="alert" t-out="menu.error"/>
+                <p t-elif="menu.row.rate" class="nd-al-reference-reasons" role="status">正在核对引用…</p>
+            </div>
+        </main>
+    </t>
+    <t t-name="nodo_draw_cost.AccessoryCompareDialog">
+        <t t-set="columns" t-value="this.columns"/>
+        <t t-set="references" t-value="columns.filter(column => column.shared).map(column => column.title).join('、')"/>
+        <Dialog title="'对比型号 · '+this.props.familyName" size="'lg'" contentClass="'nd-ac-comparison'">
+            <p t-if="references" class="nd-ac-reference-note">
+                <span class="nd-ac-model-type" t-out="references"/> 共用参考模型 · 供货规格待核对
+            </p>
+            <div class="nd-ac-compare-table-wrap">
+                <table class="nd-ac-compare-table" aria-label="型号规格对比">
+                    <thead>
+                        <tr><th scope="col">规格</th>
+                            <th t-foreach="columns" t-as="column" t-key="column_index" scope="col" t-att-class="{'is-current':column_first}">
+                                <t t-if="column_first">
+                                    <small>当前型号</small>
+                                    <strong class="nd-ac-model-type" t-out="column.label"/>
+                                </t>
+                                <t t-else="">
+                                    <select class="nd-ac-select nd-ac-model-type" t-att-aria-label="'对比型号 '+(column_index+1)"
+                                        t-att-value="column.key" t-on-change="event => this.replace(column_index-1,event.target.value)">
+                                        <option t-foreach="this.available(column.key)" t-as="choice" t-key="choice.key"
+                                            t-att-value="choice.key" t-out="choice.label"/>
+                                    </select>
+                                    <button type="button" class="nd-ac-view-model" t-att-aria-label="'查看 '+column.label"
+                                        t-on-click="() => this.choose(column.key)">查看模型 <span aria-hidden="true">›</span></button>
+                                </t>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="this.facts(columns)" t-as="fact" t-key="fact.key" t-att-class="{'is-different':fact.differs}">
+                            <th scope="row" t-out="fact.label"/>
+                            <td t-if="fact.commonPending" t-att-colspan="fact.cells.length" class="is-pending is-uniform" t-out="fact.commonPending"/>
+                            <t t-else="">
+                                <td t-foreach="fact.cells" t-as="cell" t-key="cell_index"
+                                    t-att-class="{'is-pending':cell.pending}" t-out="cell.text"/>
+                            </t>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <t t-set-slot="footer">
+                <button t-if="columns.length===3 || this.available().length" type="button" class="nd-ac-toggle-third"
+                    t-on-click="this.toggleThird" t-out="columns.length===3?'移除第三款':'加入第三款'"/>
+                <button type="button" class="btn btn-primary" t-on-click="this.props.close">关闭</button>
+            </t>
+        </Dialog>
+    </t>
+    <t t-name="nodo_draw_cost.AccessoryPriceDialog" t-inherit="nodo_draw_cost.AuxiliaryModelPriceDialog" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('nd-ap-model')]//h3" position="attributes">
+            <attribute name="t-out">model.sourceSpecification ? model.name+' · '+model.sourceSpecification : model.name</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-ap-fields')]" position="before">
+            <label class="nd-ac-specification">采购规格
+                <input type="text" name="specification" maxlength="120" t-att-value="form.specification"
+                    t-att-readonly="!!model.rate" t-att-disabled="this.saving()" t-on-input="this.updateField"/>
+            </label>
+        </xpath>
+    </t>
+</templates>

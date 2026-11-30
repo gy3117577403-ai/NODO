@@ -1,0 +1,16 @@
+id,name,model_id,group_id/id,operation,domain
+engineering_company,工程采购交接按公司隔离,nodo.supply.engineering,,crud,"[('company_id','in',company_ids)]"
+engineering_tech,技术读取工程采购交接,nodo.supply.engineering,nodo_base.group_role_engineering,r,
+engineering_buyer,采购读取工程采购交接,nodo.supply.engineering,nodo_supply.group_purchase_buyer,r,
+engineering_manager,采购经理读取工程采购交接,nodo.supply.engineering,nodo_supply.group_purchase_manager,r,
+engineering_admin,管理员读取工程采购交接,nodo.supply.engineering,base.group_system,r,
+engineering_version_company,采购工程来源按公司隔离,nodo.supply.engineering.version,,crud,"[('company_id','in',company_ids)]"
+engineering_version_tech,技术读取采购工程版,nodo.supply.engineering.version,nodo_base.group_role_engineering,r,
+engineering_version_buyer,采购读取采购工程版,nodo.supply.engineering.version,nodo_supply.group_purchase_buyer,r,
+engineering_version_manager,采购经理读取采购工程版,nodo.supply.engineering.version,nodo_supply.group_purchase_manager,r,
+engineering_version_admin,管理员读取采购工程版,nodo.supply.engineering.version,base.group_system,r,
+engineering_material_company,采购物料按公司隔离,nodo.supply.engineering.material,,crud,"[('company_id','in',company_ids)]"
+engineering_material_tech,技术核定原料用量,nodo.supply.engineering.material,nodo_base.group_role_engineering,ru,
+engineering_material_buyer,采购跟进及维护物料需求,nodo.supply.engineering.material,nodo_supply.group_purchase_buyer,ru,
+engineering_material_manager,采购经理跟进及维护物料需求,nodo.supply.engineering.material,nodo_supply.group_purchase_manager,ru,
+engineering_material_admin,管理员维护采购物料,nodo.supply.engineering.material,base.group_system,ru,

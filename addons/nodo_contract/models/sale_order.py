@@ -36,12 +36,19 @@ class SaleOrder(models.Model):
     @api.model
     def get_view(self, view_id=None, view_type='form', **options):
         result = super().get_view(view_id, view_type, **options)
+        if view_type in ('list', 'kanban') and not self.env['sale.report'].has_access('read'):
+            arch = etree.fromstring(result['arch'])
+            if arch.get('js_class') == f'sale_dashboard_{view_type}':
+                del arch.attrib['js_class']
+                return {**result, 'arch': etree.tostring(arch, encoding='unicode')}
         if view_type != 'form':
             return result
         lines = self.env['sale.order.line']
         restricted = {name for name in COST_TOTAL_FIELDS | {'purchase_price'}
                       if name in lines._fields and not lines.has_field_access(lines._fields[name], 'read')}
-        if not restricted:
+        can_read_invoices = self.env['account.move'].has_access('read')
+        can_read_templates = self.env['sale.order.template'].has_access('read')
+        if not restricted and can_read_invoices and can_read_templates:
             return result
         # Optional sale_margin fields can occur in a nested product column.
         # Remove unavailable fields before the browser parses the embedded list.
@@ -53,6 +60,12 @@ class SaleOrder(models.Model):
         # Ordinary sales retain the public tax totals above it.
         if (margin := self._fields.get('margin')) and not self.has_field_access(margin, 'read'):
             for field in arch.xpath(".//field[@name='extra_total_fields']"):
+                field.getparent().remove(field)
+        if not can_read_invoices:
+            for button in arch.xpath(".//button[@name='action_view_invoice']"):
+                button.getparent().remove(button)
+        if not can_read_templates:
+            for field in arch.xpath(".//field[@name='sale_order_template_id']"):
                 field.getparent().remove(field)
         return {**result, 'arch': etree.tostring(arch, encoding='unicode')}
 
@@ -108,14 +121,15 @@ class SaleOrder(models.Model):
         hidden = self if has_role(self.env, SALES) and not has_role(self.env, COSTING, APPROVAL) else self.filtered('nodo_contract')
         super(SaleOrder, self - hidden)._compute_extra_total_fields()
         for order in hidden:
-            order.extra_total_fields = []
+            # An empty JSON list becomes False. Optional sale_margin expects an iterable of groups.
+            order.extra_total_fields = [{'sequence': 1, 'name': 'nodo_contract', 'lines': []}]
 
     @api.depends('nodo_active_version_id')
     def _compute_nodo_quote_ready(self):
         for order in self:
             order.nodo_quote_ready = bool(order.sudo().nodo_active_version_id)
 
-    @api.depends('nodo_contract', 'nodo_quote_stage')
+    @api.depends('nodo_contract', 'nodo_quote_stage', 'nodo_customer_feedback')
     @api.depends_context('uid')
     def _compute_nodo_editable(self):
         seller = has_role(self.env, SALES)
@@ -123,7 +137,9 @@ class SaleOrder(models.Model):
         for order in self:
             order.nodo_can_edit_selection = order.nodo_contract and seller and order.nodo_quote_stage == 'selection'
             order.nodo_can_edit_costs = order.nodo_contract and costing and order.nodo_quote_stage == 'costing'
-            order.nodo_can_record_acceptance = order.nodo_contract and seller and order.nodo_quote_stage == 'sent'
+            order.nodo_can_record_acceptance = (
+                order.nodo_contract and seller and order.nodo_quote_stage == 'sent' and order.nodo_customer_feedback != 'lost'
+            )
 
     @api.model
     def _nodo_default_contract(self):
@@ -199,6 +215,8 @@ class SaleOrder(models.Model):
         require_role(self.env, *roles)
         self.check_access('write')
         for order in self:
+            if order.nodo_customer_feedback == 'lost':
+                raise UserError('当前报价已登记失标，跟进已结束。')
             if not order.nodo_contract or order.nodo_quote_stage not in stages:
                 raise UserError('当前报价阶段不允许此操作。')
             if order.company_id not in self.env.companies:
@@ -234,11 +252,12 @@ class SaleOrder(models.Model):
 
     def _nodo_lock(self):
         if self:
-            self.flush_recordset(['nodo_quote_stage'])
+            fields_to_refresh = ['nodo_quote_stage', 'nodo_customer_feedback', 'state', 'nodo_active_version_id', 'nodo_agreement_id']
+            self.flush_recordset(fields_to_refresh)
             self.env.cr.execute(
                 'SELECT id FROM sale_order WHERE id IN %s ORDER BY id FOR UPDATE', [tuple(self.ids)],
             )
-            self.invalidate_recordset(['nodo_quote_stage'], flush=False)
+            self.invalidate_recordset(fields_to_refresh, flush=False)
 
     def _nodo_write(self, vals):
         with workflow_change():
@@ -333,6 +352,9 @@ class SaleOrder(models.Model):
         config_path = self.env['ir.config_parameter'].sudo().get_str(key)
         return OriginalPricing(config_path).calculate(rows, overrides)
 
+    def _nodo_valid_price_source(self, result):
+        return bool(result.get('response', {}).get('quote_line_id'))
+
     def action_nodo_submit_costing(self):
         self.ensure_one()
         self._nodo_check_stage(('selection',), SALES)
@@ -340,6 +362,7 @@ class SaleOrder(models.Model):
         self._nodo_check_stage(('selection',), SALES)
         self._nodo_rows()
         self._nodo_write({'nodo_quote_stage': 'costing'})
+        self._nodo_log_quote_event('submit_costing')
         return True
 
     def action_nodo_calculate(self):
@@ -353,8 +376,8 @@ class SaleOrder(models.Model):
         if fingerprint != self._nodo_fingerprint() or set(results) != {row['line'] for row in rows}:
             raise ValidationError('选型或计价条件已经变化，请核对后重新计算。')
         if any(not checked_number(result.get('price_unit')) or result['price_unit'] <= 0
-               or not result.get('response', {}).get('quote_line_id') for result in results.values()):
-            raise ValidationError('原报价服务未返回完整有效的价格。')
+               or not self._nodo_valid_price_source(result) for result in results.values()):
+            raise ValidationError('计价未返回完整有效的价格。')
         versions = self.env['nodo.contract.quote.version'].sudo()
         number = (versions.search([('order_id', '=', self.id)], order='number desc', limit=1).number or 0) + 1
         with workflow_change():
@@ -363,6 +386,9 @@ class SaleOrder(models.Model):
                 price = result['price_unit']
                 line.write({'price_unit': price, 'technical_price_unit': price, 'discount': 0,
                             'nodo_generated_remark': result.get('remark') or False})
+                if ('customer_total' in result
+                        and line.currency_id.compare_amounts(line.price_total, result['customer_total'])):
+                    raise ValidationError('核算含税金额与订单税额计算不一致，请核对销售税的含税设置。')
         cost_groups = []
         for row in rows:
             values = results[row['line']]['item']['quote_cost_display']['values']
@@ -377,8 +403,9 @@ class SaleOrder(models.Model):
             'cost_summary': Markup('').join(cost_groups),
         })
         self._nodo_write({'nodo_active_version_id': version.id, 'nodo_version_number': number})
+        self._nodo_log_quote_event('calculate', version, occurred_at=version.create_date)
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
-                'params': {'type': 'success', 'message': '原报价计算完成，报价版本已保存。',
+                'params': {'type': 'success', 'message': '报价计算完成，报价版本已保存。',
                            'next': {'type': 'ir.actions.client', 'tag': 'reload'}}}
 
     def _nodo_current_version(self, approved=False):
@@ -393,8 +420,9 @@ class SaleOrder(models.Model):
         self._nodo_check_stage(('costing',), SALES, COSTING)
         self._nodo_lock()
         self._nodo_check_stage(('costing',), SALES, COSTING)
-        self._nodo_current_version()
+        version = self._nodo_current_version()
         self._nodo_write({'nodo_quote_stage': 'approval'})
+        self._nodo_log_quote_event('submit_approval', version)
         return True
 
     def action_nodo_approve(self):
@@ -402,8 +430,10 @@ class SaleOrder(models.Model):
         self._nodo_check_stage(('approval',), APPROVAL)
         self._nodo_lock()
         self._nodo_check_stage(('approval',), APPROVAL)
-        self._nodo_current_version().write({'approved_by': self.env.uid, 'approved_at': fields.Datetime.now()})
+        version = self._nodo_current_version()
+        version.write({'approved_by': self.env.uid, 'approved_at': fields.Datetime.now()})
         self._nodo_write({'nodo_quote_stage': 'approved'})
+        self._nodo_log_quote_event('approve', version, occurred_at=version.approved_at)
         return True
 
     def action_nodo_return_selection(self):
@@ -412,8 +442,16 @@ class SaleOrder(models.Model):
         self._nodo_lock()
         roles = (SALES, COSTING, APPROVAL) if self.nodo_quote_stage == 'costing' else (APPROVAL,)
         self._nodo_check_stage(('costing', 'approval', 'approved', 'sent', 'accepted'), *roles)
+        version = self.sudo().nodo_active_version_id
+        agreement = self.nodo_agreement_id
+        if agreement:
+            agreement.invalidate_recordset(['state'])
+            if agreement.state in ('signed', 'confirmed'):
+                raise UserError('合同已登记签订，请按已签合同的变更流程处理。')
+            agreement._record_step('archived', 'agreement_archived')
         self._nodo_clear_price()
-        self._nodo_write({'nodo_quote_stage': 'selection', 'state': 'draft', 'nodo_acceptance_note': False})
+        self._nodo_write({'nodo_quote_stage': 'selection', 'state': 'draft', 'nodo_acceptance_note': False, 'nodo_agreement_id': False})
+        self._nodo_log_quote_event('return_selection', version)
         return True
 
     def action_nodo_mark_sent(self):
@@ -424,6 +462,7 @@ class SaleOrder(models.Model):
         version = self._nodo_current_version(approved=True)
         version.write({'sent_by': self.env.uid, 'sent_at': fields.Datetime.now()})
         self._nodo_write({'nodo_quote_stage': 'sent', 'state': 'sent'})
+        self._nodo_log_quote_event('send', version, occurred_at=version.sent_at)
         return True
 
     def action_nodo_accept(self):
@@ -434,28 +473,39 @@ class SaleOrder(models.Model):
         note = (self.nodo_acceptance_note or '').strip()
         if not note:
             raise ValidationError('请填写客户确认依据。')
-        self._nodo_current_version(approved=True).write({
+        version = self._nodo_current_version(approved=True)
+        version.write({
             'accepted_by': self.env.uid, 'accepted_at': fields.Datetime.now(), 'acceptance_note': note,
         })
         self._nodo_write({'nodo_quote_stage': 'accepted'})
+        self._nodo_log_quote_event('accepted', version, occurred_at=version.accepted_at, note=note)
+        self._nodo_create_agreement(version)
         return True
 
     def action_confirm(self):
         managed = self.filtered('nodo_contract')
         if not managed:
             return super().action_confirm()
-        managed._nodo_check_stage(('accepted',), APPROVAL)
+        managed._nodo_check_stage(('accepted', 'sale'), APPROVAL)
         managed._nodo_lock()
-        managed._nodo_check_stage(('accepted',), APPROVAL)
-        for order in managed:
-            if not order._nodo_current_version(approved=True).accepted_at:
+        managed._nodo_check_stage(('accepted', 'sale'), APPROVAL)
+        pending = managed.filtered(lambda order: order.nodo_quote_stage == 'accepted')
+        for order in pending:
+            version = order._nodo_current_version(approved=True)
+            if not version.sent_at or not version.accepted_at:
                 raise UserError('请先登记客户接受的报价版本。')
+            order.nodo_agreement_id._check_conversion(version)
         standard = self - managed
+        result = True
         if standard:
-            super(SaleOrder, standard).action_confirm()
-        with workflow_change():
-            result = super(SaleOrder, managed.with_context(send_email=False).sudo()).action_confirm()
-            managed.sudo().write({'nodo_quote_stage': 'sale'})
+            result = super(SaleOrder, standard).action_confirm()
+        if pending:
+            with workflow_change():
+                result = super(SaleOrder, pending.with_context(send_email=False).sudo()).action_confirm()
+                pending.sudo().write({'nodo_quote_stage': 'sale'})
+            for order in pending:
+                order.nodo_agreement_id._record_step('confirmed', 'order_confirmed', confirmed_by=self.env.uid,
+                                                     confirmed_at=fields.Datetime.now())
         return result
 
     def _nodo_customer_document(self):

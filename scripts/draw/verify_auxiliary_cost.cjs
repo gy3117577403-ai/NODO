@@ -31,7 +31,7 @@ async function openQuote(page, url) {
     await entry.waitFor();
     const design = page.getByRole("group", {name:"设计工具"});
     assert.deepEqual(await design.getByRole("button").allTextContents(), ["规格", "材料", "孔位"]);
-    assert.equal(await entry.evaluate(element => element.previousElementSibling.textContent.trim()), "附件库");
+    assert.equal(await entry.evaluate(element => element.previousElementSibling.textContent.trim()), "装配");
     await entry.click();
     await page.getByRole("group", {name:"报价页签"}).waitFor();
 }
@@ -153,10 +153,6 @@ async function verifyReview(page) {
     assert.equal((await standard(page).boundingBox()).width, originalWidth, "弹窗打开后清单宽度应保持");
     await dialog.getByText("待关联模型", {exact:true}).waitFor();
     assert.match(await dialog.locator(".nd-aux-review-calculation").innerText(), /2\.50 元\/件[\s\S]*5\.00 元/);
-    await button(dialog, "上一项").click();
-    await dialog.getByRole("heading", {name:"MS813 小方锁", exact:true}).waitFor();
-    assert.ok(await dialog.getByText("柜体高 ≤ 800 mm", {exact:true}).isVisible());
-    assert.match(await dialog.locator(".nd-aux-review-calculation").innerText(), /5\.20 元\/件[\s\S]*5\.20 元/);
     await button(dialog, "预览示例模型").click();
     const reset = button(dialog, "复位视角");
     await reset.waitFor();
@@ -184,6 +180,10 @@ async function verifyReview(page) {
     }
     assert.ok(difference <= .0025, "核对面板模型复位差异 " + difference);
     await capture(page, "AE-202-清单与三维核对.png");
+    await button(dialog, "上一项").click();
+    await dialog.getByRole("heading", {name:"MS813 小方锁", exact:true}).waitFor();
+    assert.ok(await dialog.getByText("柜体高 ≤ 800 mm", {exact:true}).isVisible());
+    assert.match(await dialog.locator(".nd-aux-review-calculation").innerText(), /5\.20 元\/件[\s\S]*5\.20 元/);
     await button(dialog, "下一项").click();
     await dialog.getByRole("heading", {name:"接地编织带 200 mm", exact:true}).waitFor();
     await dialog.getByText("待关联模型", {exact:true}).waitFor();
@@ -198,17 +198,20 @@ async function verifyReview(page) {
 
 async function checkReviewFilter(work) {
     await waitTotal(work, "");
-    await waitAmount(work, "[data-aux-review-count]", "1");
+    const unmatched = await work.locator(".nd-aux-table [data-aux-code]:has([data-model='unmatched'])")
+        .evaluateAll(rows => rows.map(item => item.dataset.auxCode));
+    const expected = [...new Set([...unmatched, sampleCode])];
+    await waitAmount(work, "[data-aux-review-count]", String(expected.length));
     await waitAmount(work, "[data-aux-priced]", "24.20");
     await work.getByRole("button", {name:/^只看待核对/}).click();
     const row = work.locator(".nd-aux-table [data-aux-code]");
     await row.getByText("待补价", {exact:true}).waitFor();
     const dialog = review(work);
     assert.equal(await dialog.count(), 0, "筛选时应先显示清单");
-    assert.deepEqual(await row.evaluateAll(rows => rows.map(item => item.dataset.auxCode)), [sampleCode]);
+    assert.deepEqual(await row.evaluateAll(rows => rows.map(item => item.dataset.auxCode)), expected);
     await button(work, "核对接地编织带 200 mm").click();
     await dialog.getByText("待补价", {exact:true}).waitFor();
-    assert.ok(await button(dialog, "上一项").isDisabled());
+    assert.equal(await button(dialog, "上一项").isDisabled(), expected.length === 1);
     assert.ok(await button(dialog, "下一项").isDisabled());
     await capture(work, "AE-202-只看待核对.png");
     await button(dialog, "关闭核对").click();
@@ -402,7 +405,11 @@ async function verify() {
     }
 }
 
-verify().catch(error => {
-    console.error(error);
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    verify().catch(error => {
+        console.error(error);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = {chooseHeight, openAuxiliary, waitAmount, waitTotal};

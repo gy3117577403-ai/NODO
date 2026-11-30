@@ -1,0 +1,15 @@
+id,name,model_id,group_id/id,operation,domain
+production_handoff_company,生产批次按公司隔离,nodo.mrp.handoff,,crud,"[('company_id','in',company_ids)]"
+production_handoff_planner,生产维护交接,nodo.mrp.handoff,nodo_base.group_role_production,ru,
+production_handoff_tech,技术核定生产工艺,nodo.mrp.handoff,nodo_base.group_role_engineering,ru,
+production_handoff_admin,管理员维护生产交接,nodo.mrp.handoff,base.group_system,ru,
+production_job_company,工单按公司隔离,nodo.mrp.execution,,crud,"[('company_id','in',company_ids)]"
+production_job_planner,生产读取工单及原始档案,nodo.mrp.execution,nodo_base.group_role_production,r,
+production_job_tech,技术读取工单及原始档案,nodo.mrp.execution,nodo_base.group_role_engineering,r,
+production_job_admin,管理员读取工单,nodo.mrp.execution,base.group_system,r,
+production_job_operator,车间操作工查看本人工单,nodo.mrp.execution,nodo_base.group_role_operator,r,"[('operator_id','=',user.id)]"
+production_intake_company,来料判定按公司隔离,nodo.mrp.intake,,crud,"[('company_id','in',company_ids)]"
+production_intake_quality,质检员查看来料,nodo.mrp.intake,nodo_base.group_role_quality,r,
+production_intake_tech,技术查看来料,nodo.mrp.intake,nodo_base.group_role_engineering,r,
+production_intake_planner,生产查看来料,nodo.mrp.intake,nodo_base.group_role_production,r,
+production_intake_admin,管理员查看来料,nodo.mrp.intake,base.group_system,r,

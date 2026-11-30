@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo noupdate="1">
+    <record id="sequence_sale_agreement" model="ir.sequence">
+        <field name="name">钣金销售合同</field>
+        <field name="code">nodo.contract.agreement</field>
+        <field name="prefix">HT-%(year)s-</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+        <field name="use_date_range" eval="True"/>
+    </record>
+</odoo>

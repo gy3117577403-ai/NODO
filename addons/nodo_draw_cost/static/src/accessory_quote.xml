@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_draw_cost.AccessoryQuote">
+        <section t-if="this.props.visible" class="nd-auxiliary nd-accessory-quote" aria-label="附件核算">
+            <t t-set="data" t-value="this.data()"/>
+            <div class="nd-aux-body">
+                <header class="nd-aq-heading">
+                    <div>
+                        <h3>附件清单</h3>
+                        <div t-if="data" class="nd-aq-tally" aria-label="附件小计">
+                            <span t-if="data.missing">已计价 </span><strong data-accessory-subtotal="" t-out="data.subtotal.toFixed(2)"/> <span>元/台</span>
+                            <small t-if="data.missing" class="nd-aq-pending"><t t-out="data.missing"/> 项待核对</small>
+                            <small t-elif="data.reference" class="nd-aq-pending">含参考价</small>
+                        </div>
+                    </div>
+                    <button type="button" class="nd-primary" t-on-click="() => this.openPicker()"
+                        t-att-disabled="!this.current() || this.saving()">添加附件</button>
+                </header>
+                <p t-if="this.problem() || this.notice()" class="nd-aux-issue" role="alert" t-out="this.problem() || this.notice()"/>
+                <p t-if="!data &amp;&amp; !this.problem()" class="nd-aux-empty" role="status">正在读取附件价格库…</p>
+                <p t-if="data &amp;&amp; !data.rows.length" class="nd-aux-empty">这台柜体还没有选配附件。</p>
+                <div t-if="data?.rows.length" class="nd-aux-table-wrap">
+                    <table class="nd-aux-table nd-aq-table" aria-label="每台附件清单">
+                        <thead><tr><th scope="col">附件 / 采购规格</th><th scope="col">装配状态</th><th scope="col">每台用量</th>
+                            <th scope="col">单价</th><th scope="col">小计（元/台）</th><th scope="col">操作</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="data.rows" t-as="row" t-key="row.key" t-att-data-quote-accessory="row.code">
+                                <td>
+                                    <button t-if="row.mesh" type="button" class="nd-aq-model" t-on-click="() => this.preview(row)">
+                                        <b t-out="row.name"/><i class="fa fa-cube" aria-hidden="true"/>
+                                    </button>
+                                    <b t-else="" t-out="row.name"/>
+                                    <small><t t-out="row.code"/><t t-if="row.specification"> · <t t-out="row.specification"/></t></small>
+                                </td>
+                                <td class="nd-aux-condition"><span class="nd-aq-status" t-out="row.assembly_status || '交接清单'"/></td>
+                                <td class="nd-aq-quantity">
+                                    <div>
+                                        <input t-if="row.source_index === null" type="number" t-att-min="row.unit === 'metre' ? 0.001 : 1" max="10000" inputmode="decimal"
+                                            t-att-step="row.unit === 'metre' ? 0.001 : 1" t-att-value="row.quantity"
+                                            t-att-aria-label="row.name + '每台用量'" t-att-disabled="!this.current() || this.saving()"
+                                            t-on-change="ev => this.setQuantity(row, ev.target)"/>
+                                        <t t-else="" t-out="row.quantity"/> <t t-out="row.unit_label"/>
+                                    </div>
+                                </td>
+                                <td>
+                                    <t t-if="row.price !== null"><t t-out="this.unitPrice(row.price)"/> 元/<t t-out="row.unit_label"/>
+                                        <small t-if="row.basis === 'reference'" class="nd-aq-pending">参考价</small></t>
+                                    <span t-else="" class="nd-aq-pending" t-out="row.issue"/>
+                                </td>
+                                <td><b t-out="row.amount === null ? '—' : row.amount.toFixed(2)"/></td>
+                                <td class="nd-aq-row-actions">
+                                    <button type="button" class="nd-aq-link" t-att-disabled="!this.current() || this.saving()"
+                                        t-on-click="() => this.openPicker(row)" t-out="row.specification ? '换规格' : '选规格'"/>
+                                    <button t-if="row.specification" type="button" class="nd-aq-link" t-att-disabled="!this.current() || this.saving()"
+                                        t-att-aria-label="'移除 ' + row.name" t-on-click="() => this.remove(row)">移除</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <footer class="nd-aq-footer">
+                <span role="status" t-out="this.message() || (this.draft() !== null ? (this.props.dirty ? '请先保存柜体规格' : '附件选配待保存') : '')"/>
+                <div>
+                    <button t-if="this.draft() !== null" type="button" class="nd-soft" t-on-click="this.discard" t-att-disabled="this.saving()">放弃修改</button>
+                    <button type="button" class="nd-soft" t-on-click="this.props.onAssembly"
+                        t-att-disabled="this.draft() !== null || this.saving() || !data?.rows.length">查看装配</button>
+                    <button type="button" class="nd-primary" t-on-click="this.save"
+                        t-att-disabled="this.draft() === null || !this.current() || this.props.dirty || this.saving()"
+                        t-out="this.saving() ? '正在保存…' : '保存附件选配'"/>
+                </div>
+            </footer>
+        </section>
+    </t>
+
+    <t t-name="nodo_draw_cost.AccessoryQuotePicker">
+        <Dialog title="this.props.row ? '核对附件采购规格' : '从附件价格库选用'" size="'lg'" contentClass="'nd-aq-dialog'">
+            <t t-set="item" t-value="this.selected()"/>
+            <t t-set="sources" t-value="this.sourceOptions()"/>
+            <input class="form-control" type="search" aria-label="搜索附件型号或规格" placeholder="搜索名称、型号或采购规格"
+                t-ref="this.search" t-att-value="this.query()" t-on-input="ev => this.query.set(ev.target.value)"/>
+            <div class="nd-aq-options" role="group" aria-label="附件价格库候选">
+                <button type="button" t-foreach="this.offers()" t-as="offer" t-key="this.optionKey(offer)"
+                    t-att-aria-pressed="this.selectedKey() === this.optionKey(offer) ? 'true' : 'false'" t-on-click="() => this.select(offer)">
+                    <span><b t-out="offer.name"/><small><t t-out="offer.code"/> · <t t-out="offer.specification"/></small></span>
+                    <span t-if="offer.price !== null"><t t-out="this.unitPrice(offer.price)"/> 元/<t t-out="offer.unit_label"/></span>
+                    <span t-else="" class="nd-aq-pending">待补价</span>
+                </button>
+                <p t-if="!this.offers().length" class="nd-aq-no-match">没有符合条件的附件。</p>
+            </div>
+            <div t-if="item" class="nd-aq-pick-fields">
+                <label t-if="this.props.row?.source_index == null &amp;&amp; sources.length &amp;&amp; !this.props.row">选用来源
+                    <select class="form-select" t-att-value="this.sourceIndex() ?? ''" t-on-change="ev => this.selectSource(ev.target.value)">
+                        <option value="">新增附件</option>
+                        <option t-foreach="sources" t-as="source" t-key="source.source_index" t-att-value="source.source_index"
+                            t-out="source.code + ' · 交接 ' + source.quantity + ' 件'"/>
+                    </select>
+                </label>
+                <label>采购规格
+                    <input class="form-control" type="text" maxlength="120" t-att-value="this.specification()" t-att-readonly="!!item.id"
+                        t-on-input="ev => this.specification.set(ev.target.value)"/>
+                </label>
+                <label>单位
+                    <select class="form-select" t-att-value="this.unit()" t-att-disabled="!!item.id"
+                        t-on-change="ev => this.unit.set(ev.target.value)">
+                        <option t-foreach="this.props.catalog().units" t-as="unit" t-key="unit[0]" t-att-value="unit[0]" t-out="unit[1]"/>
+                    </select>
+                </label>
+                <label>每台用量
+                    <input class="form-control" type="number" t-att-min="this.unit() === 'metre' ? 0.001 : 1" max="10000" t-att-step="this.unit() === 'metre' ? 0.001 : 1"
+                        t-att-value="this.quantity()" t-att-readonly="this.sourceIndex() !== null"
+                        t-on-input="ev => this.quantity.set(ev.target.valueAsNumber)"/>
+                </label>
+                <button t-if="item.mesh" type="button" class="btn btn-outline-secondary" t-on-click="() => this.showModel.set(!this.showModel())"
+                    t-out="this.showModel() ? '收起三维' : '预览三维'"/>
+            </div>
+            <div t-if="item?.mesh &amp;&amp; this.showModel()" class="nd-aq-preview">
+                <AccessoryMesh t-key="this.optionKey(item)" src="item.mesh" name="item.name"/>
+            </div>
+            <p t-if="this.error()" role="alert" class="text-danger mt-2 mb-0" t-out="this.error()"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="!this.selected()" t-on-click="this.submit"
+                    t-out="this.props.row ? '应用采购规格' : '加入选配'"/>
+                <button type="button" class="btn btn-secondary" t-on-click="this.props.close">取消</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_draw_cost.AccessoryQuotePreview">
+        <t t-set="row" t-value="this.props.row"/>
+        <Dialog title="row.name" size="'lg'" contentClass="'nd-aq-dialog'">
+            <div class="nd-aq-preview"><AccessoryMesh src="row.mesh" name="row.name"/></div>
+            <p class="nd-aq-preview-info"><t t-out="row.code"/> · <t t-out="row.specification"/> · <t t-out="row.assembly_status"/></p>
+            <small t-if="row.note" t-out="row.note"/>
+            <t t-set-slot="footer"><button type="button" class="btn btn-secondary" t-on-click="this.props.close">关闭</button></t>
+        </Dialog>
+    </t>
+</templates>

@@ -1,0 +1,14 @@
+<odoo>
+    <record id="accessory_freight_form" model="ir.ui.view">
+        <field name="name">nodo.cost.accessory.price.freight.form</field>
+        <field name="model">nodo.cost.accessory.price</field>
+        <field name="inherit_id" ref="nodo_cost.accessory_price_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='source_note']" position="after">
+                <field name="freight_weight_state"/>
+                <field name="freight_weight_kg" invisible="freight_weight_state != 'include'"
+                       required="freight_weight_state == 'include'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

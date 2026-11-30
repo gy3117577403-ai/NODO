@@ -5,14 +5,14 @@
             <attribute name="t-att-aria-pressed">!this.showFiles() &amp;&amp; !this.quoteOpen()?'true':'false'</attribute>
         </xpath>
         <xpath expr="//button[@t-on-click='this.showThree']" position="attributes">
-            <attribute name="t-att-aria-pressed">!this.auxiliaryOpen() &amp;&amp; this.mode()==='3d' &amp;&amp; !this.drilling()?'true':'false'</attribute>
+            <attribute name="t-att-aria-pressed">!this.quoteTableOpen() &amp;&amp; this.mode()==='3d' &amp;&amp; !this.drilling()?'true':'false'</attribute>
         </xpath>
-        <xpath expr="//button[@t-on-click='this.openAccessoryLibrary']" position="after">
+        <xpath expr="//button[@t-on-click='this.openAccessoryLibrary']" position="replace">
             <button type="button" class="nd-quote-entry" t-att-aria-pressed="this.quoteOpen()?'true':'false'"
                 t-on-click="() => this.openQuote()">报价</button>
         </xpath>
         <xpath expr="//div[hasclass('nd-layout')]" position="before">
-            <section t-if="this.quoteOpen()" class="nd-quote-header" aria-label="报价核算概览">
+            <section t-if="this.quoteOpen()" class="nd-quote-header" t-att-class="{'nd-quote-coating':this.coatingOpen()}" aria-label="报价核算概览">
                 <div class="nd-quote-identity">
                     <h2>报价</h2>
                     <p t-if="form.width &amp;&amp; form.depth &amp;&amp; form.height" aria-label="柜体尺寸（宽 × 深 × 高）">
@@ -20,28 +20,65 @@
                     </p>
                 </div>
                 <div class="nd-quote-tabs" role="group" aria-label="报价页签">
-                    <button type="button" t-att-aria-pressed="!this.auxiliaryOpen()?'true':'false'"
+                    <button type="button" t-att-aria-pressed="!this.quoteTableOpen()?'true':'false'"
                         t-on-click="() => this.openQuote('parts')">零件</button>
                     <button type="button" t-att-aria-pressed="this.auxiliaryOpen()?'true':'false'"
                         t-on-click="() => this.openQuote('auxiliary')">辅材</button>
+                    <button type="button" t-att-aria-pressed="this.accessoriesOpen()?'true':'false'"
+                        t-on-click="() => this.openQuote('accessories')">附件</button>
+                    <button type="button" t-att-aria-pressed="this.coatingOpen()?'true':'false'"
+                        t-on-click="() => this.openQuote('coating')">喷涂</button>
                 </div>
                 <t t-set="totals" t-value="this.quoteTotals(doc, form)"/>
-                <dl class="nd-quote-totals" aria-label="每台成本">
+                <dl t-if="!this.coatingOpen()" class="nd-quote-totals" aria-label="每台成本">
                     <div><dt>板料</dt><dd data-quote-sheet=""><b t-if="totals.boards!==null" t-out="totals.boards.toFixed(2)"/></dd>
                         <small t-if="totals.boardNote" t-out="totals.boardNote"/></div>
                     <div t-att-class="{'nd-quote-aux-primary':this.auxiliaryOpen()}"><dt t-out="this.auxiliaryOpen()?'每台辅材成本':'辅材'"/><dd data-auxiliary-total=""><b t-if="totals.supplies!==null" t-out="totals.supplies.toFixed(2)"/></dd>
                         <small t-if="totals.auxiliaryNote" t-out="totals.auxiliaryNote"/></div>
+                    <div t-att-class="{'nd-quote-aux-primary':this.accessoriesOpen()}"><dt t-out="this.accessoriesOpen()?'每台附件成本':'附件'"/>
+                        <dd data-quote-accessory-total=""><b t-if="totals.accessories!==null" t-out="totals.accessories.toFixed(2)"/></dd>
+                        <small t-if="totals.accessoryNote" t-out="totals.accessoryNote"/></div>
                     <div class="nd-quote-sum"><dt>合计 <small>元/台</small></dt>
                         <dd t-if="totals.sum!==null" data-quote-total=""><b t-out="totals.sum.toFixed(2)"/></dd>
                         <small t-else="" class="nd-quote-pending">待齐备</small></div>
                 </dl>
             </section>
             <AuxiliaryCost t-key="doc.id" designId="doc.id" edit="this.localEdit" spec="this.auxiliarySpec(doc, form)"
-                dirty="this.dirty() || this.busy()" active="this.quoteOpen()" visible="this.auxiliaryOpen()"
-                onCosts="this.reportQuoteAuxiliaryCosts"/>
+                dirty="this.dirty() || this.busy()" active="(this.quoteOpen() &amp;&amp; !this.coatingOpen()) || this.lockMountEnabled(form)" visible="this.auxiliaryOpen()"
+                onCosts="this.reportQuoteAuxiliaryCosts" onMountPreview="() => this.openLockMount()"/>
+            <AccessoryQuote t-key="'accessories:'+doc.id" designId="doc.id" edit="this.localEdit"
+                dirty="this.dirty() || this.busy()" active="this.quoteOpen() &amp;&amp; !this.coatingOpen()" visible="this.accessoriesOpen()"
+                onCosts="this.reportQuoteAccessoryCosts" onSaved="this.reloadSavedAccessoryQuote" onAssembly="() => this.openAssembly()"/>
+            <t t-if="this.coatingOpen()">
+                <t t-set="coatingMesh" t-value="this.sheetMeshId()"/>
+                <CoatingWorkbench t-if="coatingMesh &amp;&amp; !this.dirty()" t-key="coatingMesh"
+                    designId="doc.id" edit="doc.edit_number" meshId="coatingMesh" session="this.coatingSession(doc.id)"/>
+                <p t-else="" class="nd-empty" role="status"
+                    t-out="this.dirty() ? '请保存柜体规格，再选择喷涂面。' : '正在等待当前版本的三维模型。'"/>
+            </t>
         </xpath>
         <xpath expr="//div[hasclass('nd-layout')]" position="attributes">
-            <attribute name="t-att-hidden">this.auxiliaryOpen()</attribute>
+            <attribute name="t-att-hidden">this.quoteTableOpen()</attribute>
+        </xpath>
+        <xpath expr="//div[@t-ref='this.threeHost']" position="after">
+            <t t-set="lockView" t-value="this.lockMountView(visual)"/>
+            <div t-if="lockView" class="nd-viewport-head nd-lock-mount" role="status" aria-label="右门锁具挂载"
+                t-att-data-lock-model="lockView.model ? lockView.mount.code : undefined">
+                <div class="nd-lock-mount-card">
+                    <div class="nd-lock-mount-heading">
+                        <b t-out="lockView.mount.scheme"/><span>右门外侧</span>
+                        <strong t-out="this.lockMountPrice(lockView.mount)"/>
+                        <small t-if="lockView.mount.basis==='reference'">参考价</small>
+                    </div>
+                    <small class="nd-lock-mount-note" t-out="lockView.status"/>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-assembly-head')]" position="after">
+            <div t-if="this.assemblyLines().some(line => line.quote_specification) || this.accessoryQuotePending()" class="nd-assembly-quote-link">
+                <small t-if="this.accessoryQuotePending()">附件选配待保存</small>
+                <button type="button" class="nd-soft" t-on-click="() => this.openQuote('accessories')">核对附件选配</button>
+            </div>
         </xpath>
         <xpath expr="//div[hasclass('nd-tabs')]" position="attributes">
             <attribute name="t-if">!this.quoteOpen()</attribute>
@@ -53,11 +90,11 @@
             <attribute name="t-if">!this.panelHidden() &amp;&amp; this.hasSheetUsage()</attribute>
         </xpath>
         <xpath expr="//t[SheetUsage]" position="replace">
-            <div t-if="this.hasSheetUsage()" class="nd-quote-sheet" t-att-hidden="!this.usageOpen() || this.panelHidden()">
+            <div t-if="this.hasSheetUsage() &amp;&amp; !this.coatingOpen()" class="nd-quote-sheet" t-att-hidden="!this.usageOpen() || this.panelHidden()">
                 <t t-set="meshId" t-value="this.sheetMeshId()"/>
                 <SheetUsage t-if="meshId" t-key="meshId" designId="doc.id" edit="doc.edit_number" meshId="meshId"
                     selected="this.selectedParts()" select="ids => this.selectParts(ids)"
-                    onPrices="this.reportQuoteSheetCosts" visible="this.usageOpen() &amp;&amp; !this.panelHidden() &amp;&amp; !this.auxiliaryOpen()"/>
+                    onPrices="this.reportQuoteSheetCosts" visible="this.usageOpen() &amp;&amp; !this.panelHidden() &amp;&amp; !this.quoteTableOpen()"/>
                 <p t-else="" class="nd-empty" role="status"
                     t-out="this.dirty() ? '请保存并预览已修改的柜体，再查看板料用量' : '正在等待当前版本的三维模型'"/>
             </div>
@@ -92,8 +129,9 @@
                                 t-on-click="() => this.onlyReview.set(false)">全部物料</button>
                             <button type="button" class="nd-aux-review-filter" t-att-aria-pressed="this.onlyReview()?'true':'false'"
                                 t-on-click="() => this.onlyReview.set(true)">
-                                只看待核对 <b data-aux-review-count="" t-att-class="{'nd-aux-has-issues':data.missing+data.issues.length>0}"
-                                    t-out="data.missing+data.issues.length"/>
+                                <t t-set="reviewCount" t-value="this.reviewCount(data)"/>
+                                只看待核对 <b data-aux-review-count="" t-att-class="{'nd-aux-has-issues':reviewCount>0}"
+                                    t-out="reviewCount"/>
                             </button>
                         </div>
                         <span t-if="ready &amp;&amp; data.total===null" class="nd-aux-review-warning" role="status">
@@ -144,6 +182,8 @@
                                                 </span>
                                                 <span t-if="data.standard.some(row => row.lock_item &amp;&amp; row.issue)"
                                                     class="nd-aux-row-issue">锁具待核对</span>
+                                                <button t-if="ready?.lock_mount?.mesh" type="button" class="nd-aux-quiet"
+                                                    t-on-click="this.props.onMountPreview">查看挂载</button>
                                                 <button type="button" class="nd-aux-quiet nd-aux-lock-action"
                                                     t-att-aria-expanded="this.lockEditor() || data.lock_pending?'true':'false'"
                                                     t-on-click="() => this.lockEditor.set(!this.lockEditor())">锁具换配</button>
@@ -239,7 +279,9 @@
                     aria-haspopup="dialog" t-on-click="() => this.inspect(row)">
                     <span><b t-out="row.name"/><small t-if="row.code" t-out="row.code"/></span>
                     <span class="nd-aux-model-mark" t-att-data-model="row.model_status"
-                        t-att-title="this.modelStatusLabel(row.model_status)" aria-hidden="true">3D</span>
+                        t-att-title="this.modelStatusLabel(row.model_status)"
+                        t-att-aria-hidden="row.model_status==='unmatched'?'false':'true'"
+                        t-out="row.model_status==='unmatched'?'待匹配':'3D'"/>
                 </button>
             </th>
             <td class="nd-aux-condition">

@@ -1,0 +1,49 @@
+.nd-work .nd-lock-trial-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    min-height: 0;
+    overflow: auto;
+    padding: 17px 15px;
+
+    h2 { font-size: 18px; line-height: 1.35; margin: 0 0 2px; }
+    header small { font-size: 12px; color: var(--muted); }
+    .nd-lock-trial-result {
+        margin: 0;
+        padding: 8px 9px;
+        border: 1px solid #e4d2a9;
+        border-radius: 6px;
+        background: #fbf3df;
+        color: #795213;
+        font-weight: 650;
+    }
+    .nd-lock-trial-result.is-conflict { color: #9a3028; border-color: #ead1ca; background: #fbefeb; }
+    .nd-lock-trial-facts { margin: 0; border-block: 1px solid var(--stroke); }
+    .nd-lock-trial-facts div, .nd-lock-trial-angle {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px 8px;
+        padding: 6px 0;
+    }
+    .nd-lock-trial-facts div + div { border-top: 1px solid var(--stroke); }
+    dt { color: var(--muted); font-weight: 500; }
+    dd, output { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+    footer, .nd-lock-trial-controls, .nd-lock-trial-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    footer button, .nd-lock-trial-controls button { flex: 1 0 auto; }
+    button[aria-pressed="true"] { color: var(--forest); border-color: #91b8a7; background: var(--mint); }
+    .nd-lock-trial-angle input { grid-column: 1 / -1; width: 100%; accent-color: var(--forest); }
+    .nd-lock-trial-legend { gap: 9px; }
+    .nd-lock-trial-legend span::before {
+        content: '';
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        margin-right: 4px;
+        border-radius: 2px;
+    }
+    .nd-lock-trial-legend .rod::before { background: #28456a; }
+    .nd-lock-trial-legend .guide::before { background: #277e8b; }
+    .nd-lock-trial-legend .keeper::before { background: #ac7225; }
+    .nd-lock-trial-pending { margin: 0; padding-inline-start: 17px; color: var(--muted); font-size: 12px; }
+    .nd-lock-trial-pending li + li { margin-top: 4px; }
+}

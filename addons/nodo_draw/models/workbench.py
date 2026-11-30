@@ -95,6 +95,9 @@ class DrawDesign(models.Model):
             raise UserError('设计不存在。')
         self.check_access('read')
 
+    def _assembly_lines(self):
+        return self.bom['lines']
+
     def workspace(self):
         self._check_read()
         jobs = self.env['nodo.draw.job'].search([
@@ -103,13 +106,16 @@ class DrawDesign(models.Model):
         # Dispatch only on a separate request or by cron after the design transaction commits.
         jobs.filtered(lambda j: not j.final_state)._dispatch()
         profile = standard_drawings.sheet_profile(self.bom, self.settings['kind'])
-        return dict(id=self.id,name=self.name,bom=self.bom,library=self.library,
+        return dict(id=self.id,name=self.name,bom=self.bom,library=self.library,assembly_lines=self._assembly_lines(),
                     settings=sheet_settings.for_editor(self.settings),sheet_catalog=sheet_settings.CATALOG,
                     sheet_profile=profile, sheet_usage_enabled=bool(profile),
                     assembly_validated=self._assembly_validated(self.settings),
                     edit_number=self.edit_number,online=online(),jobs=[j._info() for j in jobs])
 
     def _lock_editor(self, expected):
+        self._lock_design_revision(expected)
+
+    def _lock_design_revision(self, expected):
         self._check_read()
         self.env.cr.execute('SELECT id FROM nodo_draw_design WHERE id=%s FOR UPDATE', [self.id])
         self.invalidate_recordset(['settings','edit_number'])
@@ -133,7 +139,7 @@ class DrawDesign(models.Model):
         self._lock_editor(expected)
         if scope not in ('base', 'cabinet', 'design'):
             raise UserError('柜体预览范围无效。')
-        old, lines = self.settings, self.bom['lines']
+        old, lines = self.settings, self._assembly_lines()
         if scope in ('base', 'cabinet') and isinstance(values, dict):
             old, lines = {**old, 'instances': []}, []
             values = {**values, 'matches': {}, 'positions': {}}
@@ -166,6 +172,10 @@ class DrawDesign(models.Model):
         ], limit=1)
         if not job:
             raise UserError('请更新当前柜体预览后再查看板料。')
+        return self._private_preview(self._sheet_usage_payload(job))
+
+    def _sheet_usage_payload(self, job):
+        self.ensure_one()
         parameters = job.payload['parameters']
         config = parameters.get('configuration') or {}
         profile = standard_drawings.sheet_profile(self.bom, config.get('kind'))
@@ -174,13 +184,14 @@ class DrawDesign(models.Model):
         info = job._info()
         if info['state'] != 'done' or 'mesh' not in info.get('files', ()) or info.get('issues'):
             raise UserError('请先完成当前柜体预览并处理工程校核问题。')
-        return self._private_preview(dict(operation='sheet_usage', model_token=job.token, sheet_profile=profile,
-                                          source=self.source, source_version=self.source_version))
+        return dict(operation='sheet_usage', model_token=job.token, sheet_profile=profile,
+                    source=self.source, source_version=self.source_version)
 
     def _prepared_assembly(self, values):
-        settings = spec.edit(self.settings, values, self.bom['lines'], self.library)
-        issues = spec.assemble(settings, self.bom['lines'], self.library, values.get('assembly_positions'))
-        if not self.bom['lines']:
+        lines = self._assembly_lines()
+        settings = spec.edit(self.settings, values, lines, self.library)
+        issues = spec.assemble(settings, lines, self.library, values.get('assembly_positions'))
+        if not lines:
             raise ValueError('此柜体尚无附件。')
         if issues:
             raise ValueError('\n'.join(issues))
@@ -251,13 +262,14 @@ class DrawDesign(models.Model):
             self._check_read()
             raise UserError('无效的设计操作。')
         self._lock_editor(expected)
+        lines = self._assembly_lines()
         try:
             if operation == 'assemble':
                 return self._confirm_assembly(self._prepared_assembly(values), preview_id)
-            new = spec.edit(self.settings, values, self.bom['lines'], self.library)
+            new = spec.edit(self.settings, values, lines, self.library)
             if operation == 'generate':
                 required = copy.deepcopy(new)
-                problems = spec.assemble(required, self.bom['lines'], self.library)
+                problems = spec.assemble(required, lines, self.library)
                 if problems or required['instances'] != new['instances']:
                     raise ValueError('请先预览并确认装配。' + '\n'.join(problems))
         except ValueError as exc:
@@ -278,7 +290,7 @@ class DrawDesign(models.Model):
                 if drawing_inputs(job.payload) == inputs and job._info()['state'] != 'failed':
                     self._save_settings(new)
                     return {'job_id': job.id, 'issues': []}
-            if self.bom['lines'] and not self._assembly_validated(new):
+            if lines and not self._assembly_validated(new):
                 raise UserError('请先预览并确认当前参数下的装配。')
         self._save_settings(new)
         if kind == 'preview':
@@ -295,7 +307,8 @@ class DrawJob(models.Model):
     _description = '工程生成批次'
     design_id = fields.Many2one('nodo.draw.design', required=True, index=True, ondelete='cascade')
     company_id = fields.Many2one('res.company', required=True, index=True)
-    operation = fields.Selection([('preview','模型预览'),('build','一键出图'),('sheet_usage','板料用量')],required=True)
+    operation = fields.Selection([('preview','模型预览'),('build','一键出图'),('sheet_usage','板料用量'),
+                                  ('coating_geometry','喷涂面积')],required=True)
     preview_user_id = fields.Many2one('res.users', string='草稿预览人', index=True, ondelete='cascade')
     edit_number = fields.Integer(required=True)
     version = fields.Integer(required=True)

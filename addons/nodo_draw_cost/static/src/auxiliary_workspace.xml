@@ -3,39 +3,60 @@
     <t t-name="nodo_draw_cost.AuxiliaryWorkspace">
         <ListRenderer t-if="this.props.list.isGrouped" t-props="this.props"/>
         <main t-else="" class="nd-aux-catalog" aria-label="辅料库">
-            <t t-set="record" t-value="this.record()"/>
+            <t t-set="rows" t-value="this.directory()"/>
+            <t t-set="current" t-value="this.selectedRow(rows)"/>
+            <t t-set="record" t-value="current?.record"/>
+            <t t-set="sourceModel" t-value="current?.model"/>
             <aside class="nd-al-index" aria-label="辅料目录">
-                <header class="nd-al-pane-head"><h2>辅料目录</h2></header>
-                <div class="nd-al-list">
-                    <button t-foreach="this.props.list.records" t-as="item" t-key="item.resId" type="button" class="nd-al-item"
-                        t-att-data-material-code="item.data.code"
-                        t-att-aria-pressed="item.resId===record?.resId?'true':'false'" t-on-click="() => this.selectedId.set(item.resId)">
-                        <b t-out="item.data.name"/>
-                        <small>
-                            <span t-out="item.data.code"/>
-                            <t t-if="item.data.variant!=='common'"> · <t t-out="this.label('variant',item.data.variant)"/></t>
-                        </small>
-                        <span t-att-class="'nd-al-item-indicator nd-al-'+item.data.cad_model_status"
-                            t-att-title="this.label('cad_model_status',item.data.cad_model_status)"
-                            t-att-aria-label="this.label('cad_model_status',item.data.cad_model_status)"/>
-                    </button>
+                <header class="nd-al-pane-head">
+                    <h2>辅料目录</h2>
+                    <button t-if="this.canPreview" class="nd-al-text-button" type="button" aria-haspopup="dialog"
+                        t-on-click="this.openModelDirectory">型号目录</button>
+                </header>
+                <div class="nd-al-role-filters" role="group" aria-label="标配筛选">
+                    <button t-foreach="this.roleFilters" t-as="filter" t-key="filter[0]" type="button"
+                        t-att-aria-pressed="this.roleFilter()===filter[0]?'true':'false'"
+                        t-on-click="() => this.setRoleFilter(filter[0])" t-out="filter[1]"/>
+                </div>
+                <div class="nd-al-list" t-on-wheel="this.closeMaterialMenu">
+                    <section t-foreach="this.directoryGroups(rows)" t-as="group" t-key="group.category.key"
+                        t-att-data-category="group.category.key" t-att-aria-label="group.category.label">
+                        <h3 class="nd-al-index-caption" t-out="group.category.label"/>
+                        <button t-foreach="group.rows" t-as="row" t-key="row.key" type="button" class="nd-al-item"
+                            t-att-data-model-code="row.model?.code" t-att-data-material-code="row.record?.data.code"
+                            t-att-data-catalog-role="row.role" t-att-aria-pressed="row.key===current?.key?'true':'false'"
+                            t-att-aria-haspopup="this.canManage &amp;&amp; row.record?'menu':undefined"
+                            t-on-contextmenu="event => this.openMaterialMenu(event, row)"
+                            t-on-click="() => this.selection.set(row.key)">
+                            <b t-out="row.name"/>
+                            <span class="nd-al-role-badge" t-att-data-role="row.role" t-out="this.roleLabels[row.role]"/>
+                            <small t-out="row.reference"/>
+                            <span class="nd-al-row-price" t-att-class="{'is-priced':row.price,'is-missing':row.priceLabel==='待补价'}"
+                                t-out="row.priceLabel"/>
+                        </button>
+                    </section>
+                    <div t-if="this.catalog().failed" class="nd-al-catalog-error" role="alert">
+                        <span>型号读取失败</span>
+                        <button type="button" class="nd-al-text-button" t-on-click="this.loadCatalog">重试</button>
+                    </div>
                 </div>
             </aside>
-            <t t-if="record">
-                <t t-set="item" t-value="record.data"/>
-                <t t-set="view" t-value="this.viewport(record)"/>
+            <t t-if="current">
+                <t t-set="item" t-value="record?.data"/>
+                <t t-set="view" t-value="this.viewport(record, sourceModel)"/>
                 <section class="nd-al-preview" aria-label="三维预览">
                     <header class="nd-al-pane-head">
                         <div class="nd-al-preview-title">
                             <h2>三维预览</h2>
                             <span t-if="view.example?.model" class="nd-al-example-badge">示例模型</span>
-                            <span t-elif="item.cad_model_status==='pending'" class="nd-al-example-badge">待工程核对</span>
+                            <span t-elif="item?.cad_model_status==='pending' || (sourceModel?.state==='pending' &amp;&amp; this.canPreview)"
+                                class="nd-al-example-badge">待工程核对</span>
                         </div>
                         <button t-if="view.example?.model" type="button" class="nd-al-text-button" t-on-click="this.closeExample">退出示例</button>
                         <small t-elif="view.model" class="nd-al-model-ref" t-out="this.version(view.model)"/>
                     </header>
                     <div class="nd-al-viewport">
-                        <AccessoryMesh t-if="view.model?.mesh" t-key="record.resId+':'+view.model.mesh"
+                        <AccessoryMesh t-if="view.model?.mesh" t-key="(sourceModel ? 'model:'+sourceModel.id : 'rate:'+record.resId)+':'+view.model.mesh"
                             src="view.model.mesh" name="view.model.name"/>
                         <div t-else="" class="nd-al-empty" t-att-role="view.state==='error'?'alert':'status'">
                             <span class="nd-al-empty-icon" aria-hidden="true"><i class="oi" data-icon="deployed_code"/></span>
@@ -45,7 +66,7 @@
                                 t-att-disabled="view.example?.loading" t-on-click="this.showExample">
                                 <t t-out="view.example?.loading?'正在读取示例…':'预览示例模型'"/>
                             </button>
-                            <button t-elif="view.state==='error' || view.state==='no_mesh'" type="button" class="nd-al-button"
+                            <button t-elif="record &amp;&amp; (view.state==='error' || view.state==='no_mesh')" type="button" class="nd-al-button"
                                 t-on-click="this.readModel">重新读取</button>
                             <small t-if="view.example?.error" class="nd-al-error" role="alert" t-out="view.example.error"/>
                         </div>
@@ -55,25 +76,43 @@
                         <span>拖动旋转 · 滚轮缩放</span>
                     </footer>
                 </section>
-                <aside class="nd-al-detail" aria-label="辅料档案摘要">
+                <aside class="nd-al-detail" t-att-aria-label="sourceModel?'辅料型号摘要':'辅料档案摘要'">
                     <header class="nd-al-detail-head">
-                        <small t-out="item.code"/>
-                        <h1 t-out="item.name"/>
+                        <small t-out="current.reference"/>
+                        <h1 t-out="current.name"/>
                     </header>
                     <section class="nd-al-price" aria-label="当前单价">
                         <div class="nd-al-price-head">
                             <small>当前单价</small>
-                            <span t-if="item.price_per_unit" t-att-class="'nd-al-price-basis nd-al-basis-'+item.basis"
+                            <span t-if="current.price" t-att-class="'nd-al-price-basis nd-al-basis-'+item.basis"
                                 t-out="this.label('basis',item.basis)"/>
                         </div>
-                        <div class="nd-al-price-value" t-if="item.price_per_unit">
-                            <strong t-out="this.unitPrice(item.price_per_unit)"/>
+                        <div class="nd-al-price-value" t-if="current.price">
+                            <strong t-out="this.unitPrice(current.price)"/>
                             <span>元 / <t t-out="this.label('unit',item.unit)"/></span>
                         </div>
-                        <b t-else="" class="nd-al-error">待补价</b>
+                        <b t-else="" t-att-class="current.priceLabel==='待补价'?'nd-al-price-missing':'nd-al-muted'"
+                            t-out="current.priceLabel"/>
                     </section>
                     <div class="nd-al-detail-body">
-                        <section class="nd-al-detail-section">
+                        <section class="nd-al-detail-section" aria-label="AE 柜标配规则">
+                            <h2 class="nd-al-rule-heading">AE 柜标配规则
+                                <span class="nd-al-role-badge" t-att-data-role="current.role" t-out="this.roleLabels[current.role]"/>
+                            </h2>
+                            <t t-set="standard" t-value="current.standard"/>
+                            <dl t-if="standard" class="nd-al-facts nd-al-standard-facts">
+                                <div><dt>适用柜型</dt><dd t-out="standard.quantities.map(entry => entry.kind).join('、')"/></div>
+                                <div t-if="standard.condition"><dt t-out="standard.lock?'默认选配':'适用条件'"/>
+                                    <dd><t t-if="standard.lock"><t t-out="standard.lock"/> · </t><t t-out="standard.condition"/></dd></div>
+                                <div><dt>每台用量</dt><dd>
+                                    <span t-foreach="standard.quantities" t-as="entry" t-key="entry.kind">
+                                        <t t-if="standard.quantities.length > 1"><t t-out="entry.kind"/> </t>
+                                        <strong t-out="entry.quantity"/> <t t-out="this.label('unit',standard.unit)"/>
+                                    </span>
+                                </dd></div>
+                            </dl>
+                        </section>
+                        <section t-if="item" class="nd-al-detail-section">
                             <h2>物料规格</h2>
                             <dl class="nd-al-facts">
                                 <div><dt>配置规格</dt><dd t-out="this.label('variant',item.variant)"/></div>
@@ -85,22 +124,98 @@
                         </section>
                         <section class="nd-al-detail-section">
                             <h2>模型与安装规则</h2>
-                            <p t-if="!item.cad_model_label" class="nd-al-muted">暂无关联型号</p>
-                            <p t-else="" class="nd-al-model-name" t-out="item.cad_model_label"/>
-                            <dl t-if="view.model &amp;&amp; !view.example?.model" class="nd-al-facts">
-                                <t t-set="selected" t-value="view.model"/>
-                                <div><dt>安装面</dt><dd t-out="this.faceNames(selected)"/></div>
-                                <t t-call="nodo_draw.AccessoryRules"/>
+                            <t t-set="importedAt" t-value="sourceModel?.imported_at || item?.cad_imported_at"/>
+                            <t t-set="selected" t-value="view.example?.model ? null : view.model"/>
+                            <p t-if="!sourceModel &amp;&amp; !item?.cad_model_label" class="nd-al-muted">暂无关联型号</p>
+                            <p t-elif="!sourceModel" class="nd-al-model-name" t-out="item.cad_model_label"/>
+                            <dl t-if="importedAt || selected" class="nd-al-facts">
+                                <div t-if="importedAt"><dt>接入时间</dt><dd>
+                                    <time t-att-datetime="importedAt" t-out="this.importTime(importedAt)"/>
+                                </dd></div>
+                                <t t-if="selected &amp;&amp; this.canPreview">
+                                    <div><dt>安装面</dt><dd t-out="this.faceNames(selected)"/></div>
+                                    <t t-call="nodo_draw.AccessoryRules"/>
+                                </t>
                             </dl>
                         </section>
                     </div>
-                    <footer class="nd-al-detail-actions">
-                        <button type="button" class="nd-al-button" t-on-click="() => this.openRecord(record)"
-                            t-out="this.canEdit?'编辑档案':'查看档案'"/>
+                    <footer t-if="record || (sourceModel &amp;&amp; this.canSetPrice(sourceModel))" class="nd-al-detail-actions">
+                        <button t-if="record" type="button" class="nd-al-button"
+                            t-att-class="{'nd-al-secondary':sourceModel}"
+                            t-on-click="() => this.openRecord(record, !!sourceModel)"
+                            t-out="this.canEdit &amp;&amp; !sourceModel?'编辑档案':'查看档案'"/>
+                        <button t-if="sourceModel &amp;&amp; this.canSetPrice(sourceModel)" type="button" class="nd-al-button"
+                            t-on-click="() => this.openModelPrice(sourceModel)" t-out="current.price?'编辑单价':'填写单价'"/>
                     </footer>
                 </aside>
             </t>
-            <section t-else="" class="nd-al-blank" role="status">没有符合条件的辅料。</section>
+            <section t-else="" class="nd-al-blank" role="status">没有符合条件的物料档案。</section>
+            <t t-set="menu" t-value="this.materialMenu()"/>
+            <div t-if="menu" class="nd-al-material-menu" t-att-style="menu.style" role="menu" aria-label="物料档案操作">
+                <header>
+                    <b t-out="menu.record.data.name"/>
+                    <small><t t-out="menu.record.data.code"/> · <t t-out="this.label('variant',menu.record.data.variant)"/></small>
+                </header>
+                <t t-if="menu.status">
+                    <button type="button" role="menuitem" t-att-disabled="this.materialBusy()"
+                        t-on-click="() => this.manageMaterial('edit')">
+                        <i class="fa fa-pencil" aria-hidden="true"/>编辑档案
+                    </button>
+                    <button type="button" role="menuitem"
+                        t-att-disabled="this.materialBusy() || (menu.status.active &amp;&amp; menu.status.references.length)"
+                        t-on-click="() => this.manageMaterial(menu.status.active?'archive':'restore')">
+                        <i t-att-class="menu.status.active?'fa fa-archive':'fa fa-undo'" aria-hidden="true"/>
+                        <t t-out="menu.status.active?'归档':'恢复'"/>
+                    </button>
+                    <button type="button" role="menuitem" class="nd-al-delete-material"
+                        t-att-disabled="this.materialBusy() || menu.status.references.length"
+                        t-on-click="() => this.manageMaterial('delete')">
+                        <i class="fa fa-trash-o" aria-hidden="true"/>删除物料
+                    </button>
+                    <div t-if="menu.status.references.length" class="nd-al-reference-reasons" role="status" aria-label="引用原因">
+                        <b>正在使用</b>
+                        <ul><li t-foreach="menu.status.references" t-as="reason" t-key="reason" t-out="reason"/></ul>
+                    </div>
+                </t>
+                <p t-elif="menu.error" class="nd-al-reference-reasons" role="alert" t-out="menu.error"/>
+                <p t-else="" class="nd-al-reference-reasons" role="status">正在核对引用…</p>
+            </div>
         </main>
+    </t>
+
+    <t t-name="nodo_draw_cost.AuxiliaryModelDirectory">
+        <Dialog title="'辅料型号'" size="'xl'" footer="false" withBodyPadding="false">
+            <t t-set="selected" t-value="this.selected()"/>
+            <div t-if="selected" class="nd-al-model-directory">
+                <aside class="nd-al-directory-list" aria-label="辅料型号列表">
+                    <button t-foreach="this.props.models" t-as="model" t-key="model.id" type="button"
+                        t-att-data-model-code="model.code"
+                        t-att-aria-pressed="model.id===selected.id?'true':'false'"
+                        t-on-click="() => this.selectedId.set(model.id)">
+                        <b t-out="model.name"/>
+                        <small t-out="this.version(model)"/>
+                        <span class="nd-al-directory-status" t-att-data-priced="model.rate?.price &amp;&amp; model.rate.active?'yes':'no'"
+                            t-out="this.priceLabel(model)"/>
+                    </button>
+                </aside>
+                <section class="nd-al-directory-preview" aria-label="型号三维预览">
+                    <h3 t-out="selected.name"/>
+                    <div class="nd-library nd-al-directory-stage">
+                        <AccessoryMesh t-if="selected.mesh" t-key="selected.id" src="selected.mesh" name="selected.name"/>
+                        <p t-else="" class="nd-al-directory-message" role="status">预览文件待生成。</p>
+                    </div>
+                    <dl class="nd-al-directory-facts">
+                        <div><dt>接入时间</dt><dd><time t-att-datetime="selected.imported_at" t-out="this.importTime(selected.imported_at)"/></dd></div>
+                        <div><dt>模型来源</dt><dd t-out="selected.source || '待核对'"/></div>
+                    </dl>
+                    <div t-if="this.props.editPrice &amp;&amp; !selected.price_conflict &amp;&amp; selected.rate?.active!==false" class="nd-al-directory-actions">
+                        <button type="button" class="btn btn-outline-primary btn-sm"
+                            t-on-click="() => this.editPrice(selected)" t-out="selected.rate?.price?'编辑单价':'填写单价'"/>
+                    </div>
+                </section>
+            </div>
+            <p t-elif="this.props.failed" class="nd-al-directory-message" role="alert">辅料型号读取失败。</p>
+            <p t-else="" class="nd-al-directory-message" role="status">暂未接入辅料型号。</p>
+        </Dialog>
     </t>
 </templates>

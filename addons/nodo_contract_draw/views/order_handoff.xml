@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_order_handoff_list" model="ir.ui.view">
+        <field name="name">nodo.contract.handoff.list</field>
+        <field name="model">nodo.contract.handoff</field>
+        <field name="arch" type="xml">
+            <list string="订单交接" create="0" edit="0" delete="0">
+                <field name="name"/>
+                <field name="quote_reference"/>
+                <field name="product_name"/>
+                <field name="quantity"/>
+                <field name="drawing_revision" string="图版"/>
+                <field name="state" widget="badge" decoration-success="state == 'accepted'"
+                       decoration-info="state == 'pending'" decoration-warning="state in ('missing','review')"
+                       decoration-danger="state == 'returned'"/>
+                <field name="delivery_date"/>
+                <field name="salesperson_id"/>
+                <field name="received_by"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_order_handoff_search" model="ir.ui.view">
+        <field name="name">nodo.contract.handoff.search</field>
+        <field name="model">nodo.contract.handoff</field>
+        <field name="arch" type="xml">
+            <search string="查找订单交接">
+                <field name="order_reference"/><field name="product_name"/><field name="drawing_number"/>
+                <filter name="pending" string="待接收" domain="[('state','=','pending')]"/>
+                <filter name="needs_files" string="待补资料" domain="[('state','in',('missing','returned','review'))]"/>
+                <filter name="accepted" string="已接收" domain="[('state','=','accepted')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="view_order_handoff_form" model="ir.ui.view">
+        <field name="name">nodo.contract.handoff.form</field>
+        <field name="model">nodo.contract.handoff</field>
+        <field name="arch" type="xml">
+            <form string="订单交接" class="nd-handoff-form" create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <field name="has_drawing" invisible="1"/>
+                    <button name="action_open_origin_order" type="object" string="查看来源订单"
+                            groups="nodo_base.group_role_sales,nodo_base.group_role_approval,base.group_system"/>
+                    <button name="action_receive" type="object" string="接收交接" class="oe_highlight" invisible="state != 'pending' or pending_note"
+                            groups="nodo_base.group_role_engineering,base.group_system"/>
+                    <button name="action_open_return" type="object" string="退回交接" invisible="state not in ('pending','missing','accepted')"
+                            groups="nodo_base.group_role_engineering,base.group_system"/>
+                    <button name="action_open_design" type="object" string="打开订单工程副本" class="oe_highlight" invisible="state != 'accepted'"
+                            groups="nodo_base.group_role_engineering,base.group_system"/>
+                    <button name="action_open_supplement" type="object" string="补齐资料并重提" class="oe_highlight"
+                            invisible="state not in ('missing','returned') or return_kind == 'commercial'"
+                            groups="nodo_base.group_role_sales,base.group_system"/>
+                    <button name="action_verify_supplement" type="object" string="核对同版补件" class="oe_highlight"
+                            invisible="state != 'review'" groups="nodo_base.group_role_approval,base.group_system"
+                            confirm="已核对客户确认凭据，确认补交原图属于已接受的报价版本？"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,accepted"/>
+                </header>
+                <sheet>
+                    <div class="nd-handoff-header">
+                        <div class="oe_title">
+                            <h1><field name="product_name" readonly="1"/></h1>
+                            <div class="nd-handoff-source"><field name="quote_reference" readonly="1"/></div>
+                        </div>
+                        <div class="nd-handoff-meta">
+                            <label for="customer_name"/><field name="customer_name" readonly="1"/>
+                            <label for="delivery_date"/><field name="delivery_date" readonly="1"/>
+                            <label for="agreement_reference"/><field name="agreement_reference" readonly="1"/>
+                            <label for="salesperson_id"/><field name="salesperson_id" readonly="1" options="{'no_open': True}"/>
+                        </div>
+                    </div>
+                    <div class="alert alert-warning nd-handoff-alert" role="status" invisible="not pending_note and (state == 'accepted' or not return_note)">
+                        <div invisible="not pending_note"><strong>资料待核对</strong><field name="pending_note" readonly="1" nolabel="1"/></div>
+                        <div invisible="not return_note"><strong>上次退回</strong><field name="return_note" readonly="1" nolabel="1"/></div>
+                    </div>
+                    <div class="nd-handoff-grid">
+                        <section class="nd-handoff-drawing" aria-label="客户确认原图">
+                            <div class="nd-handoff-card-title">
+                                <div>
+                                    <h2>客户确认原图</h2>
+                                    <div class="nd-handoff-revision" invisible="not drawing_number">
+                                        <field name="drawing_number" readonly="1"/><span>·</span><field name="drawing_revision" readonly="1"/>
+                                    </div>
+                                </div>
+                                <button name="action_download_drawing" type="object" string="下载原图" class="btn btn-outline-secondary btn-sm"
+                                        invisible="not has_drawing"/>
+                            </div>
+                            <field name="drawing_pdf" widget="pdf_viewer" readonly="1" nolabel="1" invisible="not has_drawing"/>
+                            <div class="nd-handoff-empty" invisible="has_drawing">暂无可交接原图</div>
+                        </section>
+                        <section class="nd-handoff-detail" aria-label="柜体与选配">
+                            <div class="nd-handoff-card-title">
+                                <h2>柜体规格</h2>
+                                <div class="nd-handoff-quantity"><field name="quantity" readonly="1"/> 台</div>
+                            </div>
+                            <field name="facts" readonly="1" nolabel="1"/>
+                            <section class="nd-handoff-requirements" invisible="not requirements">
+                                <h2>随图技术要求</h2><field name="requirements" readonly="1" nolabel="1"/>
+                            </section>
+                            <section class="nd-handoff-options">
+                                <h2>附件与辅材</h2>
+                                <field name="items" readonly="1" nolabel="1"/>
+                            </section>
+                        </section>
+                    </div>
+                    <notebook class="nd-handoff-trace">
+                        <page string="交接记录" name="handoff_history">
+                            <group col="4" invisible="not received_by and not supplement_evidence">
+                                <field name="received_by" options="{'no_open': True}" invisible="not received_by"/>
+                                <field name="received_at" invisible="not received_at"/>
+                                <field name="supplement_evidence" invisible="not supplement_evidence"/>
+                            </group>
+                            <field name="return_kind" invisible="1"/>
+                            <field name="timeline" readonly="1" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_order_handoffs" model="ir.actions.act_window">
+        <field name="name">订单交接</field>
+        <field name="res_model">nodo.contract.handoff</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_order_handoff_list"/>
+        <field name="search_view_id" ref="view_order_handoff_search"/>
+        <field name="path">order-handoffs</field>
+        <field name="help" type="html"><p>已签约并确认的 AE-202 订单会出现在这里。</p></field>
+    </record>
+    <menuitem id="menu_order_handoffs" name="订单交接" parent="nodo_draw.menu_root" action="action_order_handoffs" sequence="7"
+              groups="nodo_base.group_role_engineering,base.group_system"/>
+
+    <record id="view_order_handoff_sale" model="ir.ui.view">
+        <field name="name">sale.order.form.nodo.order.handoff</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="nodo_contract.nodo_sale_form_open_quote"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_nodo_open_agreement']" position="after">
+                <field name="nodo_handoff_count" invisible="1" groups="nodo_base.group_role_sales,nodo_base.group_role_approval,base.group_system"/>
+                <button name="action_nodo_open_handoffs" type="object" string="技术交接" invisible="not nodo_handoff_count"
+                        groups="nodo_base.group_role_sales,nodo_base.group_role_approval,base.group_system"/>
+            </xpath>
+            <xpath expr="//field[@name='nodo_quote_drawing_ids']" position="after">
+                <div class="nd-handoff-quote" groups="nodo_base.group_role_sales,base.group_system" invisible="not nodo_can_archive_drawing">
+                    <field name="nodo_can_archive_drawing" invisible="1"/>
+                    <span class="text-muted"><field name="nodo_handoff_archive_label" readonly="1"/></span>
+                    <button name="action_nodo_archive_handoff_drawing" type="object" string="归档交接图纸"
+                            class="btn btn-outline-secondary btn-sm"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_handoff_upload_form" model="ir.ui.view">
+        <field name="name">nodo.contract.handoff.upload.form</field>
+        <field name="model">nodo.contract.handoff.upload</field>
+        <field name="arch" type="xml">
+            <form string="客户确认图纸">
+                <group>
+                    <field name="order_id" invisible="1"/>
+                    <field name="handoff_id" invisible="1"/>
+                    <field name="has_baseline" invisible="1"/>
+                    <field name="has_drawing" invisible="1"/>
+                    <field name="selection_file_available" invisible="1"/>
+                    <field name="line_id" domain="[('order_id','=',order_id),('display_type','=',False)]" readonly="handoff_id"
+                           options="{'no_create': True, 'no_open': True}"/>
+                    <field name="drawing_number"/>
+                    <field name="drawing_revision"/>
+                    <field name="use_selection_file" invisible="handoff_id or not selection_file_available"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="file_data" filename="filename" invisible="use_selection_file"
+                           required="not use_selection_file and not has_drawing" options="{'accepted_file_extensions': '.pdf'}"/>
+                    <field name="requirements" invisible="handoff_id" placeholder="填写图上约定的开孔、喷涂范围或其他技术要求"/>
+                    <field name="supplement_note" invisible="not handoff_id" required="handoff_id"
+                           placeholder="写明补齐的原图和客户确认依据"/>
+                </group>
+                <p class="text-muted" invisible="handoff_id">可上传含总装图和技术附页的 PDF 图包。图号和图版将随报价版本归档。</p>
+                <p class="text-muted" invisible="not handoff_id or not has_baseline">补交文件须与原报价版本归档的文件一致。</p>
+                <p class="text-muted" invisible="not handoff_id or has_baseline">原报价版本缺少归档文件，请填写同版依据，由批准人复核。</p>
+                <footer>
+                    <button name="action_submit" string="归档原图" type="object" class="btn-primary" invisible="handoff_id"/>
+                    <button name="action_submit" string="保存并重提" type="object" class="btn-primary" invisible="not handoff_id"/>
+                    <button string="取消" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="view_handoff_return_form" model="ir.ui.view">
+        <field name="name">nodo.contract.handoff.return.form</field>
+        <field name="model">nodo.contract.handoff.return</field>
+        <field name="arch" type="xml">
+            <form string="退回交接">
+                <group>
+                    <field name="handoff_id" invisible="1"/>
+                    <field name="reason"/>
+                    <field name="note" placeholder="注明需要补齐的文件、具体字段或选配行"/>
+                </group>
+                <footer>
+                    <button name="action_return" string="确认退回" type="object" class="btn-primary"/>
+                    <button string="取消" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

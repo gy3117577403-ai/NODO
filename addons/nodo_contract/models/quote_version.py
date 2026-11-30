@@ -24,7 +24,7 @@ class QuoteVersion(models.Model):
     accepted_at = fields.Datetime(string='客户确认时间')
     acceptance_note = fields.Text(string='客户确认依据')
     customer_document = fields.Json(string='对客快照', required=True, groups=COST_GROUPS)
-    pricing_data = fields.Json(string='原计价快照', groups=COST_GROUPS, required=True)
-    cost_summary = fields.Html(string='原报价与成本', sanitize=True, groups=COST_GROUPS)
+    pricing_data = fields.Json(string='计价快照', groups=COST_GROUPS, required=True)
+    cost_summary = fields.Html(string='报价与成本', sanitize=True, groups=COST_GROUPS)
 
     _unique_order_number = models.Constraint('UNIQUE(order_id, number)', '此报价的版本号已经存在。')

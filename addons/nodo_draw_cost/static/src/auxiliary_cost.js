@@ -5,13 +5,16 @@ import {Workbench} from "@nodo_draw/workbench";
 import {unitPrice, useLiveSheetPrices} from "./live_sheet_prices";
 import {AuxiliaryPicker} from "./auxiliary_picker";
 import {AuxiliaryReview, modelStatusLabel} from "./auxiliary_review";
+import {CoatingWorkbench} from "./coating";
+import {AccessoryQuote} from "./accessory_quote";
+import {currentRightDoor, withDoorLock} from "./auxiliary_mount";
 
 const MODEL = "nodo.draw.design";
 
 class AuxiliaryCost extends Component {
     static template = "nodo_draw_cost.AuxiliaryCost";
     props = useProps({designId: t.number(), spec: t.string(), edit: t.number(), dirty: t.boolean(),
-        active: t.boolean(), visible: t.boolean(), onCosts: t.function()});
+        active: t.boolean(), visible: t.boolean(), onCosts: t.function(), onMountPreview: t.function()});
     draft = signal(null);
     lockEditor = signal(false);
     lockExpanded = signal(true);
@@ -73,8 +76,16 @@ class AuxiliaryCost extends Component {
 
     rowKey(row) { return row.source + ":" + (row.id || row.code); }
 
+    needsReview(row) {
+        return Boolean(row.issue) || row.model_status === "unmatched";
+    }
+
+    reviewCount(data) {
+        return [...data.standard, ...data.optional].filter(row => this.needsReview(row)).length + data.issues.length;
+    }
+
     visibleRows(rows) {
-        return this.onlyReview() ? rows.filter(row => row.issue) : rows;
+        return this.onlyReview() ? rows.filter(row => this.needsReview(row)) : rows;
     }
 
     lockOpen() { return this.lockExpanded() || this.onlyReview(); }
@@ -195,7 +206,7 @@ class AuxiliaryCost extends Component {
     }
 }
 
-patch(Workbench, {components: {...Workbench.components, AuxiliaryCost}});
+patch(Workbench, {components: {...Workbench.components, AuxiliaryCost, CoatingWorkbench, AccessoryQuote}});
 patch(Workbench.prototype, {
     setup() {
         super.setup(...arguments);
@@ -203,19 +214,50 @@ patch(Workbench.prototype, {
         this.quotePage = signal("parts");
         this.quoteSheetCosts = signal(null);
         this.quoteAuxiliaryCosts = signal(null);
+        this.quoteAccessoryCosts = signal(null);
+        this.lockMesh = signal(null);
+        this.coatingSessions = new Map();
         this.reportQuoteSheetCosts = (designId, meshId, edit, prices, error) => {
             this.quoteSheetCosts.set({designId, meshId, edit, prices, error});
         };
         this.reportQuoteAuxiliaryCosts = (designId, edit, spec, value, error, pending) => {
             this.quoteAuxiliaryCosts.set({designId, edit, spec, value, error, pending});
         };
+        this.reportQuoteAccessoryCosts = (designId, edit, value, error, pending) => {
+            this.quoteAccessoryCosts.set({designId, edit, value, error, pending});
+        };
+        this.reloadSavedAccessoryQuote = async id => {
+            if (this.doc()?.id !== id) return;
+            this.resetDraftPreview();
+            await this.refresh(id, this.epoch, true);
+        };
+        useOnChange(() => [this.activeLockMount()?.mesh], url => {
+            if (!url || this.lockMesh()?.url === url && this.lockMesh().asset) return;
+            const controller = new AbortController();
+            const {signal: abort} = controller;
+            const read = async () => {
+                try {
+                    const response = await fetch(url, {signal:abort});
+                    if (!response.ok) throw new Error("锁具模型读取失败");
+                    const asset = await response.json();
+                    if (!abort.aborted) this.lockMesh.set({url, asset});
+                } catch {
+                    if (!abort.aborted) this.lockMesh.set({url, error:true});
+                }
+            };
+            read();
+            return () => controller.abort();
+        });
     },
     openInitialTab(tab) {
-        if (tab === "auxiliary") this.openQuote("auxiliary");
+        if (["auxiliary", "accessories", "coating"].includes(tab)) this.openQuote(tab);
         else super.openInitialTab(tab);
     },
     quoteOpen() { return !this.showFiles() && this.tab() === "parts"; },
     auxiliaryOpen() { return this.quoteOpen() && this.quotePage() === "auxiliary"; },
+    accessoriesOpen() { return this.quoteOpen() && this.quotePage() === "accessories"; },
+    coatingOpen() { return this.quoteOpen() && this.quotePage() === "coating"; },
+    quoteTableOpen() { return this.auxiliaryOpen() || this.accessoriesOpen() || this.coatingOpen(); },
     openQuote(page = this.quotePage()) {
         if (!this.quoteOpen()) {
             this.quoteReturnTab = this.tabs.some(([id]) => id === this.tab()) ? this.tab() : "cabinet";
@@ -228,33 +270,104 @@ patch(Workbench.prototype, {
         super.openDesign(...arguments);
     },
     showThree() {
-        if (this.auxiliaryOpen()) this.openDesign();
+        if (this.quoteTableOpen()) this.openDesign();
         super.showThree(...arguments);
     },
     viewportPaused() {
-        return super.viewportPaused() || this.auxiliaryOpen();
+        return super.viewportPaused() || this.quoteTableOpen();
+    },
+    coatingSession(id) {
+        if (!this.coatingSessions.has(id)) this.coatingSessions.set(id, {});
+        return this.coatingSessions.get(id);
+    },
+    async loadDesign(id) {
+        const previous = this.doc()?.id;
+        const loaded = await super.loadDesign(id);
+        if (loaded && previous && previous !== id) this.coatingSessions.delete(previous);
+        return loaded;
     },
     hasUnsavedChanges() {
         const auxiliary = this.quoteAuxiliaryCosts();
-        return super.hasUnsavedChanges() || (auxiliary?.designId === this.doc()?.id && auxiliary?.pending);
+        const id = this.doc()?.id;
+        return super.hasUnsavedChanges() || this.accessoryQuotePending() || (auxiliary?.designId === id && auxiliary?.pending) ||
+            Boolean(this.coatingSessions.get(id)?.draft);
+    },
+    accessoryQuotePending() {
+        const accessories = this.quoteAccessoryCosts();
+        return accessories?.designId === this.doc()?.id && Boolean(accessories?.pending);
+    },
+    previewAssembly() {
+        if (this.accessoryQuotePending()) return this.openQuote("accessories");
+        return super.previewAssembly(...arguments);
+    },
+    apply(operation) {
+        if (operation !== "save" && this.accessoryQuotePending()) return this.openQuote("accessories");
+        return super.apply(...arguments);
     },
     auxiliarySpec(doc, form) {
         const selected = form.materials.parts?.wrap ?? form.materials.body;
         return JSON.stringify({kind: form.kind, width: form.width, height: form.height, depth: form.depth,
             material: selected?.category ?? doc.sheet_catalog.materials.groups.body});
     },
+    auxiliaryCostsFor(doc, form) {
+        const costs = this.quoteAuxiliaryCosts();
+        return costs?.designId === doc.id && costs.edit === this.localEdit
+            && costs.spec === this.auxiliarySpec(doc, form) ? costs : null;
+    },
+    lockMountViewport() {
+        return !this.showFiles() && !this.viewportPaused() && !this.drilling() && !this.accessoryPicker()
+            && ["cabinet", "materials", "assembly"].includes(this.tab());
+    },
+    lockMountEnabled(form) {
+        return this.lockMountViewport() && form?.kind === "double" && form.width === 1000 && form.depth === 300;
+    },
+    activeLockMount() {
+        const doc = this.doc(), form = this.form();
+        return doc && this.lockMountEnabled(form) ? this.auxiliaryCostsFor(doc, form)?.value?.lock_mount : null;
+    },
+    lockMountModel(mesh, mount, face, asset) {
+        if (!face || !asset) return null;
+        if (this.lockOverlay?.mesh !== mesh || this.lockOverlay.asset !== asset) {
+            this.lockOverlay = {mesh, asset, model:withDoorLock(mesh, face, asset, mount)};
+        }
+        return this.lockOverlay.model;
+    },
+    lockMountView(mesh) {
+        const mount = this.activeLockMount();
+        if (!mount) return null;
+        const face = currentRightDoor(mesh, this.form());
+        if (!face) return null;
+        const load = this.lockMesh();
+        const loaded = mount.mesh && load?.url === mount.mesh ? load : null;
+        const model = this.lockMountModel(mesh, mount, face, loaded?.asset);
+        const status = model || !mount.mesh ? mount.status : loaded ? "锁具模型读取失败" : "正在载入锁具模型…";
+        return {mount, model, status};
+    },
+    threeDisplayModel(mesh) {
+        return this.lockMountView(mesh)?.model ?? super.threeDisplayModel(mesh);
+    },
+    openLockMount() {
+        this.openDesign();
+        this.selectTab("cabinet");
+        this.showThree();
+    },
+    lockMountPrice(mount) {
+        return mount.price === null ? mount.issue : unitPrice(mount.price) + " 元/件";
+    },
     quoteTotals(doc, form) {
         const sheet = this.quoteSheetCosts();
-        const auxiliary = this.quoteAuxiliaryCosts();
+        const accessory = this.quoteAccessoryCosts();
         const meshId = this.sheetMeshId();
         const dirty = this.dirty() || this.busy();
         const board = sheet?.designId === doc.id && sheet.meshId === meshId && sheet.edit === doc.edit_number
             ? sheet : null;
-        const supplies = auxiliary?.designId === doc.id && auxiliary.edit === this.localEdit
-            && auxiliary.spec === this.auxiliarySpec(doc, form) ? auxiliary : null;
+        const supplies = this.auxiliaryCostsFor(doc, form);
         const boardsTotal = dirty || !doc.sheet_usage_enabled ? null : board?.prices.value?.total ?? null;
         const suppliesTotal = supplies?.value?.total ?? null;
-        const sum = boardsTotal !== null && suppliesTotal !== null ? boardsTotal + suppliesTotal : null;
+        const accessories = accessory?.designId === doc.id && accessory.edit === this.localEdit ? accessory : null;
+        const accessoryTotal = accessories?.value?.total ?? null;
+        const sum = boardsTotal !== null && suppliesTotal !== null && accessoryTotal !== null
+            ? boardsTotal + suppliesTotal + accessoryTotal : null;
         return {
             boards: boardsTotal,
             boardNote: !doc.sheet_usage_enabled ? "待匹配展开图" : dirty ? "待重算" :
@@ -263,6 +376,9 @@ patch(Workbench.prototype, {
             supplies: suppliesTotal,
             auxiliaryNote: supplies?.error ? "读取失败" : supplies?.value && suppliesTotal === null ? "待核对" :
                 suppliesTotal === null ? "核算中" : (supplies?.value.reference_count ? "含参考价" : ""),
+            accessories: accessories?.value?.subtotal ?? null,
+            accessoryNote: accessories?.error ? "读取失败" : accessories?.value?.missing ? "待补齐" :
+                accessoryTotal === null ? "核算中" : (accessories.value.reference ? "含参考价" : ""),
             sum,
         };
     },

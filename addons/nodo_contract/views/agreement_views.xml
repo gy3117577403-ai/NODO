@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_agreement_form" model="ir.ui.view">
+        <field name="name">nodo.contract.agreement.form</field>
+        <field name="model">nodo.contract.agreement</field>
+        <field name="arch" type="xml">
+            <form string="销售合同" create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_open_order" string="查看来源报价" type="object" invisible="state == 'confirmed'"/>
+                    <button name="action_open_order" string="查看销售订单" type="object" invisible="state != 'confirmed'"/>
+                    <button name="action_submit_review" string="提交合同评审" type="object" class="oe_highlight"
+                            groups="nodo_base.group_role_sales,base.group_system" invisible="state != 'checking'"/>
+                    <button name="action_approve_review" string="通过合同评审" type="object" class="oe_highlight"
+                            groups="nodo_base.group_role_approval,base.group_system" invisible="state != 'review'"/>
+                    <button name="action_return_checking" string="退回校对" type="object"
+                            groups="nodo_base.group_role_approval,base.group_system" invisible="state not in ('review','to_sign')"/>
+                    <button name="action_open_signing" string="登记合同签订" type="object" class="oe_highlight"
+                            groups="nodo_base.group_role_sales,base.group_system" invisible="state != 'to_sign'"/>
+                    <button name="action_confirm_order" string="确认销售订单" type="object" class="oe_highlight"
+                            groups="nodo_base.group_role_approval,base.group_system" invisible="state != 'signed'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="checking,review,to_sign,signed,confirmed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><label for="name"/><h1><field name="name"/></h1></div>
+                    <div class="alert alert-warning" role="status" invisible="state != 'archived'">来源报价已退回选型，此合同凭据留档。</div>
+                    <field name="currency_id" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="source_reference"/>
+                            <field name="buyer_name"/>
+                            <field name="seller_name"/>
+                            <field name="accepted_at"/>
+                        </group>
+                        <group>
+                            <field name="tax_mode"/>
+                            <field name="amount"/>
+                            <field name="commitment_date"/>
+                            <field name="payment_terms"/>
+                        </group>
+                    </group>
+                    <group string="签订与转单" invisible="state not in ('signed','confirmed')">
+                        <group>
+                            <field name="signed_filename" invisible="1"/>
+                            <field name="signed_file" filename="signed_filename" widget="binary" readonly="1"/>
+                            <field name="signing_date"/>
+                            <field name="signed_by"/>
+                        </group>
+                        <group invisible="state != 'confirmed'">
+                            <field name="confirmed_by"/>
+                            <field name="confirmed_at"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="agreement_terms" string="合同条款">
+                            <group>
+                                <group>
+                                    <field name="customer_reference" readonly="state != 'checking'"/>
+                                    <field name="delivery_method" readonly="state != 'checking'"/>
+                                    <field name="freight_bearer" readonly="state != 'checking'"/>
+                                </group>
+                                <group>
+                                    <field name="acceptance_note"/>
+                                    <field name="terms_note" readonly="state != 'checking'"/>
+                                </group>
+                            </group>
+                            <group string="校对与评审" invisible="state == 'checking'">
+                                <group><field name="checked_by"/><field name="checked_at"/></group>
+                                <group><field name="reviewed_by"/><field name="reviewed_at"/></group>
+                            </group>
+                        </page>
+                        <page name="agreement_lines" string="订货明细">
+                            <field name="order_detail" readonly="1" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_agreement_sign_form" model="ir.ui.view">
+        <field name="name">nodo.contract.agreement.sign.form</field>
+        <field name="model">nodo.contract.agreement.sign</field>
+        <field name="arch" type="xml">
+            <form string="登记合同签订">
+                <group>
+                    <field name="agreement_id" readonly="1" options="{'no_open': True}"/>
+                    <field name="source_reference"/>
+                    <field name="review_number" invisible="1"/>
+                    <field name="signing_date"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="file" filename="filename" options="{'accepted_file_extensions': '.pdf,.png,.jpg,.jpeg'}"/>
+                </group>
+                <p class="text-muted">请上传与当前合同和报价版本对应的双方签订件。</p>
+                <footer>
+                    <button name="action_sign" string="保存签订记录" type="object" class="btn-primary"/>
+                    <button string="取消" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
