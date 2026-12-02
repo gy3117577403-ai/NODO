@@ -9,18 +9,24 @@ from uuid import uuid4
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from ..services.ae_selection import AE_CABINETS, REVIEWABLE_FIELDS, selection_data
 from ..services.drawing_reader import (
     EXTENSIONS, FILE_LIMIT, inspect_file, original_config, original_read, pdf_dimension_view, text_suggestions,
 )
 from ..services.drawing_selection import (
     SELECTION_DEFAULTS, TEXT_LIMIT, accessory_overlap, accessory_values, cabinet_values, chinese_characters,
-    drawing_part_numbers,
+    drawing_part_numbers, number,
 )
-from ..services.quote_price import CABINET_SERIES, COATINGS, checked_number
+from ..services.quote_price import CABINET_SERIES, COATINGS, DOORS, checked_number
+from .quote_deletion import deleting_quote
 
 
 _logger = logging.getLogger(__name__)
-EDITABLE = set(SELECTION_DEFAULTS) | {'product_template_id', 'active_recognition_id', 'dimension_assist_data', 'selection_notes'}
+EDITABLE = set(SELECTION_DEFAULTS) | {
+    'product_template_id', 'active_recognition_id', 'dimension_assist_data', 'selection_notes', 'cabinet_height_mm',
+    'technical_notes',
+    'drawing_field_sources', 'ae_selection_data',
+}
 IN_PROGRESS = ('queued', 'processing')
 
 
@@ -49,6 +55,7 @@ class QuoteDrawing(models.Model):
     cabinet_configuration = fields.Json(string='门型配置', copy=False)
     depth_mm = fields.Float(string='深度（毫米）', digits=(12, 2))
     height_mm = fields.Float(string='高度（毫米）', digits=(12, 2))
+    cabinet_height_mm = fields.Float(string='柜体净高（毫米）', digits=(12, 2))
     material = fields.Char(string='材质', default='SECC')
     thickness_mm = fields.Float(string='箱体料厚（毫米）', default=1.5, digits=(12, 3))
     base_height_mm = fields.Float(string='底座高度（毫米）', digits=(12, 2))
@@ -57,6 +64,7 @@ class QuoteDrawing(models.Model):
     door_type = fields.Char(string='门型')
     selection_notes = fields.Text(string='附件选配与技术要求')
     accessory_selection_data = fields.Json(string='附件选配', copy=False)
+    ae_selection_data = fields.Json(string='AE 选型与加配', copy=False)
     dimension_assist_data = fields.Json(string='辅助尺寸复核', copy=False)
     source_text = fields.Text(string='图纸文字', readonly=True, copy=False)
     order_line_id = fields.Many2one('sale.order.line', string='关联明细', ondelete='set null', check_company=True)
@@ -132,12 +140,50 @@ class QuoteDrawing(models.Model):
         return {name: self[name] for name in SELECTION_DEFAULTS}
 
     def _candidate_values(self):
-        return {**self._values(), 'dimension_assist_data': self.dimension_assist_data,
-                'selection_notes': self.selection_notes, 'product_template_id': self.product_template_id.id}
+        return {**self._values(), 'cabinet_height_mm': self.cabinet_height_mm,
+                'dimension_assist_data': self.dimension_assist_data,
+                'selection_notes': self.selection_notes, 'product_template_id': self.product_template_id.id,
+                'ae_selection_data': self.ae_selection_data}
+
+    def _ae_cabinet_product(self, kind):
+        series, _door = AE_CABINETS[kind]
+        return self.env['product.template'].search([
+            ('nodo_cabinet_series', '=', series), ('sale_ok', '=', True), ('active', '=', True),
+            ('company_id', 'in', [False, self.company_id.id]),
+        ], limit=2)
+
+    def _check_ae_addon_choices(self, data, spec, previous):
+        if data.get('auxiliary') or data.get('accessories') or data.get('excluded_auxiliary'):
+            raise ValidationError('当前应用尚未接入附件与辅料库。')
+
+    def _ae_has_plinth(self, values):
+        return any('底座' in row['name'] and row['selected']
+                   for row in (values.get('accessory_selection_data') or {}).get('allocations', []))
+
+    @api.readonly
+    def get_ae_selection_addons(self, spec, data, include_catalog=False):
+        self.ensure_one()
+        self.check_access('read')
+        return dict(standard=[], accessories=[], auxiliary=[], catalog=[], available=False)
+
+    def _ae_values(self, values, data):
+        series, door = AE_CABINETS[data['kind']]
+        values = cabinet_values({**values, 'product_series': series, 'cabinet_configuration': {}})
+        if values['width_mm']:
+            values['cabinet_configuration']['cabinets'][0].update(door_type=DOORS[door][0], door_manual=True)
+        return cabinet_values(values)
 
     def _prepare_values(self, vals, replacing=False):
         self.ensure_one()
         vals = dict(vals)
+        data = selection_data(vals.get('ae_selection_data', {} if replacing else self.ae_selection_data))
+        if 'ae_selection_data' in vals:
+            vals['ae_selection_data'] = data
+        kind = data.get('kind')
+        if kind:
+            selected = self._ae_cabinet_product(kind)
+            vals['product_template_id'] = selected.id if len(selected) == 1 else False
+            vals['product_series'] = AE_CABINETS[kind][0]
         product = self.env['product.template'].browse(vals['product_template_id']).exists() if 'product_template_id' in vals else (
             self.env['product.template'] if replacing else self.product_template_id
         )
@@ -151,8 +197,12 @@ class QuoteDrawing(models.Model):
                 vals['product_template_id'] = False
         if 'width_mm' in vals and 'width_expression' not in vals:
             vals['width_expression'] = f"{vals['width_mm']:g}" if vals['width_mm'] else ''
+        if replacing or 'cabinet_height_mm' in vals:
+            vals['cabinet_height_mm'] = number(vals.get('cabinet_height_mm'), '柜体净高')
         base = SELECTION_DEFAULTS if replacing else self._values()
-        normalized = cabinet_values({**base, **vals})
+        values = {**base, **vals}
+        values['product_series'] = values['product_series'] or False
+        normalized = self._ae_values(values, data) if kind else cabinet_values(values)
         catalog = self.order_id._nodo_accessory_catalog()
         if 'accessory_selection_data' in vals or normalized['accessory_selection_data']:
             normalized['accessory_selection_data'] = accessory_values(
@@ -162,7 +212,8 @@ class QuoteDrawing(models.Model):
         return {**vals, **normalized}
 
     @api.onchange('product_series', 'product_template_id', 'width_mm', 'width_expression', 'cabinet_configuration',
-                  'depth_mm', 'height_mm', 'thickness_mm', 'material', 'coating_type', 'accessory_selection_data')
+                  'depth_mm', 'height_mm', 'thickness_mm', 'material', 'coating_type', 'accessory_selection_data',
+                  'ae_selection_data')
     def _onchange_selection(self):
         for drawing in self:
             values = drawing._values()
@@ -224,6 +275,11 @@ class QuoteDrawing(models.Model):
             raise AccessError('图纸来源、识别结果和确认记录由流程保存。')
         for drawing in self:
             draft = dict(vals)
+            if 'technical_notes' in draft:
+                drawing._validate_technical_notes(draft['technical_notes'])
+            if 'drawing_field_sources' in draft:
+                drawing._validate_drawing_field_sources(draft['drawing_field_sources'],
+                                                       draft.get('accessory_selection_data', drawing.accessory_selection_data))
             if 'active_recognition_id' in draft:
                 selected_id = draft.pop('active_recognition_id')
                 candidate = drawing._current_candidates().filtered(lambda row: row.id == selected_id)
@@ -232,13 +288,19 @@ class QuoteDrawing(models.Model):
                 drawing._select_candidate(candidate)
             if draft:
                 values = drawing._prepare_values(draft)
+                if 'ae_selection_data' in draft:
+                    drawing._check_ae_addon_choices(values['ae_selection_data'], values,
+                                                   drawing.ae_selection_data or {})
                 drawing._validate_dimension_evidence(values.get('dimension_assist_data'))
                 drawing._trusted_write({**values, 'state': 'pending'})
                 drawing._save_review('pending')
         return True
 
     def unlink(self):
-        self._check_editable()
+        if not deleting_quote():
+            self._check_editable()
+            self.check_access('unlink')
+            self._archive_technical_notes()
         return super().unlink()
 
     def _validate_dimension_evidence(self, data):
@@ -279,6 +341,9 @@ class QuoteDrawing(models.Model):
             values['product_template_id'] = (review or {}).get('product_template_id') or False
             values['dimension_assist_data'] = (review or {}).get('dimension_assist_data') or False
             values['selection_notes'] = (review or {}).get('selection_notes') or False
+            values['ae_selection_data'] = (review or {}).get('ae_selection_data') or False
+            if not review:
+                values.update(material=SELECTION_DEFAULTS['material'], coating_type=SELECTION_DEFAULTS['coating_type'])
             self._trusted_write({'active_recognition_id': candidate.id})
             values = self._prepare_values(values, replacing=True)
             self._trusted_write({**values, 'state': candidate.review_state if review else 'pending'})
@@ -382,7 +447,8 @@ class QuoteDrawing(models.Model):
             'drawing_id': self.id, 'name': str(item.get('name') or '待复核项目')[:180],
             'page_number': item['page'], 'recognition_token': token,
             'suggested_values': {key: value for key, value in (item.get('suggested') or {}).items()
-                                 if key in SELECTION_DEFAULTS and key != 'accessory_selection_data'},
+                                 if key in SELECTION_DEFAULTS and key not in (
+                                     'accessory_selection_data', 'material', 'coating_type', 'base_height_mm', 'door_type')},
             'evidence_summary': str(item.get('summary') or '')[:4000], 'raw_result': item.get('raw') or {},
         } for item in candidates])
         if created:
@@ -489,7 +555,7 @@ class QuoteDrawing(models.Model):
         return {
             'type': 'ir.actions.act_window', 'name': '图纸与选型', 'res_model': self._name, 'res_id': self.id,
             'views': [(self.env.ref('nodo_contract.view_drawing_selection').id, 'form')], 'target': 'new',
-            'context': {**self.env.context, 'dialog_size': 'extra-large'},
+            'context': {**self.env.context, 'dialog_size': 'extra-large', 'nodo_ae_selection': True},
         }
 
     def action_confirm_selection(self):
@@ -497,12 +563,18 @@ class QuoteDrawing(models.Model):
         self._check_editable()
         if self.recognition_state in IN_PROGRESS:
             raise UserError('图纸仍在识别，请完成或取消识别后确认。')
-        values = cabinet_values(self._values())
+        data = self.ae_selection_data or {}
+        kind = data.get('kind')
+        if self.env.context.get('nodo_ae_selection') and not kind:
+            raise ValidationError('请选择 AE 单开门或 AE 双开门。')
+        values = self._ae_values(self._values(), data) if kind else cabinet_values(self._values())
+        if kind and not {'material', 'coating_type'} <= set(data['reviewed']):
+            raise ValidationError('请选择箱体材质和表面处理。')
         if not values['product_series'] or not all(values[key] > 0 for key in (
             'width_mm', 'depth_mm', 'height_mm', 'thickness_mm',
         )):
             raise ValidationError('请填写柜型、宽度、深度、高度和料厚。')
-        product = self.product_template_id
+        product = self._ae_cabinet_product(kind) if kind else self.product_template_id
         if not product:
             product = self.env['product.template'].search([
                 ('nodo_cabinet_series', '=', self.product_series), ('sale_ok', '=', True),
@@ -514,10 +586,18 @@ class QuoteDrawing(models.Model):
             values['accessory_selection_data'], self.order_id._nodo_accessory_catalog(),
             self.active_recognition_id.id or 0, values['cabinet_configuration']['signature'], require_quantity=True,
         )
+        if kind:
+            independent = self._ae_has_plinth(values)
+            if self.base_height_mm and not independent:
+                raise ValidationError('原选型含独立底座，请在附件中核对底座并填写柜体高。')
+            if independent and 'height_mm' not in data['reviewed']:
+                raise ValidationError('请填写并确认柜体高，独立底座按附件选配。')
+            values['base_height_mm'] = 0
         line = self.order_id._nodo_save_drawing_line(self, product.product_variant_id, values)
         self._trusted_write({
             **values, 'order_line_id': line.id, 'state': 'confirmed', 'product_template_id': product.id,
             'selection_row_hidden': False, 'reviewed_by': self.env.uid, 'reviewed_at': fields.Datetime.now(),
+            **({'ae_selection_data': {**data, 'reviewed': list(REVIEWABLE_FIELDS)}} if kind else {}),
         })
         self._save_review('confirmed')
         if self.recognition_state == 'review' and all(row.review_state == 'confirmed' for row in self._current_candidates()):

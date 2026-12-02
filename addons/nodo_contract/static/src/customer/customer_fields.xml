@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.CustomerDirectory" t-inherit="web.ListView" t-inherit-mode="primary">
+        <xpath expr="//t[@t-component='this.props.Renderer']" position="before">
+            <div class="o_nodo_customer_overview" t-if="!this.hasSelectedRecords">
+                <t t-set="totals" t-value="this.salesTotals"/>
+                <t t-set="counts" t-value="totals?.filters"/>
+                <div class="o_nodo_customer_filters" aria-label="客户快捷筛选">
+                    <div class="o_nodo_customer_filter_group" role="group" aria-label="合作状态">
+                        <button t-foreach="this.statusFilters" t-as="filter" t-key="filter.name"
+                                type="button" class="o_nodo_customer_filter" t-att-data-customer-filter="filter.name"
+                                t-att-aria-pressed="filter.isActive ? 'true' : 'false'"
+                                t-att-title="filter.name === 'all' ? '显示全部合作状态' : filter.description"
+                                t-on-click="() => filter.id ? this.toggleCustomerFilter(filter.id) : this.selectAllCustomerStatuses()">
+                            <span t-esc="filter.description"/>
+                            <strong t-esc="counts ? counts[filter.name] : '—'"/>
+                        </button>
+                    </div>
+                    <div class="o_nodo_customer_filter_group" role="group" aria-label="客户快捷条件">
+                        <button t-foreach="this.quickFilters" t-as="filter" t-key="filter.name"
+                                type="button" class="o_nodo_customer_filter" t-att-data-customer-filter="filter.name"
+                                t-att-aria-pressed="filter.isActive ? 'true' : 'false'"
+                                t-on-click="() => this.toggleCustomerFilter(filter.id)">
+                            <span t-esc="filter.description"/>
+                            <strong t-esc="counts ? counts[filter.name] : '—'"/>
+                        </button>
+                    </div>
+                    <button type="button" class="o_nodo_customer_filter o_nodo_customer_more_filters"
+                            aria-haspopup="dialog" t-att-aria-expanded="this.directoryState.moreOpen ? 'true' : 'false'"
+                            t-on-click="this.toggleMoreCustomerFilters">
+                        <i class="fa fa-sliders" aria-hidden="true"/>
+                        <span>更多筛选</span>
+                        <strong t-if="this.env.searchModel.directoryMoreCount" t-esc="this.env.searchModel.directoryMoreCount"/>
+                    </button>
+                </div>
+                <t t-set="source" t-value="totals?.nodo_customer_sales_data"/>
+                <div t-if="source?.available" class="o_nodo_customer_sales_totals" aria-label="筛选客户成交合计">
+                    <small class="o_nodo_customer_sales_scope" t-att-title="source.company">筛选结果 · 含税</small>
+                    <button type="button" data-sales-summary="total" t-on-click="() => this.openFilteredSales('total')">
+                        <span>累计成交</span>
+                        <strong t-esc="this.formatSalesAmount(totals.nodo_customer_turnover, source.currency)"/>
+                        <small t-if="source.pending_rates" class="o_nodo_customer_sales_review">部分待核对</small>
+                    </button>
+                    <button type="button" data-sales-summary="year" t-on-click="() => this.openFilteredSales('year')">
+                        <span>本年成交</span>
+                        <strong t-esc="this.formatSalesAmount(totals.nodo_customer_year_turnover, source.currency)"/>
+                        <small t-if="source.year_pending_rates" class="o_nodo_customer_sales_review">部分待核对</small>
+                    </button>
+                </div>
+                <div t-if="counts?.filtered" class="o_nodo_customer_filter_result">
+                    <span role="status"><strong t-esc="'符合 ' + counts.matched + ' 家'"/> / <t t-esc="'共 ' + counts.total + ' 家'"/></span>
+                    <button type="button" t-on-click="() => this.env.searchModel.clearFilters()">清空筛选</button>
+                </div>
+            </div>
+        </xpath>
+    </t>
+
+    <t t-name="nodo_contract.CustomerMoreFilters">
+        <div class="o_nodo_customer_filters_panel" aria-label="更多筛选">
+            <header>
+                <h3>更多筛选</h3>
+                <button type="button" class="btn btn-outline-secondary btn-sm" t-on-click="this.props.close">完成</button>
+            </header>
+            <div class="o_nodo_customer_filter_selects">
+                <label t-foreach="this.selectors" t-as="selector" t-key="selector.name">
+                    <span t-esc="selector.label"/>
+                    <select class="form-select form-select-sm" t-att-aria-label="selector.label"
+                            t-on-change="(event) => this.selectField(selector, event.target.value)">
+                        <option value="0" t-att-selected="selector.active.length !== 1">不限</option>
+                        <option t-foreach="selector.choices" t-as="choice" t-key="choice[0]" t-att-value="choice_index + 1"
+                                t-att-selected="selector.active.length === 1 &amp;&amp; selector.active[0].value === choice[0]" t-esc="choice[1]"/>
+                    </select>
+                </label>
+            </div>
+            <fieldset t-foreach="this.groups" t-as="group" t-key="group.label">
+                <legend t-esc="group.label"/>
+                <div class="o_nodo_customer_filter_group">
+                    <button t-foreach="group.items" t-as="item" t-key="item.name"
+                            type="button" class="o_nodo_customer_filter" t-att-data-customer-filter="item.name"
+                            t-att-aria-pressed="item.isActive ? 'true' : 'false'"
+                            t-on-click="() => this.selectOption(item)" t-esc="item.description"/>
+                </div>
+            </fieldset>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerDirectoryButtons">
+        <button t-if="!this.env.inDialog and this.activeActions.create" type="button"
+                class="btn btn-primary o_list_button_add" t-on-click="this.onClickCreate" data-hotkey="c">新建客户</button>
+    </t>
+
+    <t t-name="nodo_contract.QuoteCustomer">
+        <div class="o_nodo_quote_customer_field">
+            <div class="o_nodo_quote_customer_picker"><Many2One t-props="this.m2oProps"/></div>
+            <a t-if="this.customerUrl" t-att-href="this.customerUrl" class="o_nodo_customer_link"
+               target="_blank" rel="noopener noreferrer">查看客户档案 <i class="fa fa-external-link" aria-hidden="true"/></a>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerIdentity">
+        <div class="o_nodo_customer_identity">
+            <div class="o_nodo_customer_name_line">
+                <span class="o_nodo_customer_name" t-att-title="this.data.name" t-esc="this.data.name"/>
+                <span t-if="this.data.nodo_key_customer" class="o_nodo_customer_priority">重点</span>
+            </div>
+            <div class="o_nodo_customer_name_line">
+                <small t-if="this.detail" class="o_nodo_customer_meta" t-att-title="this.detail" t-esc="this.detail"/>
+                <span t-if="this.cooperationLabel" class="o_nodo_customer_cooperation"
+                      t-att-data-status="this.data.nodo_customer_status" t-esc="this.cooperationLabel"/>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerContact">
+        <div class="o_nodo_customer_contact" t-if="this.data.nodo_primary_name">
+            <span t-esc="this.data.nodo_primary_name"/>
+            <small t-if="this.data.nodo_primary_phone" t-esc="this.data.nodo_primary_phone"/>
+        </div>
+        <span t-else="" class="o_nodo_customer_empty" aria-label="未设主联系人">—</span>
+    </t>
+
+    <t t-name="nodo_contract.CustomerFollowup">
+        <div t-if="this.label" class="o_nodo_customer_followup">
+            <a t-if="this.orderUrl" t-att-href="this.orderUrl" class="o_nodo_customer_link"
+               target="_blank" rel="noopener noreferrer" t-on-click.stop="() => {}" t-esc="this.label"/>
+            <span t-else="" t-esc="this.label"/>
+            <small t-if="this.overdue" class="text-danger">已逾期</small>
+        </div>
+        <span t-else="" class="o_nodo_customer_empty" aria-label="无待跟进事项">—</span>
+    </t>
+
+    <t t-name="nodo_contract.CustomerOrderLink">
+        <a t-if="this.orderUrl" t-att-href="this.orderUrl" class="o_nodo_customer_link"
+           target="_blank" rel="noopener noreferrer" t-on-click.stop="() => {}" t-esc="this.order.display_name"/>
+        <span t-else="" class="o_nodo_customer_empty">—</span>
+    </t>
+</templates>

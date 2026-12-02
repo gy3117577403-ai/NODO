@@ -1,6 +1,8 @@
 import {Component, onMounted, onWillUnmount, signal, t, useEffect, useOnChange, useProps} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
+import {RPCError} from "@web/core/network/rpc";
 import {useOwnedDialogs, useService} from "@web/core/utils/hooks";
+import {saveCoatingVersion} from "./coating_version_save";
 import {unitPrice, useLiveSheetPrices} from "./live_sheet_prices";
 
 const MODEL = "nodo.draw.design";
@@ -744,20 +746,29 @@ export class CoatingWorkbench extends Component {
             this.message.set("已保存为喷涂模板");
         }});
     }
-    async saveVersion() {
+    canSaveVersion() {
         const data = this.data();
-        if (!data || this.draft() || this.review() || data.stale || data.report.total == null || this.result().loading || this.saving()) return;
+        return Boolean(data && !this.draft() && !this.review() && !data.stale && data.report.total != null &&
+            !this.result().loading && !this.saving());
+    }
+    async saveVersion() {
+        if (!this.canSaveVersion()) return;
+        const {fingerprint} = this.data();
         this.saving.set(true);
         this.error.set("");
+        this.message.set("");
         try {
-            const saved = await this.call("save_coating_version", this.props.edit, this.geometryId(), data.fingerprint);
+            const saved = await saveCoatingVersion(this.props.designId, this.props.edit, this.geometryId(), fingerprint);
             const current = this.data();
-            const versions = [saved, ...current.versions.filter(version => version.id !== saved.id)];
-            this.result.set({...this.result(), value: {...current, versions, current_version: true}});
+            if (!current) return;
+            const versions = [saved, ...current.versions.filter(version => version.id !== saved.id)]
+                .sort((left, right) => right.number - left.number);
+            const currentVersion = versions[0].id === saved.id ? current.fingerprint === fingerprint : current.current_version;
+            this.result.set({...this.result(), value: {...current, versions, current_version: currentVersion}});
             this.message.set("已保存喷涂核算 " + versionLabel(saved.number));
         } catch (error) {
             this.error.set(messageOf(error));
-            this.refresh.set(this.refresh() + 1);
+            if (error instanceof RPCError) this.refresh.set(this.refresh() + 1);
         } finally {
             this.saving.set(false);
         }

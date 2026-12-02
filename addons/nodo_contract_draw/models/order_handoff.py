@@ -5,11 +5,12 @@ from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tools.misc import format_datetime
 
-from odoo.addons.nodo_contract.models.workflow import ADMIN, APPROVAL, SALES, require_role
+from odoo.addons.nodo_contract.models.workflow import ADMIN, APPROVAL, SALES, has_role, require_role
 from odoo.addons.nodo_contract.services.drawing_reader import inspect_file
-from odoo.addons.nodo_contract.services.quote_price import COATINGS
+from odoo.addons.nodo_contract.services.quote_price import COATINGS, checked_number
 from odoo.addons.nodo_draw.models import specification
 from odoo.addons.nodo_draw_cost import auxiliary_rules
 
@@ -264,12 +265,106 @@ class QuoteVersion(models.Model):
 
     nodo_handoff_snapshot = fields.Json(string='技术交接快照', groups=ADMIN, readonly=True, copy=False)
 
+    def _nodo_order_archive_cabinets(self, lines):
+        cabinets = super()._nodo_order_archive_cabinets(lines)
+        packets = self.sudo().nodo_handoff_snapshot or {}
+        archives = {item.source_line_id: item for item in self.env['nodo.contract.quote.model.archive']._for_version(self)}
+        for cabinet in cabinets:
+            packet = packets.get(str(cabinet['line_id']))
+            if not packet:
+                continue
+            sizes = packet.get('dimensions') or {}
+            dimensions = {axis: sizes.get(axis) for axis in ('width', 'depth', 'height')}
+            archive = archives.get(cabinet['line_id'])
+            items = archive.manifest['items'] if archive and archive.archive_kind else packet.get('items') or []
+            items = [{**{key: item.get(key) for key in ('name', 'code', 'specification', 'quantity', 'status', 'review',
+                                                       'category', 'instances', 'shown', 'model_version')},
+                      'unit': UNIT_LABELS.get(item.get('unit'), item.get('unit') or '')} for item in items]
+            cabinet.update(archived=True, kind=packet.get('kind'), dimensions=dimensions,
+                           specification=packet.get('dimensions_label') or cabinet['specification'],
+                           door=packet.get('door'),
+                           material=packet.get('material'), finish=packet.get('finish'),
+                           plinth=packet.get('plinth'), items=items, issues=packet.get('issues') or [],
+                           model_archive=archive._archive_details(has_role(self.env, ENGINEERING)) if archive else False,
+                           preview=packet.get('kind') in ('single', 'double')
+                           and all(checked_number(size) and size > 0 for size in dimensions.values()))
+        return cabinets
+
+    def _nodo_archive_drawing_entries(self):
+        self.ensure_one()
+        packets = self.sudo().nodo_handoff_snapshot or {}
+        ids = [drawing['id'] for packet in packets.values() if (drawing := packet.get('drawing')) and drawing.get('id')]
+        files = {file.id: file for file in self.env['nodo.contract.handoff.drawing'].sudo().search([
+            ('id', 'in', ids), ('company_id', '=', self.company_id.id),
+        ])}
+        entries = []
+        for key, packet in packets.items():
+            source = packet.get('drawing') or {}
+            file = files.get(source.get('id'))
+            available = bool(file and (file.number, file.revision, file.digest) ==
+                             (source.get('number'), source.get('revision'), source.get('digest'))
+                             and (not file.line_id or (str(file.line_id.id) == key and file.line_id.order_id.id == self.order_id.id)))
+            entries.append(({
+                'key': key, 'id': source.get('id') or False, 'product': packet.get('product', ''),
+                'number': source.get('number', ''), 'revision': source.get('revision', ''),
+                'filename': source.get('filename', ''), 'digest': source.get('digest', ''),
+                'requirements': packet.get('requirements') or '', 'available': available,
+            }, file if available else None))
+        return entries
+
 
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
     nodo_handoff_count = fields.Integer(compute='_compute_handoff_count')
     nodo_can_archive_drawing = fields.Boolean(compute='_compute_can_archive_drawing')
+
+    def _nodo_workbench_handoffs(self, domain, recent_ids):
+        sources = self.env['nodo.contract.handoff']
+        if not sources.has_access('read'):
+            return {}
+        scope = domain & Domain('state', '=', 'sale')
+        criteria = Domain('company_id', '=', self.env.company.id) & Domain('order_id', 'any', scope)
+        if recent_ids is not None:
+            criteria &= Domain('state', '!=', 'accepted') | Domain('order_id', 'in', recent_ids)
+        records = sources.search_fetch(criteria, ['order_id', 'state', 'return_note', 'pending_note'])
+        steps = {
+            'returned': ('技术退回补件', 'sales', '核对退回原因后提交同版资料。'),
+            'missing': ('技术待补资料', 'sales', '补齐已确认版本的图纸或规格。'),
+            'review': ('补件待复核', 'engineering', '已补资料，等待技术复核。'),
+            'pending': ('待技术接收', 'engineering', '等待技术核对订单资料。'),
+            'accepted': ('技术已接收', 'engineering', ''),
+        }
+        rank = {state: index for index, state in enumerate(steps)}
+        result = {}
+        for order, parts in records.grouped('order_id').items():
+            item = min(parts, key=lambda record: (rank[record.state], record.id))
+            status, role, reason = steps[item.state]
+            note = item.return_note if item.state == 'returned' else (item.pending_note if item.state == 'missing' else False)
+            pending = sum(part.state != 'accepted' for part in parts)
+            result[order.id] = {
+                'state': item.state, 'status': status, 'role': role, 'pending': pending,
+                'reason': (note or reason)[:280] + (f' · {pending} 项待处理' if pending > 1 else ''),
+                'attention': item.state in ('returned', 'missing'),
+            }
+        return result
+
+    def _nodo_order_ledger_handoff_details(self):
+        parts, activity = super()._nodo_order_ledger_handoff_details()
+        handoffs = self.env['nodo.contract.handoff']
+        if not handoffs.has_access('read'):
+            return parts, activity
+        for handoff in handoffs.search([('company_id', '=', self.company_id.id), ('order_id', '=', self.id)], order='id'):
+            source = handoff.sudo()
+            items = [{'name': item['name'], 'specification': item.get('specification') or item.get('code') or '',
+                      'quantity': item['quantity'], 'unit': UNIT_LABELS.get(item['unit'], ''),
+                      'status': item['status'], 'review': item['review']} for item in (source.packet or {}).get('items', [])]
+            parts.append({'id': handoff.id, 'name': handoff.product_name, 'reference': handoff.quote_reference,
+                          'drawing': '／'.join(filter(None, (handoff.drawing_number, handoff.drawing_revision))),
+                          'items': items})
+            activity.extend({'label': event['action'], 'at': event['at'], 'actor': event['actor'],
+                             'note': event['note'], 'ref': handoff.name} for event in source.events or [])
+        return parts, activity
 
     @api.depends('state')
     def _compute_handoff_count(self):
@@ -292,11 +387,12 @@ class SaleOrder(models.Model):
     def action_nodo_calculate(self):
         response = super().action_nodo_calculate()
         order = self.sudo().with_context(lang='zh_CN')
-        lines = order._nodo_handoff_lines()
+        lines = order._nodo_handoff_lines() | order.order_line.filtered('nodo_draw_design_id')
         if lines:
             order.nodo_active_version_id.nodo_handoff_snapshot = {
                 str(line.id): line._nodo_handoff_snapshot() for line in lines
             }
+            lines._nodo_prepare_quote_models(order.nodo_active_version_id)
         return response
 
     def action_confirm(self):
@@ -363,7 +459,10 @@ class SaleOrderLine(models.Model):
                       finish=' · '.join(filter(None, (self.nodo_color, dict(COATINGS).get(self.nodo_coating)))),
                       plinth=(f'{self.nodo_base_height:g} mm · 总高 {self.nodo_height + self.nodo_base_height:g} mm'
                               if self.nodo_base_height else ''), requirements=drawing.requirements or '',
-                      recipe=dict(settings=design.settings, library=design.library, auxiliary_choices=design.auxiliary_choices) if design else {},
+                      recipe=dict(settings=design.settings, library=design.library, auxiliary_choices=design.auxiliary_choices,
+                                  design_id=design.id, design_edit=design.edit_number,
+                                  source=design.source, source_version=design.source_version,
+                                  assembly_confirmed=design._assembly_validated(design.settings)) if design else {},
                       items=[], issues=[])
         if not all((self.nodo_effective_door, self.nodo_material, self.nodo_thickness, self.nodo_color, self.nodo_coating,
                     self.product_uom_qty, *dimensions.values())):
@@ -374,22 +473,37 @@ class SaleOrderLine(models.Model):
             if not code or not row['quantity'] or row['issue'] == '填写的型号与附件成本规格待核对':
                 packet['issues'].append(f"{row['name']} 的型号或每台用量待确认。")
             pick = next((item for item in choices if item['code'] == row['code']), {})
-            status = f"右门内侧试装 · V{pick['version']:02d}" if row['candidate'] and pick.get('version') else '工程待核对'
+            status = (f"右门内侧试装 · V{pick['version']:02d}" if row['candidate'] and pick.get('version')
+                      else row['issue'] or '工程待核对')
             packet['items'].append(dict(name=row['name'], code=code, specification=row['specification'],
-                                        unit='piece', quantity=row['quantity'], status=status, review=not row['candidate']))
+                                        unit='piece', quantity=row['quantity'], status=status, review=not row['candidate'],
+                                        category='accessory', model_code=pick.get('code'), model_version=pick.get('version')))
         lock = auxiliary_rules.default_lock(self.nodo_height)
         standard = auxiliary_rules.standard_rows(kind, self.nodo_height, 'steel', lock, False)
         auxiliary = standard
+        stock = self.sudo().nodo_ae_stock_snapshot or {}
         if design:
             result = design._auxiliary_calculation(None, None)
-            auxiliary = result['standard'] + result['optional'] if result['standard'] else standard + result['optional']
+        elif stock.get('excluded_auxiliary'):
+            drawing = self.env['nodo.contract.drawing'].sudo().new({'order_id': self.order_id.id})
+            proposed = {**{f'{axis}_mm': size for axis, size in dimensions.items()}, 'material': self.nodo_material}
+            result = drawing._ae_auxiliary_report(proposed, dict(stock, reviewed=['material']))
+        else:
+            result = None
+        if result:
+            auxiliary = (result['standard'] if result['standard'] or result['removed'] else standard) + result['optional']
+            if result['lock_partial']:
+                packet['issues'].append(auxiliary_rules.PARTIAL_LOCK_NOTE)
         for row in auxiliary:
             ms821 = row['code'] in auxiliary_rules.LOCKS['MS821']
             if row['source'] in ('manual', 'handoff') and not all((row['code'], row['quantity'], row['unit'])):
                 packet['issues'].append(f"{row['name']} 的型号或每台用量待确认。")
             category = {'fixed': '固定标配', 'conditional': '条件标配'}.get(row['source'], '自选辅材')
+            model = self.env['nodo.cost.auxiliary.price'].sudo().browse(row.get('rate_id')).cad_model_id
             packet['items'].append(dict(name=row['name'], code=row['code'], unit=row['unit'], quantity=row['quantity'],
-                                        specification=' · '.join(filter(None, (category, row.get('condition')))), review=ms821,
+                                        specification=' · '.join(filter(None, (category, row.get('condition')))),
+                                        category='auxiliary', model_code=model.code, model_version=model.version,
+                                        review=ms821, model_available=model.state == 'available',
                                         status='工程待核对 · 孔型、锁杆和扣座' if ms821 else category))
         return packet
 

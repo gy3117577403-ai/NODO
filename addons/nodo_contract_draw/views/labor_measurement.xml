@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="labor_measurement_list" model="ir.ui.view">
+        <field name="name">nodo.cost.labor.measurement.list</field>
+        <field name="model">nodo.cost.labor.measurement</field>
+        <field name="arch" type="xml">
+            <list string="人工实测" delete="0">
+                <field name="name"/><field name="cabinet_model"/><field name="display_configuration"/>
+                <field name="unit_amount"/><field name="currency_id" column_invisible="True"/>
+                <field name="nature" widget="badge" decoration-warning="nature == 'reference'"/>
+                <field name="state" widget="badge" decoration-success="state == 'approved'" decoration-warning="state == 'draft'" decoration-muted="state == 'retired'"/>
+                <field name="measured_date"/><field name="min_quantity" optional="hide"/><field name="max_quantity" optional="hide"/>
+                <field name="model_batch" optional="hide"/><field name="net_weight" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="labor_measurement_form" model="ir.ui.view">
+        <field name="name">nodo.cost.labor.measurement.form</field>
+        <field name="model">nodo.cost.labor.measurement</field>
+        <field name="arch" type="xml">
+            <form string="人工实测" delete="0" duplicate="0">
+                <header>
+                    <button name="action_approve" type="object" string="核准人工" class="oe_highlight"
+                            groups="nodo_base.group_role_costing,base.group_system" invisible="state != 'draft'"/>
+                    <button name="action_retire" type="object" string="停用价档"
+                            groups="nodo_base.group_role_costing,base.group_system" invisible="state != 'approved'"/>
+                    <field name="state" widget="statusbar" readonly="1"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" readonly="state != 'draft'" placeholder="如 工单编号或实测批次"/></h1></div>
+                    <group>
+                        <group string="同版柜体">
+                            <field name="design_id" readonly="id" required="not id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="cabinet_model"/><field name="display_configuration"/><field name="net_weight"/>
+                            <field name="model_batch"/><field name="design_revision"/>
+                            <field name="company_id" readonly="1" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="核算人工">
+                            <field name="nature" readonly="state != 'draft'"/>
+                            <field name="pricing_mode" readonly="state != 'draft'"/>
+                            <field name="measured_quantity" readonly="state != 'draft'"/>
+                            <field name="regular_unit" invisible="pricing_mode != 'unit'" readonly="state != 'draft'"/>
+                            <field name="regular_total" invisible="pricing_mode != 'batch'" readonly="state != 'draft'"/>
+                            <field name="exception_total" readonly="state != 'draft'"/>
+                            <field name="unit_amount"/><field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="适用批量与来源">
+                            <field name="min_quantity" readonly="state != 'draft'"/><field name="max_quantity" readonly="state != 'draft'"/>
+                            <field name="measured_date" readonly="state != 'draft'"/>
+                            <field name="approved_by" invisible="state == 'draft'"/><field name="approved_at" invisible="state == 'draft'"/>
+                        </group>
+                        <group string="实测依据">
+                            <field name="scope" readonly="state != 'draft'" placeholder="列明本批计入的常规加工或装配工序"/>
+                            <field name="source_note" readonly="state != 'draft'" placeholder="填写工单、核准单或结算记录的来源"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="labor_measurement_search" model="ir.ui.view">
+        <field name="name">nodo.cost.labor.measurement.search</field>
+        <field name="model">nodo.cost.labor.measurement</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/><field name="cabinet_model"/><field name="configuration"/>
+                <filter name="approved" string="已核准" domain="[('state','=','approved')]"/>
+                <filter name="reference" string="试算参考" domain="[('nature','=','reference')]"/>
+                <separator/><filter name="retired" string="已停用" domain="[('state','=','retired')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_labor_measurements" model="ir.actions.act_window">
+        <field name="name">人工实测</field><field name="res_model">nodo.cost.labor.measurement</field>
+        <field name="path">labor-measurements</field><field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="labor_measurement_search"/>
+    </record>
+    <menuitem id="menu_labor_measurements" name="人工实测" parent="nodo_cost.menu_root"
+              action="action_labor_measurements" sequence="29" groups="nodo_base.group_role_costing,base.group_system"/>
+</odoo>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_nodo_sales_workbench" model="ir.actions.client">
+        <field name="name">销售工作台</field>
+        <field name="tag">nodo_contract.sales_workbench</field>
+        <field name="path">sales-workbench</field>
+    </record>
+    <menuitem id="menu_nodo_sales_workbench" name="工作台" parent="sale.sale_menu_root" sequence="1"
+              action="action_nodo_sales_workbench"
+              groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,sales_team.group_sale_salesman,base.group_system"/>
+
+    <record id="view_workbench_agreement_list" model="ir.ui.view">
+        <field name="name">nodo.contract.agreement.workbench.list</field>
+        <field name="model">nodo.contract.agreement</field>
+        <field name="arch" type="xml">
+            <list string="销售合同" create="0" edit="0" delete="0">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="source_reference"/>
+                <field name="state" widget="badge" decoration-success="state in ('signed','confirmed')"
+                       decoration-warning="state in ('checking','review','to_sign')" decoration-muted="state == 'archived'"/>
+                <field name="signing_date"/>
+                <field name="commitment_date" optional="show"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="amount"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_nodo_sales_agreements" model="ir.actions.act_window">
+        <field name="name">销售合同</field>
+        <field name="res_model">nodo.contract.agreement</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_workbench_agreement_list"/>
+    </record>
+</odoo>

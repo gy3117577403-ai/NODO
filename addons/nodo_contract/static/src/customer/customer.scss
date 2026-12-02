@@ -1,0 +1,356 @@
+.o_nodo_customer_overview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.625rem 1rem;
+}
+
+.o_nodo_customer_filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.625rem;
+}
+
+.o_nodo_customer_filter_group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.o_nodo_customer_filter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px solid $nodo-field-edge;
+    background: $nodo-card;
+    color: var(--bs-body-color);
+    border-radius: 0.375rem;
+    padding: 0.3125rem 0.5625rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+
+    strong {
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &[aria-pressed="true"], &[aria-expanded="true"] {
+        background: $nodo-state-bg;
+        border-color: var(--bs-primary);
+        color: var(--bs-primary);
+        font-weight: 600;
+    }
+
+    &[data-customer-filter="cooperating"] { background: #eaf3ee; color: #235b47; }
+    &[data-customer-filter="following"] { background: #faf0e0; color: #795211; }
+    &[data-customer-filter="key_customers"] { background: #f0ebf6; color: #5e457b; }
+    &[data-customer-filter][aria-pressed="true"] { border-color: currentColor; }
+
+    &:hover { border-color: var(--bs-primary); }
+
+    &:focus-visible {
+        outline: 2px solid var(--bs-primary);
+        outline-offset: 2px;
+    }
+}
+
+.o_nodo_customer_filter_result {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+
+    strong { color: var(--bs-body-color); }
+
+    button {
+        padding: 0.125rem 0.375rem;
+        border: 0;
+        background: transparent;
+        color: var(--bs-primary);
+        &:hover { text-decoration: underline; }
+    }
+}
+
+.o_nodo_customer_filters_popover {
+    max-width: calc(100vw - 1rem);
+}
+
+.o_nodo_customer_filters_panel {
+    width: 34rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.75rem 1rem 0.875rem;
+
+    header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.875rem;
+    }
+
+    h3 {
+        font-size: 0.9375rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .o_nodo_customer_filter_selects {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+
+        label { min-width: 0; }
+        select { margin-top: 0.25rem; }
+    }
+
+    label > span, legend {
+        color: var(--bs-secondary-color);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    fieldset { margin-top: 0.75rem; }
+    legend { margin-bottom: 0.3125rem; }
+}
+
+@media (max-width: 480px) {
+    .o_nodo_customer_filters_panel .o_nodo_customer_filter_selects { grid-template-columns: 1fr; }
+}
+
+.o_nodo_customer_list {
+    tbody td {
+        vertical-align: middle;
+        height: 3.125rem;
+    }
+}
+
+.o_nodo_customer_sales_list {
+    th[data-name="nodo_customer_turnover"],
+    th[data-name="nodo_customer_year_turnover"],
+    td[name="nodo_customer_turnover"],
+    td[name="nodo_customer_year_turnover"] {
+        min-width: 7.5rem;
+        text-align: right;
+    }
+
+    td[name="nodo_customer_order_count"], td[name="nodo_customer_signing_rate"], td[name="nodo_customer_last_deal"] {
+        min-width: 6rem;
+    }
+}
+
+.o_nodo_customer_identity, .o_nodo_customer_contact, .o_nodo_customer_followup {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+    min-width: 0;
+    line-height: 1.35;
+
+    small {
+        color: var(--bs-secondary-color);
+        font-size: 0.75rem;
+    }
+}
+
+.o_nodo_customer_name {
+    color: var(--bs-body-color);
+    font-weight: 600;
+}
+
+.o_nodo_customer_name_line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.5rem;
+}
+
+.o_nodo_customer_meta {
+    font-variant-numeric: tabular-nums;
+}
+
+.o_nodo_customer_priority {
+    color: #5e457b;
+    background: #f0ebf6;
+    border-radius: 0.25rem;
+    padding: 0.0625rem 0.3125rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.o_nodo_customer_cooperation {
+    color: #795211;
+    background: #faf0dc;
+    border-radius: 0.25rem;
+    padding: 0.0625rem 0.3125rem;
+    font-size: 0.6875rem;
+    white-space: nowrap;
+
+    &[data-status="cooperating"] {
+        color: #235b47;
+        background: #e4efe9;
+    }
+}
+
+.o_nodo_customer_contact small, .o_nodo_customer_followup {
+    font-variant-numeric: tabular-nums;
+}
+
+.o_nodo_customer_link {
+    color: var(--bs-primary);
+    white-space: nowrap;
+
+    &:hover, &:focus-visible {
+        text-decoration: underline;
+    }
+}
+
+.o_nodo_customer_empty {
+    color: var(--bs-secondary-color);
+}
+
+.o_nodo_quote_customer_field {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.625rem;
+
+    .o_nodo_quote_customer_picker {
+        flex: 1 1 8rem;
+        min-width: 0;
+    }
+}
+
+.o_nodo_customer_prompt {
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.375rem;
+    margin-bottom: 0.625rem;
+}
+
+.o_nodo_customer_sales_totals {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.625rem;
+    margin-inline-start: auto;
+
+    button {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.625rem;
+        border: 1px solid $nodo-field-edge;
+        border-radius: 0.375rem;
+        background: $nodo-card;
+        color: var(--bs-secondary-color);
+        padding: 0.375rem 0.625rem;
+        font-size: 0.75rem;
+
+        strong {
+            color: var(--bs-primary);
+            font-size: 0.9375rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        &:hover, &:focus-visible { border-color: var(--bs-primary); }
+    }
+}
+
+.o_nodo_customer_sales_scope {
+    color: var(--bs-secondary-color);
+}
+
+.o_nodo_customer_metric, .o_nodo_customer_last_deal {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--bs-primary);
+    text-align: inherit;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    small {
+        color: var(--bs-secondary-color);
+        font-size: 0.6875rem;
+        font-weight: 400;
+    }
+
+    &:hover > span, &:focus-visible > span {
+        text-decoration: underline;
+        text-underline-offset: 0.125rem;
+    }
+}
+
+.o_nodo_customer_sales_review {
+    color: #795211 !important;
+}
+
+.o_nodo_customer_sales_dialog {
+    .o_nodo_customer_sales_dialog_head {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.375rem 0.75rem;
+        margin-bottom: 0.75rem;
+
+        span { color: var(--bs-secondary-color); }
+    }
+
+    .o_nodo_customer_sales_dialog_totals {
+        display: flex;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        gap: 0.625rem 1.5rem;
+        padding: 0.75rem 1rem;
+        margin-bottom: 0.875rem;
+        background: $nodo-state-bg;
+        border-radius: 0.5rem;
+
+        div { display: grid; gap: 0.125rem; }
+        span { color: var(--bs-secondary-color); font-size: 0.8125rem; }
+        strong { color: var(--bs-primary); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+    }
+
+    .o_nodo_customer_sales_tabs {
+        display: flex;
+        gap: 0.25rem;
+        margin-bottom: 0.625rem;
+        border-bottom: 1px solid $nodo-field-edge;
+
+        button {
+            border: 0;
+            border-bottom: 2px solid transparent;
+            padding: 0.375rem 0.75rem;
+            color: var(--bs-secondary-color);
+            background: transparent;
+
+            &[aria-pressed="true"] { border-bottom-color: var(--bs-primary); color: var(--bs-primary); font-weight: 600; }
+        }
+    }
+
+    .o_nodo_customer_sales_table_wrap { max-height: 50vh; overflow: auto; }
+    .o_nodo_customer_sales_table { margin: 0; font-variant-numeric: tabular-nums; }
+    .o_nodo_customer_sales_table th { position: sticky; top: 0; background: $nodo-panel; }
+    .o_nodo_customer_sales_table small { color: var(--bs-secondary-color); }
+
+    .o_nodo_customer_sales_feedback {
+        white-space: nowrap;
+        &[data-result="signed"] { color: #235b47; }
+        &[data-result="unavailable"] { color: #795211; }
+    }
+
+    .o_nodo_customer_sales_empty { color: var(--bs-secondary-color); margin: 1.25rem 0; text-align: center; }
+}

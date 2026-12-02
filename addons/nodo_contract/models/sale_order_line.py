@@ -197,6 +197,7 @@ class SaleOrderLine(models.Model):
         amount = self.price_total if self.order_id.document_tax_mode == 'tax_included' else self.price_subtotal
         unit_price = self.currency_id.round(amount / self.product_uom_qty)
         return {
+            'line_id': self.id,
             'name': self.nodo_customer_name or self.product_id.name, 'specification': self.nodo_specification,
             'quantity': self.product_uom_qty, 'unit': self.product_uom_id.display_name,
             'unit_price': unit_price, 'total': amount,

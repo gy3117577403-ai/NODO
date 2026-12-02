@@ -36,30 +36,32 @@
   </t>
   <t t-name="nodo_contract.CabinetAllocations">
     <div class="o_quote_cabinet_allocations">
-      <div class="text-muted small mb-2">附件归属当前柜体，数量按单台填写。</div>
+      <div class="o_quote_allocation_hint text-muted small mb-2">附件归属当前柜体，数量按单台填写。</div>
       <div t-if="this.state.error" class="text-danger small mb-2" role="alert" t-esc="this.state.error"/>
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
           <thead>
             <tr>
-              <th>附件</th>
-              <th>每台用量</th>
-              <th>附件型号</th>
-              <th>实测尺寸（毫米）</th>
-              <th>计入报价</th>
+              <th scope="col">附件</th>
+              <th scope="col">每台用量</th>
+              <th scope="col">附件型号</th>
+              <th scope="col">实测尺寸 <small class="o_quote_table_unit">mm</small></th>
+              <th scope="col">计入报价</th>
             </tr>
           </thead>
           <tbody>
             <tr t-foreach="this.rows" t-as="item" t-key="item.name">
               <td>
-                <span t-esc="item.name"/>
+                <div class="o_quote_accessory_identity">
+                  <span t-esc="item.name"/>
+                  <button t-if="this.canRemove(item)" type="button" class="btn btn-link btn-sm o_quote_accessory_remove"
+                          t-on-click="() =&gt; this.remove(item)" t-att-disabled="this.state.saving"
+                          t-att-aria-label="'移除 ' + item.name">移除</button>
+                </div>
                 <small t-if="this.sourceText(item)" class="d-block text-muted" t-esc="this.sourceText(item)"/>
-                <button t-if="this.canRemove(item)" type="button" class="btn btn-link btn-sm p-0"
-                        t-on-click="() =&gt; this.remove(item)" t-att-disabled="this.state.saving"
-                        t-att-aria-label="'移除 ' + item.name">移除</button>
               </td>
               <td data-input-label="每台用量">
-                <input type="number" min="0.001" step="any" class="o_input" aria-label="每台用量" t-att-value="item.quantity ?? ''" t-att-readonly="this.props.readonly || this.state.saving" t-on-change="event =&gt; this.update(item_index, 'quantity', event)"/>
+                <input type="number" min="0.001" step="any" class="o_input o_quote_numeric" aria-label="每台用量" t-att-value="item.quantity ?? ''" t-att-readonly="this.props.readonly || this.state.saving" t-on-change="event =&gt; this.update(item_index, 'quantity', event)"/>
               </td>
               <td data-input-label="附件型号">
                 <input type="text" class="o_input" aria-label="附件型号" t-att-value="item.model_code || ''" t-att-readonly="this.props.readonly || this.state.saving" t-on-change="event =&gt; this.update(item_index, 'model_code', event)"/>
@@ -93,110 +95,498 @@
       </Dropdown>
     </nav>
   </t>
+  <t t-name="nodo_contract.DrawingResultsLabel">
+    <div class="o_nodo_spec_label_cell" t-att-data-label-for="field.key" t-on-contextmenu="(event) =&gt; this.openFieldMenu(event, field)">
+      <button t-if="field.evidence || field.capture" type="button" class="o_nodo_spec_label o_nodo_spec_locate"
+              t-att-aria-label="'定位原图 · ' + field.label" title="定位原图"
+              t-on-click="() =&gt; this.reviewField(field)">
+        <t t-esc="field.label"/><i class="fa fa-crosshairs" aria-hidden="true"/>
+      </button>
+      <span t-else="" class="o_nodo_spec_label" t-esc="field.label"/>
+      <button t-if="this.canCaptureField(field)" type="button" class="o_nodo_spec_frame_menu"
+              t-att-aria-label="field.label + '框取操作'" title="框取原图"
+              t-on-click="(event) =&gt; this.openFieldMenu(event, field)">⋯</button>
+    </div>
+  </t>
   <t t-name="nodo_contract.DrawingResultsValue">
-    <button type="button" class="o_nodo_spec_value"
-            t-att-data-state="field.status" t-att-data-field="field.key"
-            t-att-aria-pressed="this.state.key === field.key ? 'true' : 'false'"
-            t-att-aria-label="this.resultLabel(field)"
-            t-on-click="this.activate">
-      <span t-if="field.conflict &amp;&amp; compare" class="o_nodo_spec_number">
-        <small>图纸</small> <t t-esc="field.candidate"/> <small t-if="field.candidateUnit" t-esc="field.candidateUnit"/>
-        <small>· 现值</small> <t t-esc="this.format(field.value)"/>
-        <small t-if="field.unit" t-esc="field.unit"/>
-      </span>
-      <span t-elif="field.conflict" class="o_nodo_spec_number">
-        <t t-esc="field.candidate"/> <small t-if="field.candidateUnit" t-esc="field.candidateUnit"/>
-      </span>
-      <span t-elif="field.value" class="o_nodo_spec_number" t-att-title="this.format(field.value)">
-        <t t-esc="this.format(field.value)"/> <small t-if="field.unit" t-esc="field.unit"/>
-      </span>
-      <span t-elif="!field.statusLabel" class="o_nodo_spec_empty">—</span>
-      <small t-if="field.statusLabel" class="o_nodo_spec_status" t-esc="field.statusLabel"/>
-    </button>
+    <div class="o_nodo_spec_value" t-att-data-state="field.status" t-att-data-field="field.key"
+         t-on-contextmenu="(event) =&gt; this.openFieldMenu(event, field)">
+      <button type="button" class="o_nodo_spec_trigger"
+              t-att-disabled="!this.assist.editable &amp;&amp; !field.evidence &amp;&amp; !field.capture"
+              t-att-aria-label="field.label + ' ' + (this.format(field.value) || '')"
+              t-att-aria-expanded="this.assist.editable ? (this.state.editing === field.key ? 'true' : 'false') : undefined"
+              t-att-title="field.statusLabel" t-on-click="(event) =&gt; this.activate(field, event)">
+        <span class="o_nodo_spec_number"><t t-esc="this.format(field.value) || '—'"/>
+          <small t-if="field.value &amp;&amp; field.unit" t-esc="field.unit"/></span>
+        <i t-if="this.assist.editable" class="fa o_nodo_spec_edit_icon" aria-hidden="true"
+           t-att-class="field.editor === 'choice' ? 'fa-angle-down' : 'fa-pencil'"/>
+      </button>
+    </div>
+  </t>
+  <t t-name="nodo_contract.DrawingSpecificationEditor">
+    <t t-set="field" t-value="this.props.field"/>
+    <div class="o_nodo_spec_editor" t-ref="this.rootRef" t-att-aria-label="'编辑' + field.label">
+      <div class="o_nodo_spec_editor_head">
+        <strong t-esc="field.label"/>
+        <button type="button" class="btn-close" aria-label="关闭编辑" t-on-click="this.props.close"/>
+      </div>
+      <t t-if="field.editor === 'choice'">
+        <div t-if="this.props.choices.length" class="o_nodo_spec_choices" t-att-aria-label="field.label + '选项'">
+          <button t-foreach="this.props.choices" t-as="choice" t-key="choice[0]" type="button" class="o_nodo_spec_choice"
+                  t-att-aria-pressed="this.props.value === choice[0] ? 'true' : 'false'" t-att-disabled="this.state.saving"
+                  t-on-click="() =&gt; this.apply(choice[0])">
+            <t t-esc="choice[1]"/>
+          </button>
+        </div>
+        <p t-else="" class="small text-muted mb-0">填写柜体宽度后可选择门型。</p>
+      </t>
+      <form t-else="" t-on-submit="this.submit">
+        <div class="o_nodo_spec_editor_input">
+          <textarea t-if="field.editor === 'notes'" class="o_input" rows="4" t-att-aria-label="field.label"
+                    t-att-disabled="this.state.saving" t-model="this.draft"/>
+          <input t-else="" class="o_input" t-att-type="field.editor === 'number' ? 'number' : 'text'"
+                 t-att-min="field.editor === 'number' ? (field.key === 'quantity' ? '1' : '0') : undefined"
+                 t-att-step="field.editor === 'number' ? (field.key === 'quantity' ? '1' : 'any') : undefined"
+                 t-att-aria-label="field.label" t-att-disabled="this.state.saving" t-model="this.draft"/>
+          <small t-if="field.editUnit" class="text-muted" t-esc="field.editUnit"/>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm mt-2" t-att-disabled="this.state.saving">应用</button>
+      </form>
+      <p t-if="this.state.error" class="small text-danger mb-0 mt-2" role="alert" t-esc="this.state.error"/>
+    </div>
   </t>
   <t t-name="nodo_contract.DrawingResultsAction">
     <t t-set="option" t-value="this.activeEvidence(field)"/>
-    <div class="o_nodo_spec_action" t-att-data-review-field="field.key">
-      <small t-if="option" class="o_nodo_spec_source" t-att-title="option.item?.text">
-        第 <t t-esc="option.page"/> 页<t t-if="option.sourceLabel"> · <t t-esc="option.sourceLabel"/></t>
-      </small>
-      <small t-if="field.conflict &amp;&amp; !compare" class="o_nodo_spec_source">
-        现值 <t t-esc="this.format(field.value)"/> <t t-if="field.unit" t-esc="field.unit"/>
-      </small>
+    <div t-if="option" class="o_nodo_spec_action" t-att-data-review-field="field.key">
+      <div class="o_nodo_ae_source_line">
+        <span class="o_nodo_spec_source">第 <t t-esc="option.page"/> 页<t t-if="option.sourceLabel"> · <t t-esc="option.sourceLabel"/></t></span>
+        <strong t-esc="this.optionLabel(option)"/>
+        <button type="button" class="btn-close" aria-label="收起原图依据" t-on-click="() =&gt; this.state.key = ''"/>
+      </div>
       <div t-if="field.options.length &gt; 1" class="o_nodo_spec_options">
         <button t-foreach="field.options" t-as="reading" t-key="reading.key" type="button" class="btn btn-secondary btn-sm"
-                t-att-aria-pressed="option?.key === reading.key ? 'true' : 'false'"
-                t-on-click="() =&gt; this.selectEvidence(reading)" t-esc="this.optionLabel(field, reading)"/>
+                t-att-aria-pressed="option.key === reading.key ? 'true' : 'false'"
+                t-on-click="() =&gt; this.selectEvidence(reading)" t-esc="this.optionLabel(reading)"/>
       </div>
+      <p t-if="option.excerpt" class="o_nodo_spec_evidence_text" t-esc="option.excerpt"/>
       <t t-if="this.assist.editable">
-        <button t-if="option?.pending &amp;&amp; option.item.candidate !== null" type="button" class="btn btn-primary btn-sm"
-                t-att-disabled="this.assist.vision.state.saving" t-on-click="() =&gt; this.apply(field, option)">
-          <t t-esc="option.item.target === 'height_mm' ? '用作报价高度' : '采用此值'"/>
+        <p t-if="field.editor === 'choice' &amp;&amp; option.pending &amp;&amp; option.item.candidate == null"
+           class="o_nodo_spec_evidence_text">原图标注待核对，可点数值手工选取。</p>
+        <p t-elif="field.editor === 'choice' &amp;&amp; option.pending &amp;&amp; field.editValue &amp;&amp; field.editValue !== option.item.candidate"
+           class="o_nodo_spec_evidence_text">当前选型 <t t-esc="field.currentLabel"/></p>
+        <button t-if="option.pending &amp;&amp; option.item.reader &amp;&amp; ['display_color','thickness_mm'].includes(field.key)"
+                type="button" class="btn btn-primary btn-sm" t-on-click="() =&gt; this.reviewAutomatic(option)">核对原图值</button>
+        <button t-elif="this.canApply(field, option)" type="button" class="btn btn-primary btn-sm"
+                t-on-click="() =&gt; this.apply(field, option)"
+                t-att-disabled="this.assist.vision.state.saving">
+          <t t-esc="field.key === 'height_mm' ? '用作柜体高' : '采用此值'"/>
         </button>
-        <button t-elif="option?.pending &amp;&amp; this.assist.vision.canConfirmMillimetres(option.item)" type="button"
-                class="btn btn-primary btn-sm" t-att-disabled="this.assist.vision.state.saving"
-                t-on-click="() =&gt; this.apply(field, option)">
-          <t t-esc="option.item.target === 'height_mm' ? '按毫米用作报价高度' : '按毫米采用'"/>
-        </button>
-        <button t-elif="option?.token &amp;&amp; !option.chosen &amp;&amp; field.key === 'height_mm'" type="button"
-                class="btn btn-primary btn-sm" t-on-click="() =&gt; this.apply(field, option)">用作报价高度</button>
-        <button t-elif="option?.pending &amp;&amp; option.item.status === 'explicit'" type="button"
-                class="btn btn-secondary btn-sm" t-att-disabled="this.assist.vision.state.saving"
-                t-on-click="() =&gt; this.assist.vision.confirm(option.run, option.item, 'note')">记入技术要求</button>
-        <button t-if="option?.pending" type="button" class="btn btn-link btn-sm"
-                t-att-disabled="this.assist.vision.state.saving"
-                t-on-click="() =&gt; this.assist.vision.confirm(option.run, option.item, 'keep')">
-          <t t-esc="option.item.target ? '保留现值' : '不采用'"/>
-        </button>
-        <button t-if="field.pane === 'accessories' || !option || (option.item &amp;&amp; option.item.candidate === null)"
-                type="button" class="btn btn-link btn-sm"
-                t-on-click="() =&gt; this.assist.choosePane(field.pane)">
-          <t t-esc="field.pane === 'accessories' ? '打开附件与要求' : '手工填写'"/>
-        </button>
+        <button t-if="option.pending &amp;&amp; field.value" type="button" class="btn btn-link btn-sm"
+                t-on-click="() =&gt; this.assist.vision.confirm(option.run, option.item, 'keep')">保留现值</button>
       </t>
-      <small t-if="option?.item?.decision" class="o_nodo_spec_source" t-esc="this.assist.vision.decisionLabel(option.item)"/>
-      <small t-if="!option &amp;&amp; field.value" class="o_nodo_spec_source">当前选型</small>
     </div>
   </t>
+  <t t-name="nodo_contract.DrawingAddonQuantity">
+    <span class="o_nodo_ae_unit">
+      <t t-esc="row.quantity ? this.format(row.quantity) : '—'"/> <t t-esc="row.unit"/>/台
+      <small t-if="row.has_3d != null" class="o_nodo_ae_model_note" t-att-data-present="row.has_3d ? 'yes' : 'no'"
+             t-att-title="row.model_pending ? '安装待核对' : ''" t-esc="row.has_3d ? '有 3D' : '无 3D'"/>
+      <small t-if="this.data.quantity &gt; 1 &amp;&amp; row.quantity">共 <t t-esc="this.format(row.quantity * this.data.quantity)"/> <t t-esc="row.unit"/></small>
+    </span>
+  </t>
+  <t t-name="nodo_contract.AeLockRemovalDialog">
+    <Dialog title="'移除锁具套件'" size="'sm'">
+      <p>请选择移除 <strong t-esc="this.props.row.name"/>，或移除以下套件标配。</p>
+      <ul class="mb-0">
+        <li t-foreach="this.props.rows" t-as="row" t-key="row.id" t-esc="row.name"/>
+      </ul>
+      <t t-set-slot="footer">
+        <button class="btn btn-primary" type="button" t-on-click="() =&gt; this.remove(this.props.rows)">移除整组</button>
+        <button class="btn btn-secondary" type="button" t-on-click="() =&gt; this.remove([this.props.row])">仅移除此件</button>
+        <button class="btn btn-link" type="button" t-on-click="this.props.close">取消</button>
+      </t>
+    </Dialog>
+  </t>
+  <t t-name="nodo_contract.DrawingStandardAddons">
+    <section t-if="rows.length" class="o_nodo_ae_list" aria-label="标配">
+      <t t-set="materialPending" t-value="rows.some(row =&gt; row.issue === '请选择材质')"/>
+      <div class="o_nodo_ae_list_header">
+        <h4>标配</h4>
+        <button t-if="materialPending &amp;&amp; this.assist.editable" type="button" class="o_nodo_ae_material_action"
+                t-att-aria-expanded="this.state.editing === 'material' ? 'true' : 'false'"
+                t-on-click="event =&gt; this.activate(material, event)">
+          请选择材质 <i class="fa fa-angle-down" aria-hidden="true"/>
+        </button>
+        <small t-elif="materialPending" class="o_nodo_ae_row_issue">材质待确认</small>
+      </div>
+      <div t-foreach="rows" t-as="row" t-key="row.id" t-att-data-addon-code="row.code"
+           t-att-title="row.specification ? row.specification + (row.condition ? ' · ' + row.condition : '') : row.condition"
+           class="o_nodo_ae_addon_row">
+        <span><strong t-esc="row.name"/><small t-esc="row.code"/></span>
+        <small t-if="row.issue &amp;&amp; row.issue !== '请选择材质'" class="o_nodo_ae_row_issue" t-esc="row.issue"/>
+        <t t-call="nodo_contract.DrawingAddonQuantity"/>
+        <button t-if="this.assist.editable &amp;&amp; row.removal_key" type="button" class="o_nodo_ae_row_button o_nodo_ae_standard_remove"
+                t-att-disabled="this.state.loading || this.state.updatingStandard"
+                t-att-aria-label="'移除标配 ' + row.name" title="移除此报价的标配"
+                t-on-click="() =&gt; this.removeStandardAddon(row)"><span aria-hidden="true">×</span></button>
+      </div>
+    </section>
+  </t>
+  <t t-name="nodo_contract.DrawingAddonGroups">
+    <p t-if="this.state.addonError" class="o_nodo_ae_alert" role="alert" t-esc="this.state.addonError"/>
+    <section t-foreach="groups" t-as="group" t-key="group.type" class="o_nodo_ae_block o_nodo_ae_addons"
+             t-att-data-addon-type="group.type" t-att-aria-label="group.label">
+      <div class="o_nodo_spec_heading o_nodo_ae_addon_heading">
+        <div class="o_nodo_ae_addon_identity"><h3 t-esc="group.label"/><small t-esc="group.source"/></div>
+        <button t-if="this.assist.editable" type="button" class="btn btn-secondary btn-sm"
+                t-att-disabled="this.state.picking" t-on-click="() =&gt; this.openAddons(group.type)" t-esc="group.addLabel"/>
+      </div>
+      <p t-if="this.state.addonErrors[group.type]" class="o_nodo_ae_alert" role="alert" t-esc="this.state.addonErrors[group.type]"/>
+      <p t-if="this.state.loading &amp;&amp; !this.state.addons.ready" class="o_nodo_ae_empty" role="status">正在读取<t t-esc="group.label"/>…</p>
+      <p t-elif="!this.state.addonError &amp;&amp; !this.state.addonErrors[group.type] &amp;&amp; !group.standard.length &amp;&amp; !group.optional.length &amp;&amp; !group.removed?.length"
+         class="o_nodo_ae_empty">
+        <t t-if="group.type === 'auxiliary' &amp;&amp; !this.state.addons.ready">核对尺寸和门型后显示标配。</t>
+        <t t-else="">暂无<t t-esc="group.label"/>。</t>
+      </p>
+      <t t-call="nodo_contract.DrawingStandardAddons" rows="group.standard" material="material"/>
+      <p t-if="group.notice" class="o_nodo_ae_alert" role="status" t-esc="group.notice"/>
+      <section t-if="group.optional.length" class="o_nodo_ae_list" aria-label="自选">
+        <h4>自选</h4>
+        <div t-foreach="group.optional" t-as="row" t-key="row.id" t-att-data-addon-code="row.code" class="o_nodo_ae_addon_row">
+          <span><strong t-esc="row.name"/><small t-esc="row.code"/></span>
+          <small t-if="row.issue" class="o_nodo_ae_row_issue" t-esc="row.issue"/>
+          <t t-call="nodo_contract.DrawingAddonQuantity"/>
+          <button t-if="this.assist.editable" type="button" class="o_nodo_ae_row_button"
+                  t-att-aria-label="'调整 ' + row.name" title="调整用量"
+                  t-on-click="() =&gt; this.openAddons(group.type, row)"><i class="fa fa-pencil" aria-hidden="true"/></button>
+          <button t-if="this.assist.editable" type="button" class="o_nodo_ae_row_button"
+                  t-att-aria-label="'移除 ' + row.name" title="移除选配"
+                  t-on-click="() =&gt; this.removeAddon(row)"><i class="fa fa-times" aria-hidden="true"/></button>
+        </div>
+      </section>
+      <section t-if="group.removed?.length" class="o_nodo_ae_removed" aria-label="已移除标配">
+        <div class="o_nodo_ae_removed_header">
+          <button type="button" class="btn btn-link" t-att-aria-expanded="this.state.removedOpen ? 'true' : 'false'"
+                  t-on-click="() =&gt; this.state.removedOpen = !this.state.removedOpen">
+            已移除 <t t-esc="group.removed.length"/> 项
+            <span aria-hidden="true" t-esc="this.state.removedOpen ? '▴' : '▾'"/>
+          </button>
+          <button t-if="this.assist.editable" class="btn btn-link" type="button"
+                  t-att-disabled="this.state.loading || this.state.updatingStandard"
+                  t-on-click="() =&gt; this.restoreStandardAddons(group.removed)">恢复标配</button>
+        </div>
+        <div t-if="this.state.removedOpen" t-foreach="group.removed" t-as="row" t-key="row.key" class="o_nodo_ae_removed_row">
+          <span t-esc="row.name"/>
+          <button t-if="this.assist.editable" type="button" class="btn btn-link" t-att-aria-label="'恢复 ' + row.name"
+                  t-att-disabled="this.state.loading || this.state.updatingStandard"
+                  t-on-click="() =&gt; this.restoreStandardAddons([row])">恢复</button>
+        </div>
+      </section>
+    </section>
+  </t>
   <t t-name="nodo_contract.DrawingResults">
-    <div class="o_nodo_drawing_specs">
+    <div class="o_nodo_drawing_specs o_nodo_ae_spec">
       <t t-set="entries" t-value="this.entries"/>
       <t t-set="active" t-value="entries[this.state.key]"/>
-      <section t-foreach="this.groups" t-as="group" t-key="group.label">
-        <t t-set="compare" t-value="false"/>
-        <h3 class="o_nodo_spec_heading" t-esc="group.label"/>
-        <div t-if="group.sizes" class="o_nodo_spec_sizes">
-          <div t-foreach="group.sizes" t-as="key" t-key="key" class="o_nodo_spec_size">
+      <section class="o_nodo_ae_block">
+        <h3 class="o_nodo_spec_heading">柜体规格</h3>
+        <div class="o_nodo_spec_sizes">
+          <div t-foreach="this.sizes" t-as="key" t-key="key" class="o_nodo_spec_size">
             <t t-set="field" t-value="entries[key]"/>
-            <span class="o_nodo_spec_label" t-esc="field.label"/>
-            <t t-call="nodo_contract.DrawingResultsValue"/>
+            <t t-call="nodo_contract.DrawingResultsLabel" field="field"/>
+            <t t-call="nodo_contract.DrawingResultsValue" field="field"/>
           </div>
         </div>
-        <t t-if="active &amp;&amp; group.sizes?.includes(active.key)">
-          <t t-set="field" t-value="active"/>
-          <t t-call="nodo_contract.DrawingResultsAction"/>
-        </t>
-        <t t-foreach="group.rows" t-as="row" t-key="row_index">
-          <t t-set="compare" t-value="row.length === 1"/>
-          <div class="o_nodo_spec_row" t-att-class="{ 'o_nodo_spec_wide': row.length === 1 }">
-            <t t-foreach="row" t-as="key" t-key="key">
-              <t t-set="field" t-value="entries[key]"/>
-              <span class="o_nodo_spec_label" t-esc="field.label"/>
-              <t t-call="nodo_contract.DrawingResultsValue"/>
-            </t>
+        <t t-if="active &amp;&amp; this.sizes.includes(active.key)" t-call="nodo_contract.DrawingResultsAction" field="active"/>
+        <p t-if="entries.height_mm.heightNeedsCheck" class="o_nodo_ae_alert" role="status">请从原图核对柜体高，底座在附件中选取。</p>
+        <t t-if="this.review &amp;&amp; this.sizes.includes(this.review.task.key)" t-call="nodo_contract.DrawingFieldCaptureReview"/>
+        <div class="o_nodo_ae_door_row">
+          <div class="o_nodo_ae_door_controls">
+            <span class="o_nodo_spec_label">门型</span>
+            <div role="group" aria-label="柜体门型" class="o_nodo_ae_doors">
+              <button t-foreach="this.doors" t-as="door" t-key="door.key" type="button"
+                      t-att-aria-pressed="this.kind === door.key ? 'true' : 'false'"
+                      t-att-disabled="!this.assist.editable" t-on-click="() =&gt; this.chooseDoor(door.key)" t-esc="door.label"/>
+            </div>
           </div>
-          <t t-if="active &amp;&amp; row.includes(active.key)">
-            <t t-set="field" t-value="active"/>
-            <t t-call="nodo_contract.DrawingResultsAction"/>
-          </t>
-        </t>
+          <div class="o_nodo_ae_quantity">
+            <t t-set="field" t-value="entries.quantity"/>
+            <t t-call="nodo_contract.DrawingResultsLabel" field="field"/>
+            <t t-call="nodo_contract.DrawingResultsValue" field="field"/>
+          </div>
+        </div>
+        <p t-if="this.state.error" class="o_nodo_ae_alert" role="alert" t-esc="this.state.error"/>
       </section>
-      <div t-if="this.assist.vision.state.error || this.assist.vision.state.review?.error"
-           class="o_nodo_drawing_notice" role="alert"
-           t-esc="this.assist.vision.state.error || this.assist.vision.state.review.error"/>
-      <div t-elif="this.assist.vision.state.review?.notice"
-           class="o_nodo_drawing_notice" role="status" t-esc="this.assist.vision.state.review.notice"/>
+      <section class="o_nodo_ae_block">
+        <h3 class="o_nodo_spec_heading">材质与外观</h3>
+        <div t-foreach="this.finishes" t-as="pair" t-key="pair_index" class="o_nodo_ae_finish_row">
+          <div t-foreach="pair" t-as="key" t-key="key" t-if="key !== 'display_color' || this.data.coating_type !== 'none'"
+               class="o_nodo_ae_finish_field">
+            <t t-set="field" t-value="entries[key]"/>
+            <t t-call="nodo_contract.DrawingResultsLabel" field="field"/>
+            <t t-call="nodo_contract.DrawingResultsValue" field="field"/>
+          </div>
+        </div>
+        <t t-if="active &amp;&amp; this.finishes.flat().includes(active.key)" t-call="nodo_contract.DrawingResultsAction" field="active"/>
+        <t t-if="this.review &amp;&amp; this.finishes.flat().includes(this.review.task.key)" t-call="nodo_contract.DrawingFieldCaptureReview"/>
+      </section>
+      <t t-call="nodo_contract.DrawingAddonGroups" groups="this.addonGroups" material="entries.material"/>
+      <section class="o_nodo_ae_block">
+        <DrawingTechnicalNotes t-if="this.data.file_kind === 'pdf'" assist="this.assist"
+                               showOriginal="(source, note) =&gt; this.showNoteOriginal(source, note)"/>
+        <h3 t-else="" class="o_nodo_spec_heading">技术要求</h3>
+        <p t-if="this.data.selection_notes" class="o_nodo_ae_notes" t-esc="this.data.selection_notes"/>
+      </section>
+      <div t-if="this.assist.state.fieldNotice" class="o_nodo_drawing_notice" role="alert"
+           t-esc="this.assist.state.fieldNotice"/>
     </div>
+  </t>
+  <t t-name="nodo_contract.DrawingFieldCaptureReview">
+    <section class="o_nodo_field_capture" aria-label="图纸核对">
+      <header>
+        <strong><t t-esc="this.review.task.label"/> · 图纸核对</strong>
+        <button type="button" class="btn-close" aria-label="关闭图纸核对" t-on-click="this.closeCapture"/>
+      </header>
+      <button type="button" class="o_nodo_field_raw" title="定位原文" t-on-click="() =&gt; this.assist.focusNote(this.review.note)">
+        <span t-esc="this.review.note.raw || '框内文字不清，可对照原图填写。'"/>
+      </button>
+      <p t-if="this.review.notice" class="o_nodo_technical_notice" role="status" t-esc="this.review.notice"/>
+      <div t-foreach="this.fieldRows" t-as="pair" t-key="pair[0]" class="o_nodo_field_candidate" t-att-data-capture-field="pair[0]">
+        <t t-set="key" t-value="pair[0]"/>
+        <t t-set="row" t-value="pair[1]"/>
+        <div class="o_nodo_field_comparison">
+          <div class="o_nodo_field_current">
+            <small>当前值</small><span t-esc="this.format(this.data[key]) || '—'"/>
+          </div>
+          <label><span>图纸值</span><input class="form-control form-control-sm" t-att-aria-label="'图纸' + this.entries[key].label"
+                   t-att-value="row.value ?? ''" t-on-input="(event) =&gt; row.value = event.target.value"/></label>
+        </div>
+        <label t-if="row.part" class="o_nodo_field_part">
+          <span>适用板件</span>
+          <select class="form-select form-select-sm" aria-label="适用板件" t-att-value="row.part"
+                  t-on-change="(event) =&gt; row.part = event.target.value">
+            <option t-foreach="this.partOptions" t-as="part" t-key="part[0]"
+                    t-att-value="part[0]" t-att-selected="part[0] === row.part" t-esc="part[1]"/>
+          </select>
+        </label>
+        <div class="o_nodo_field_actions">
+          <button type="button" class="btn btn-primary btn-sm"
+                  t-att-disabled="this.state.captureSaving || row.value === null || row.value === '' || (row.part &amp;&amp; row.part !== 'cabinet')"
+                  t-on-click="() =&gt; this.saveField(key, row, true)">确认</button>
+          <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="this.state.captureSaving"
+                  t-on-click="() =&gt; this.saveField(key, row, false)">仅保留原图依据</button>
+        </div>
+      </div>
+      <p t-if="this.state.captureError" class="o_nodo_technical_notice" role="alert" t-esc="this.state.captureError"/>
+    </section>
+  </t>
+  <t t-name="nodo_contract.AeAddonThumbnail">
+    <img t-if="item.preview?.thumbnail &amp;&amp; !this.state.thumbnailErrors[item.preview.thumbnail]"
+         t-att-src="item.preview.thumbnail" t-att-alt="interactive ? '' : item.name + '模型缩略图'"
+         loading="lazy" decoding="async" t-on-error="() =&gt; this.state.thumbnailErrors[item.preview.thumbnail] = true"/>
+    <span t-else="" class="o_nodo_ae_picker_preview_blank"
+          t-out="item.preview?.issue || (interactive ? '查看三维' : item.preview?.thumbnail ? '缩略图暂不可用' : '暂无三维')"/>
+  </t>
+  <t t-name="nodo_contract.AeAddonPicker">
+    <Dialog title="this.props.title" size="'xl'" contentClass="'o_nodo_ae_picker_dialog'">
+      <div class="o_nodo_ae_picker" t-att-class="this.state.compact ? 'is-compact' : ''">
+        <t t-set="items" t-value="this.items"/>
+        <t t-set="previewIndex" t-value="items.findIndex(item =&gt; item.id === this.state.previewId)"/>
+        <t t-set="preview" t-value="items[previewIndex]"/>
+        <div class="o_nodo_ae_picker_filters">
+          <input type="search" class="form-control" aria-label="搜索名称、型号或规格" placeholder="搜索名称、型号或规格"
+                 t-att-value="this.state.search" t-on-input="event =&gt; this.setFilter('search', event.target.value)"/>
+          <select class="form-select" aria-label="类别" t-on-change="event =&gt; this.setFilter('category', event.target.value)">
+            <option value="">全部类别</option>
+            <option t-foreach="this.categories" t-as="category" t-key="category" t-att-value="category"
+                    t-att-selected="category === this.state.category" t-out="category"/>
+          </select>
+          <span class="o_nodo_ae_picker_count" role="status"><t t-out="items.length"/> 款</span>
+          <div class="o_nodo_ae_picker_density" role="group" aria-label="卡片排版">
+            <button type="button" t-att-aria-pressed="!this.state.compact ? 'true' : 'false'"
+                    t-on-click="() =&gt; this.state.compact = false">标准</button>
+            <button type="button" t-att-aria-pressed="this.state.compact ? 'true' : 'false'"
+                    t-on-click="() =&gt; this.state.compact = true">紧凑</button>
+          </div>
+        </div>
+        <div class="o_nodo_ae_picker_results">
+          <div class="o_nodo_ae_picker_list" aria-label="选料结果" t-ref="this.resultList">
+            <div t-foreach="items" t-as="item" t-key="item.id" class="o_nodo_ae_picker_row"
+                 t-att-class="this.state.selected?.id === item.id ? 'is-selected' : ''">
+              <button type="button" class="o_nodo_ae_picker_choice" t-on-click="() =&gt; this.select(item)"
+                      t-att-aria-pressed="this.state.selected?.id === item.id ? 'true' : 'false'">
+                <strong class="o_nodo_ae_picker_name" t-out="item.name"/>
+                <span t-if="item.specification" class="o_nodo_ae_picker_specification" t-out="item.specification"/>
+                <small t-if="item.code" class="o_nodo_ae_picker_code" t-out="item.code"/>
+              </button>
+              <div class="o_nodo_ae_picker_preview_line">
+                <t t-set="interactive" t-value="item.preview?.mesh &amp;&amp; this.previewComponent"/>
+                <button t-if="interactive" type="button" class="o_nodo_ae_picker_thumbnail"
+                        t-on-click="event =&gt; this.openPreview(item, event)"
+                        t-att-aria-expanded="preview?.id === item.id ? 'true' : 'false'"
+                        t-att-aria-label="'预览三维 ' + item.name + ' ' + item.code" title="查看三维">
+                  <t t-call="nodo_contract.AeAddonThumbnail" item="item" interactive="true"/>
+                  <span class="o_nodo_ae_picker_preview_icon" aria-hidden="true"><i class="fa fa-cube"/></span>
+                </button>
+                <div t-else="" class="o_nodo_ae_picker_thumbnail">
+                  <t t-call="nodo_contract.AeAddonThumbnail" item="item" interactive="false"/>
+                </div>
+                <div class="o_nodo_ae_picker_model_info">
+                  <small t-if="item.selectedQuantity">现有 <t t-out="item.selectedQuantity"/> <t t-out="item.unit"/>/台</small>
+                  <small t-if="item.preview?.pending" class="o_nodo_ae_picker_model_pending">待工程核对</small>
+                </div>
+              </div>
+            </div>
+            <p t-if="!items.length" class="o_nodo_ae_picker_empty">暂无匹配物料。</p>
+          </div>
+          <aside t-if="preview" class="o_nodo_ae_picker_preview_layer" aria-label="三维预览" t-on-keydown="this.onPreviewKeydown">
+            <header class="o_nodo_ae_picker_preview_header">
+              <div>
+                <h5 t-out="preview.name"/>
+                <span class="o_nodo_ae_picker_code" t-out="preview.code"/>
+                <small t-if="preview.specification" class="o_nodo_ae_picker_specification" t-out="preview.specification"/>
+              </div>
+              <button type="button" class="btn-close" aria-label="收起三维" t-ref="this.previewClose" t-on-click="() =&gt; this.closePreview()"/>
+            </header>
+            <div t-if="preview.preview?.version" class="o_nodo_ae_picker_preview_metadata">
+              <small><t t-if="preview.preview.code &amp;&amp; preview.preview.code !== preview.code"><t t-out="preview.preview.code"/> · </t><t t-out="preview.preview.version"/></small>
+              <small t-if="preview.preview.pending" class="o_nodo_ae_picker_model_pending">待工程核对</small>
+            </div>
+            <div t-if="preview.preview?.mesh &amp;&amp; this.previewComponent" class="nd-library o_nodo_ae_picker_viewer">
+              <t t-component="this.previewComponent" t-key="preview.preview.mesh" src="preview.preview.mesh" name="preview.name"/>
+            </div>
+            <div t-else="" class="o_nodo_ae_picker_preview_empty" t-out="preview.preview?.issue || '暂无三维'"/>
+            <small t-if="preview.preview?.mesh &amp;&amp; this.previewComponent" class="o_nodo_ae_picker_model_help">拖动旋转 · 滚轮缩放</small>
+            <nav class="o_nodo_ae_picker_preview_navigation" aria-label="预览切换">
+              <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="previewIndex === 0"
+                      t-on-click="() =&gt; this.openPreview(items[previewIndex - 1])">上一款</button>
+              <span><t t-out="previewIndex + 1"/> / <t t-out="items.length"/></span>
+              <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="previewIndex === items.length - 1"
+                      t-on-click="() =&gt; this.openPreview(items[previewIndex + 1])">下一款</button>
+            </nav>
+            <button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="this.state.selected?.id === preview.id"
+                    t-on-click="() =&gt; this.select(preview)" t-out="this.state.selected?.id === preview.id ? '已选此型号' : '选用此型号'"/>
+          </aside>
+        </div>
+      </div>
+      <t t-set-slot="footer">
+        <div class="o_nodo_ae_picker_footer">
+          <div class="o_nodo_ae_picker_selected">
+            <t t-if="this.state.selected">
+              <strong t-out="this.state.selected.name"/>
+              <small><span class="o_nodo_ae_picker_code" t-out="this.state.selected.code"/>
+                <t t-if="this.state.selected.code &amp;&amp; this.state.selected.specification"> · </t><t t-out="this.state.selected.specification"/>
+              </small>
+            </t>
+            <span t-else="" class="o_nodo_ae_picker_empty">选择型号后填写每台用量</span>
+            <p t-if="this.state.error" class="o_nodo_ae_alert" role="alert" t-out="this.state.error"/>
+          </div>
+          <div class="o_nodo_ae_picker_actions">
+            <label t-if="this.state.selected" class="o_nodo_ae_picker_quantity">
+              <span>每台用量</span>
+              <input type="number" aria-label="每台用量" class="form-control form-control-sm"
+                     t-att-step="this.state.selected.measure === 'metre' ? '0.001' : '1'"
+                     t-att-min="this.state.selected.measure === 'metre' ? '0.001' : '1'"
+                     max="10000" t-att-value="this.state.quantity" t-on-input="event =&gt; this.state.quantity = event.target.value"/>
+              <span t-out="this.state.selected.unit"/>
+            </label>
+            <button type="button" class="btn btn-primary" t-att-disabled="!this.state.selected || this.state.saving"
+                    t-on-click="this.add" t-out="this.state.selected?.selectedQuantity ? '更新用量' : '加入清单'"/>
+            <button type="button" class="btn btn-secondary" t-on-click="this.props.close">取消</button>
+          </div>
+        </div>
+      </t>
+    </Dialog>
+  </t>
+  <t t-name="nodo_contract.DrawingTechnicalNotes">
+    <div class="o_nodo_technical_notes">
+      <div class="o_nodo_spec_heading o_nodo_technical_header" t-on-contextmenu="(event) =&gt; this.openMenu(event)">
+        <h3>技术要求</h3>
+        <button t-if="this.assist.editable" type="button" class="btn btn-secondary btn-sm"
+                t-att-disabled="!this.assist.canFrame" t-on-click="this.frame"
+                aria-label="技术要求操作" title="框取技术要求">框取</button>
+      </div>
+      <div class="o_nodo_technical_body">
+        <div t-foreach="this.notes" t-as="note" t-key="note.id" class="o_nodo_technical_note"
+             t-att-class="{ 'is-focused': this.focused(note) }" t-on-contextmenu="(event) =&gt; this.openMenu(event, note)">
+          <button type="button" class="o_nodo_technical_text" t-on-click="() =&gt; this.assist.focusNote(note)"
+                  t-att-disabled="!this.assist.canView" title="定位原图">
+            <span t-esc="note.text || '点击查看已框取的位置'"/>
+          </button>
+          <button t-if="this.assist.editable" type="button" class="o_nodo_technical_action o_nodo_technical_delete"
+                  aria-label="删除技术要求" title="删除技术要求" t-on-click="() =&gt; this.setDeleted(note, true)">删除</button>
+          <button t-if="this.assist.editable" type="button" class="o_nodo_technical_action" aria-label="条款操作"
+                  title="条款操作" t-on-click="(event) =&gt; this.openMenu(event, note)">⋯</button>
+        </div>
+        <div t-if="this.state.undo" class="o_nodo_technical_undo" role="status">
+          <span>已删除一条技术要求</span>
+          <button type="button" class="btn btn-link btn-sm" t-on-click="() =&gt; this.setDeleted(this.state.undo, false)">撤销删除</button>
+        </div>
+        <details t-if="this.assist.editable &amp;&amp; this.deletedNotes.length" class="o_nodo_technical_deleted">
+          <summary>已删除 <t t-esc="this.deletedNotes.length"/> 条</summary>
+          <div t-foreach="this.deletedNotes" t-as="note" t-key="note.id" class="o_nodo_technical_deleted_row">
+            <span t-esc="note.text || '原图选区'"/>
+            <button type="button" class="btn btn-link btn-sm" t-on-click="() =&gt; this.setDeleted(note, false)">恢复</button>
+          </div>
+        </details>
+        <p t-if="this.assist.state.noteNotice" class="o_nodo_technical_notice" role="status" t-esc="this.assist.state.noteNotice"/>
+        <button type="button" class="o_nodo_technical_history" t-on-click="this.toggleHistory"
+                t-att-aria-expanded="this.state.historyOpen ? 'true' : 'false'">历史图纸 <span aria-hidden="true" t-esc="this.state.historyOpen ? '−' : '+'"/></button>
+        <div t-if="this.state.historyOpen" class="o_nodo_technical_history_list">
+          <p t-if="this.state.loading" class="o_nodo_technical_empty" role="status">正在读取历史图纸…</p>
+          <p t-elif="this.state.error" class="o_nodo_technical_notice" role="alert" t-esc="this.state.error"/>
+          <p t-elif="!this.state.history.length" class="o_nodo_technical_empty">暂无可回看的历史框取记录。</p>
+          <div t-foreach="this.state.history" t-as="source" t-key="source.number" class="o_nodo_technical_history_source">
+            <strong t-esc="source.name"/>
+            <button t-foreach="source.notes" t-as="note" t-key="note.history_key || note.id" type="button" class="o_nodo_technical_text"
+                    t-on-click="() =&gt; this.props.showOriginal(source, note)">
+              <span t-esc="note.text || '查看框取位置'"/>
+              <small>查看第 <t t-esc="note.page"/> 页原图</small>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </t>
+  <t t-name="nodo_contract.DrawingTechnicalNoteMenu">
+    <div class="o_nodo_technical_menu">
+      <button type="button" t-on-click="this.props.frame" t-esc="this.props.frameLabel || '框取相关内容'"/>
+      <button t-if="this.props.edit" type="button" t-on-click="this.props.edit">编辑内容</button>
+      <button t-if="this.props.remove" type="button" class="o_nodo_technical_delete" t-on-click="this.props.remove">删除</button>
+    </div>
+  </t>
+  <t t-name="nodo_contract.DrawingTechnicalNoteEditor">
+    <Dialog title="'编辑技术要求'">
+      <div class="o_nodo_technical_edit">
+        <div class="o_nodo_technical_raw">
+          <strong>原图文字 · 第 <t t-esc="this.props.note.page"/> 页</strong>
+          <p t-esc="this.props.note.raw || '未读取到原文，已保留框取位置。'"/>
+        </div>
+        <label>
+          <span>技术要求</span>
+          <textarea class="form-control" rows="4" maxlength="2000" t-model="this.text" t-att-disabled="this.state.saving"/>
+        </label>
+        <p t-if="this.state.error" class="o_nodo_technical_notice" role="alert" t-esc="this.state.error"/>
+      </div>
+      <t t-set-slot="footer">
+        <button type="button" class="btn btn-primary" t-on-click="this.save" t-att-disabled="this.state.saving">应用</button>
+        <button type="button" class="btn btn-secondary" t-on-click="this.props.close">取消</button>
+      </t>
+    </Dialog>
+  </t>
+  <t t-name="nodo_contract.DrawingTechnicalOriginalDialog">
+    <Dialog title="'历史原图 · ' + this.props.source.name" size="'xl'">
+      <div class="o_nodo_technical_original">
+        <div class="o_nodo_technical_raw">
+          <strong>第 <t t-esc="this.props.note.page"/> 页</strong>
+          <p t-esc="this.props.note.text || this.props.note.raw || '查看原图中的框取位置。'"/>
+        </div>
+        <iframe t-ref="this.frameRef" t-att-src="this.url" title="历史 PDF 原图"/>
+      </div>
+      <t t-set-slot="footer">
+        <button type="button" class="btn btn-secondary" t-on-click="this.props.close">关闭</button>
+      </t>
+    </Dialog>
   </t>
   <t t-name="nodo_contract.DrawingDimensions">
     <div class="o_drawing_dimension_tools" t-ref="this.toolbarRef">
@@ -230,8 +620,8 @@
         </div>
         <button t-if="this.assist.editable &amp;&amp; this.props.record.data.file_kind === 'pdf'" type="button"
                 class="btn btn-primary btn-sm o_nodo_drawing_recognize"
-                t-att-title="this.assist.vision.state.review?.configuration_message || '使用 GPT 读取当前单柜页'"
-                t-att-aria-busy="this.assist.vision.active ? 'true' : 'false'"
+                t-att-title="this.assist.vision.state.review?.configuration_message || '使用 OpenAI 读取当前单柜图纸页'"
+                t-att-aria-busy="this.assist.vision.progress ? 'true' : 'false'"
                 t-att-disabled="!this.assist.vision.canSend" t-on-click="() =&gt; this.assist.vision.send()">
           <t t-esc="this.assist.vision.progress || '一键识图'"/>
         </button>
@@ -246,6 +636,12 @@
             <DropdownItem t-if="this.assist.state.boxes.front || this.assist.state.boxes.side" onSelected="() =&gt; this.assist.clear()">清除选框</DropdownItem>
           </t>
         </Dropdown>
+      </div>
+      <div t-if="this.assist.vision.feedback" class="o_nodo_drawing_instruction o_nodo_drawing_vision_feedback" role="status"
+           t-att-class="{ 'o_nodo_drawing_notice': this.assist.vision.state.error || this.assist.vision.state.review?.error || this.assist.vision.state.review?.notice || this.assist.vision.state.review?.configuration_message }">
+        <span t-esc="this.assist.vision.feedback"/>
+        <button t-if="!this.assist.vision.state.review" type="button" class="btn btn-link btn-sm"
+                t-on-click="() =&gt; this.assist.vision.refresh()">重试读取</button>
       </div>
       <div t-if="this.assist.hint || this.assist.activeTool" class="o_nodo_drawing_instruction">
         <span class="o_drawing_dimension_hint" role="status" t-esc="this.assist.hint"/>
@@ -284,7 +680,7 @@
         <button t-if="!this.vision.state.review" type="button" class="btn btn-link btn-sm" t-on-click="() =&gt; this.vision.refresh()">重试读取</button>
       </div>
       <t t-set="runs" t-value="this.vision.runs"/>
-      <div t-if="!runs.length &amp;&amp; !this.vision.active &amp;&amp; this.assist.editable &amp;&amp; this.vision.state.review?.configured"
+      <div t-if="!runs.length &amp;&amp; !this.vision.active &amp;&amp; this.assist.editable &amp;&amp; this.vision.state.review?.page_enabled"
            class="o_nodo_vision_empty">
         <i class="oi" data-icon="search" aria-hidden="true"/>
         <p>从原图上方打开「一键识图」。</p>
@@ -329,12 +725,12 @@
             <small>定位原图</small>
           </button>
           <div t-if="!item.decision &amp;&amp; this.assist.editable" class="o_nodo_vision_actions">
-            <button t-if="item.candidate !== null" type="button" class="btn btn-outline-primary btn-sm"
+            <button t-if="item.reader &amp;&amp; ['material', 'thickness_mm', 'display_color', 'coating', 'accessory'].includes(item.field)"
+                    type="button" class="btn btn-outline-primary btn-sm" t-on-click="() =&gt; this.assist.choosePane('results')">回规格表核对</button>
+            <button t-elif="item.candidate !== null" type="button" class="btn btn-outline-primary btn-sm"
                     t-att-disabled="this.vision.state.saving" t-on-click="() =&gt; this.vision.confirm(run, item, 'apply')">
-              <t t-esc="item.target === 'height_mm' ? '用作报价高度' : '采用此值'"/>
+              <t t-esc="item.target === 'height_mm' ? '用作柜体高' : '采用此值'"/>
             </button>
-            <button t-elif="item.status === 'explicit'" type="button" class="btn btn-outline-primary btn-sm"
-                    t-att-disabled="this.vision.state.saving" t-on-click="() =&gt; this.vision.confirm(run, item, 'note')">记入技术要求</button>
             <button type="button" class="btn btn-link btn-sm" t-att-disabled="this.vision.state.saving"
                     t-on-click="() =&gt; this.vision.confirm(run, item, 'keep')">
               <t t-esc="item.target ? '保留现值' : '不采用'"/>
@@ -512,7 +908,7 @@
   </t>
   <t t-name="nodo_contract.QuoteSelectionTable">
     <div class="o_quote_selection_table" t-ref="this.rootRef">
-      <div class="d-flex align-items-center justify-content-between gap-3 py-2">
+      <div class="d-flex align-items-center justify-content-between gap-3 py-2 o_quote_selection_toolbar">
         <button t-if="this.editable &amp;&amp; !this.hasProducts &amp;&amp; !this.state.drawing || this.editable &amp;&amp; this.state.drawing" type="button" class="btn btn-outline-primary" t-on-click="this.upload" t-att-disabled="this.busy">
                     上传图纸
                 </button>
@@ -523,15 +919,15 @@
         <span t-esc="this.state.error"/>
         <button type="button" class="btn btn-link btn-sm" t-on-click="this.retry">重试保存</button>
       </div>
-      <div class="o_quote_table_scroll">
-        <table class="table table-sm o_list_table o_quote_products mb-0">
+      <div class="o_quote_product_list">
+        <table class="table table-sm o_quote_products mb-0">
           <thead>
             <tr>
-              <th class="o_quote_product_name">产品</th>
-              <th class="o_quote_parameters">规格参数</th>
-              <th class="o_quote_quantity text-end">数量</th>
-              <th t-if="this.state.drawing &amp;&amp; this.state.showState">选型状态</th>
-              <th class="o_quote_operations">
+              <th scope="col" class="o_quote_product_name">产品</th>
+              <th scope="col" class="o_quote_parameters">规格参数 <small class="o_quote_table_unit">mm</small></th>
+              <th scope="col" class="o_quote_quantity">数量</th>
+              <th scope="col" t-if="this.state.drawing &amp;&amp; this.state.showState" class="o_quote_stage">选型状态</th>
+              <th scope="col" class="o_quote_operations">
                 <div class="d-flex align-items-center justify-content-between gap-2">
                   <span>操作</span>
                   <Dropdown t-if="this.state.drawing" menuClass="'o_quote_columns_menu'">
@@ -565,48 +961,54 @@
                 </td>
               </tr>
               <t t-else="">
-                <tr class="o_quote_product_row" t-att-data-row-key="row.key">
+                <tr class="o_quote_product_row o_quote_line" t-att-data-row-key="row.key">
                   <td>
-                    <Many2XAutocomplete t-if="this.editable &amp;&amp; (row.source === 'manual' || row.independent)" resModel="'product.product'" fieldString="'产品'" value="row.product_name || ''" placeholder="'键入以查找产品…'" activeActions="{create:false,createEdit:false,write:false}" context="{display_default_code:false}" getDomain="() =&gt; this.getDomain()" update="records =&gt; this.productChanged(row,records)"/>
+                    <div t-if="this.editable &amp;&amp; (row.source === 'manual' || row.independent)" class="o_quote_product_picker" t-att-title="row.product_name || undefined">
+                      <Many2XAutocomplete resModel="'product.product'" fieldString="'产品'" value="row.product_name || ''" placeholder="'键入以查找产品…'" activeActions="{create:false,createEdit:false,write:false}" context="{display_default_code:false}" getDomain="() =&gt; this.getDomain()" update="records =&gt; this.productChanged(row,records)"/>
+                    </div>
                     <span t-else="" class="o_nodo_quote_product" t-esc="row.product_name"/>
                     <small t-if="row.source === 'drawing'" class="o_nodo_quote_source" t-esc="this.recognition(row)"/>
                   </td>
-                  <td>
+                  <td class="o_quote_spec_cell">
                     <div t-if="row.placeholder" class="text-muted">请查看图纸并选择柜型</div>
                     <t t-else="">
+                      <div class="o_quote_compact_label">规格参数 <small class="o_quote_table_unit">mm</small></div>
                       <div class="o_quote_dimensions">
                         <label t-foreach="this.axes" t-as="axis" t-key="axis.name" class="mb-0">
-                          <span class="small text-muted">
-                            <t t-esc="axis.label"/>（毫米）</span>
-                          <input t-if="this.editable &amp;&amp; (row.source === 'manual' || row.independent)" t-att-type="axis.name === 'width_mm' ? 'text' : 'number'" min="0" step="any" class="o_input" t-att-aria-label="axis.label" t-att-value="axis.name === 'width_mm' ? this.widthValue(row) : row[axis.name] || ''" t-on-input="event =&gt; this.edit(row,axis.name,event)" t-on-change="event =&gt; this.change(row,axis.name,event)"/>
-                          <span t-else="" class="d-block" t-esc="axis.name === 'width_mm' ? this.widthValue(row) || '—' : row[axis.name] || '—'"/>
+                          <span class="o_quote_axis_label" t-esc="axis.label"/>
+                          <input t-if="this.editable &amp;&amp; (row.source === 'manual' || row.independent)" t-att-type="axis.name === 'width_mm' ? 'text' : 'number'" min="0" step="any" class="o_input o_quote_numeric" t-att-aria-label="axis.label" t-att-aria-invalid="axis.name === 'width_mm' &amp;&amp; row.width_error ? 'true' : undefined" t-att-value="axis.name === 'width_mm' ? this.widthValue(row) : row[axis.name] || ''" t-on-input="event =&gt; this.edit(row,axis.name,event)" t-on-change="event =&gt; this.change(row,axis.name,event)"/>
+                          <span t-else="" class="o_quote_spec_value o_quote_numeric" t-esc="axis.name === 'width_mm' ? this.widthValue(row) || '—' : row[axis.name] || '—'"/>
                         </label>
                       </div>
                       <small t-if="row.width_error" class="d-block text-danger" role="alert" t-esc="row.width_error"/>
-                      <div class="o_quote_parameter_summary mt-1">
-                        <small class="d-block text-muted" t-esc="this.parameters(row)"/>
-                        <button t-if="this.editable &amp;&amp; (row.source === 'manual' || row.independent)" type="button" class="btn btn-link btn-sm p-0 o_quote_parameter_edit" aria-label="修改规格参数" title="修改规格参数" t-att-disabled="this.busy || this.isRecognizing(row)" t-on-click="event =&gt; this.editParameters(row,event)">
-                          <i class="oi" data-icon="edit"/>
+                      <div class="o_quote_parameter_summary">
+                        <small t-esc="this.parameters(row)"/>
+                        <button t-if="this.editable &amp;&amp; (row.source === 'manual' || row.independent)" type="button" class="btn btn-outline-secondary btn-sm o_quote_parameter_edit" aria-label="修改规格参数" title="修改规格参数" t-att-disabled="this.busy || this.isRecognizing(row)" t-on-click="event =&gt; this.editParameters(row,event)">
+                          <i class="oi" data-icon="edit" aria-hidden="true"/>
                         </button>
                       </div>
                     </t>
                   </td>
-                  <td class="text-end">
+                  <td class="o_quote_count_cell">
+                    <div class="o_quote_compact_label">数量</div>
                     <span t-if="row.placeholder">—</span>
-                    <input t-else="" type="number" min="0.001" step="any" class="o_input text-end" aria-label="数量" t-att-readonly="!this.editable || row.source === 'drawing' &amp;&amp; !row.independent" t-att-value="row.quantity || 1" t-on-input="event =&gt; this.edit(row,'quantity',event)" t-on-change="event =&gt; this.change(row,'quantity',event)"/>
-                    <small t-if="!row.placeholder" class="d-block text-muted">台</small>
+                    <div t-else="" class="o_quote_quantity_control">
+                      <input type="number" min="0.001" step="any" class="o_input o_quote_numeric" aria-label="数量" t-att-readonly="!this.editable || row.source === 'drawing' &amp;&amp; !row.independent" t-att-value="row.quantity || 1" t-on-input="event =&gt; this.edit(row,'quantity',event)" t-on-change="event =&gt; this.change(row,'quantity',event)"/>
+                      <small>台</small>
+                    </div>
                   </td>
-                  <td t-if="this.state.drawing &amp;&amp; this.state.showState">
+                  <td t-if="this.state.drawing &amp;&amp; this.state.showState" class="o_quote_stage_cell">
                     <span t-if="row.source === 'drawing'" class="o_nodo_quote_state"
                           t-att-data-state="row.state" t-esc="this.status(row)"/>
                   </td>
-                  <td>
+                  <td class="o_quote_actions_cell">
                     <div class="d-flex flex-wrap align-items-center gap-1 o_quote_row_actions">
                       <t t-if="row.source === 'drawing' &amp;&amp; row.drawing_id &amp;&amp; !row.independent">
                         <button type="button" class="btn btn-secondary btn-sm o_nodo_row_open" t-att-disabled="this.busy"
                                 t-on-click="() =&gt; this.configure(row)">查看与选型</button>
                       </t>
-                      <button t-else="" type="button" class="btn btn-secondary btn-sm o_nodo_row_open" t-on-click="() =&gt; this.configure(row)">
+                      <button t-else="" type="button" class="btn btn-secondary btn-sm o_nodo_row_open"
+                              t-att-aria-expanded="this.state.editing === row.key ? 'true' : 'false'" t-on-click="() =&gt; this.configure(row)">
                         <t t-if="this.state.editing === row.key">收起</t>
                         <t t-else="">配置</t>
                       </button>
@@ -628,12 +1030,12 @@
                 <tr t-if="this.state.editing === row.key" class="o_quote_inline_config">
                   <td t-att-colspan="this.columns">
                     <div class="o_quote_config_accessories">
-                      <div class="d-flex align-items-center gap-2 mb-2">
+                      <div class="o_quote_accessories_header">
                         <strong>附件选配</strong>
-                        <small class="text-muted">已选 <t t-esc="this.selectedAccessories(row)"/> 项</small>
+                        <small class="o_quote_accessory_count">已选 <t t-esc="this.selectedAccessories(row)"/> 项</small>
                         <button t-if="this.editable" type="button" class="btn btn-outline-primary btn-sm ms-auto" t-att-disabled="this.busy" t-on-click="() =&gt; this.addAccessories(row)">＋ 添加附件</button>
                       </div>
-                      <div t-if="!this.accessories(row).length" class="text-muted py-2" role="status">尚未选择附件，可从附件库中添加。</div>
+                      <div t-if="!this.accessories(row).length" class="text-muted py-2" role="status">暂无选配附件</div>
                       <CabinetAllocations t-else="" values="row" readonly="!this.editable || this.busy" change="data =&gt; this.changeAllocations(row,data)"/>
                     </div>
                   </td>

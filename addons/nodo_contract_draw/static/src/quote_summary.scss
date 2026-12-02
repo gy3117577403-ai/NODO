@@ -1,4 +1,4 @@
-.nd-work .nd-quote-summary {
+:is(.nd-work, .o_nodo_sales_cost_sheet) .nd-quote-summary {
     --qs-table-head: #edf3f0;
     --qs-muted-surface: #f6f9f7;
     --qs-change-ink: #234f68;
@@ -284,7 +284,7 @@
     }
 }
 
-.nd-work .nd-quote-summary, .nd-qs-cost-dialog {
+:is(.nd-work, .o_nodo_sales_cost_sheet) .nd-quote-summary, .nd-qs-cost-dialog {
     .nd-qs-badge, .nd-qs-count {
         display: inline-block;
         padding: 2px 6px;

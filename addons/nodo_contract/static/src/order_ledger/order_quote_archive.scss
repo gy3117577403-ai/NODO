@@ -1,0 +1,274 @@
+.o_nodo_order_dialog .o_nodo_order_archive,
+.o_nodo_product_archive .o_nodo_archived_model {
+    color: $nodo-text;
+    font-size: 13px;
+    line-height: 1.5;
+
+    .o_nodo_qa-toolbar,
+    .o_nodo_qa-panel-title,
+    .o_nodo_qa-document-links {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+    }
+    .o_nodo_qa-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding: 0 0 12px;
+        background: $nodo-card;
+        > .o_nodo_archive_link {
+            padding: 6px 10px;
+            border: 1px solid $nodo-border;
+            border-radius: 5px;
+            background: $nodo-card;
+        }
+    }
+    .o_nodo_qa-context {
+        min-width: 0;
+        flex: 1 1 180px;
+        strong, span { display: block; overflow-wrap: anywhere; }
+        strong { font-size: 14px; }
+        span { color: $nodo-label-text; font-size: 12px; }
+    }
+    .o_nodo_qa-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 2.55fr) minmax(215px, 1fr);
+        align-items: start;
+        gap: 12px;
+    }
+    .o_nodo_qa-panel > header {
+        min-height: 44px;
+        flex-wrap: wrap;
+        background: $nodo-label-bg;
+        h2 { color: $nodo-text; font-size: 15px; font-weight: 700; }
+    }
+    .o_nodo_qa-revision {
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: $nodo-business-amount-soft;
+        color: $nodo-business-amount;
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .o_nodo_qa-aside { position: sticky; top: 60px; display: grid; gap: 8px; min-width: 0; }
+    .o_nodo_qa-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 3px 9px;
+        padding-block: 2px;
+        color: $nodo-label-text;
+        font-size: 12px;
+        time { font-variant-numeric: tabular-nums; }
+    }
+    .o_nodo_qa-entry {
+        --qa-ink: #{$nodo-business-amount};
+        --qa-surface: #{$nodo-business-amount-soft};
+        display: grid;
+        gap: 4px;
+        padding: 10px 12px;
+        border: 1px solid $nodo-border;
+        border-radius: 7px;
+        background: $nodo-card;
+        text-align: start;
+        color: $nodo-text;
+        &[data-entry="cabinet"] { --qa-ink: #{$nodo-primary}; --qa-surface: #{$nodo-positive-bg}; }
+        &[data-entry="changes"] { --qa-ink: #{$nodo-priority-text}; --qa-surface: #{$nodo-priority-bg}; }
+        &:hover, &[aria-pressed="true"] { border-color: var(--qa-ink); background: var(--qa-surface); }
+        &[aria-pressed="true"] { box-shadow: inset 3px 0 var(--qa-ink); }
+        &:focus-visible { outline: 2px solid var(--qa-ink); outline-offset: 2px; }
+        > strong { overflow-wrap: anywhere; }
+        > strong:not(.o_nodo_qa-amount) { font-size: 14px; }
+        > span:not(.o_nodo_qa-entry-label) { color: $nodo-label-text; font-size: 12px; overflow-wrap: anywhere; }
+    }
+    .o_nodo_qa-entry-label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        color: var(--qa-ink);
+        font-weight: 700;
+        span { font-size: 18px; line-height: 1; }
+    }
+    .o_nodo_qa-entry-note {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+    .o_nodo_qa-amount {
+        color: $nodo-business-amount;
+        font-size: 22px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+    }
+    .o_nodo_qa-body { display: grid; gap: 12px; padding: 12px 14px; }
+    .o_nodo_qa-price-total {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        padding: 10px 12px;
+        border-radius: 6px;
+        background: $nodo-business-amount-soft;
+        span { display: block; color: $nodo-business-amount; font-size: 12px; }
+        small { color: $nodo-label-text; }
+    }
+    .o_nodo_qa-body .o_nodo_archive_table_wrap { border: 1px solid $nodo-border; border-radius: 6px; }
+    .o_nodo_qa-body .o_nodo_archive_table {
+        th, td { padding: 8px 10px; }
+        small { display: block; color: $nodo-label-text; font-size: 12px; font-weight: 400; }
+        .o_nodo_archive_badge { white-space: normal; }
+    }
+    .o_nodo_qa-block, .o_nodo_qa-change { min-width: 0; }
+    .o_nodo_qa-block h3, .o_nodo_qa-change h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+    .o_nodo_qa-block h4 { margin: 7px 0 5px; font-size: 13px; font-weight: 650; }
+    .o_nodo_qa-costs + .o_nodo_qa-costs { margin-top: 8px; }
+    .o_nodo_qa-pairs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin: 0;
+        > div { padding: 6px 8px; border: 1px solid $nodo-border; border-radius: 4px; }
+        dt { color: $nodo-label-text; font-size: 12px; font-weight: 550; }
+        dd { margin: 2px 0 0; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+    }
+    .o_nodo_qa-cabinet-pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .o_nodo_qa-costs dd { font-variant-numeric: tabular-nums; }
+    .o_nodo_qa-picker { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .o_nodo_qa-empty, .o_nodo_qa-issues {
+        padding: 8px 10px;
+        border-radius: 5px;
+        background: $nodo-pending-bg;
+        color: $nodo-pending-text;
+        font-size: 12px;
+    }
+    .o_nodo_qa-issues { margin: 0 0 8px; padding-inline-start: 25px; }
+    .o_nodo_qa-muted { color: $nodo-label-text; }
+    p.o_nodo_qa-muted { margin: 0; }
+    .o_nodo_qa-change {
+        padding: 10px;
+        border: 1px solid $nodo-border;
+        border-radius: 6px;
+        > header { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+        h3 { margin: 0; }
+        p { margin: 8px 0 0; }
+        small { display: block; margin-top: 4px; }
+        button { margin-top: 9px; }
+    }
+    .o_nodo_qa-model {
+        border: 1px solid $nodo-border;
+        border-radius: 6px;
+        overflow: hidden;
+        > header, > footer { padding: 7px 10px; background: $nodo-panel; }
+        > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+        > footer { color: $nodo-label-text; font-size: 12px; }
+    }
+    .o_nodo_qa-model-viewport {
+        position: relative;
+        height: clamp(225px, 31vh, 340px);
+        background: $nodo-label-bg;
+    }
+    .o_nodo_qa-model-host, .o_nodo_qa-model-status { position: absolute; inset: 0; }
+    .o_nodo_qa-model-host .ae-viewport { position: absolute; inset: 0; }
+    .o_nodo_qa-model-host canvas { cursor: grab !important; }
+    .o_nodo_qa-model-host canvas:active { cursor: grabbing !important; }
+    .o_nodo_qa-model-status { display: grid; align-content: center; justify-items: center; gap: 8px; color: $nodo-label-text; }
+    .o_nodo_qa-model-heading, .o_nodo_qa-model-controls, .o_nodo_qa-model-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+    }
+    .o_nodo_qa-model-heading { justify-content: space-between; }
+    .o_nodo_qa-model-heading h3 { margin: 0; font-size: 16px; font-weight: 700; }
+    .o_nodo_qa-model-meta { color: $nodo-label-text; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .o_nodo_qa-model[data-kind="archived"] .o_nodo_qa-model-viewport { height: clamp(260px, 48vh, 520px); }
+    .o_nodo_qa-model-controls .nd-explosion {
+        position: relative;
+        z-index: 1;
+        button { padding: 4px 9px; border: 1px solid $nodo-border; border-radius: 5px; background: $nodo-card; color: $nodo-primary; }
+        button:hover, button[aria-expanded="true"] { background: $nodo-positive-bg; }
+        .nd-explosion-slider {
+            position: absolute;
+            inset-inline-end: 0;
+            top: calc(100% + 5px);
+            min-width: 188px;
+            display: grid;
+            gap: 7px;
+            padding: 8px;
+            border: 1px solid $nodo-border;
+            border-radius: 5px;
+            background: $nodo-card;
+        }
+        .nd-explosion-value, .nd-explosion-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        input { min-width: 0; accent-color: $nodo-primary; }
+        output { font-size: 12px; }
+    }
+    .o_nodo_qa-model-missing {
+        display: grid;
+        gap: 6px;
+        padding: 14px;
+        border: 1px solid #E5CE9B;
+        border-radius: 7px;
+        background: $nodo-pending-bg;
+        color: $nodo-pending-text;
+        strong { font-size: 15px; }
+    }
+    .o_nodo_qa-mode-cabinet {
+        grid-template-columns: minmax(0, 2.1fr) minmax(240px, 1fr);
+        .o_nodo_qa-panel { position: sticky; top: 60px; }
+        .o_nodo_qa-aside { position: static; gap: 5px; }
+        .o_nodo_qa-entry { padding-block: 5px; }
+        .o_nodo_qa-entry > :not(.o_nodo_qa-entry-label) { display: none; }
+    }
+    .o_nodo_qa-config { margin-top: 3px; border: 1px solid $nodo-border; border-radius: 7px; background: $nodo-card; }
+    .o_nodo_qa-config-block { padding: 9px 10px; }
+    .o_nodo_qa-config-block + .o_nodo_qa-config-block { border-top: 1px solid $nodo-border; }
+    .o_nodo_qa-config h3 { margin: 0 0 7px; font-size: 14px; font-weight: 700; }
+    .o_nodo_qa-components { margin-top: 7px; }
+    .o_nodo_qa-components h4 {
+        margin: 0;
+        padding: 4px 5px;
+        border-radius: 4px;
+        background: $nodo-label-bg;
+        color: $nodo-label-text;
+        font-size: 12px;
+        font-weight: 650;
+    }
+    .o_nodo_qa-component {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 8px;
+        align-items: baseline;
+        padding: 5px;
+        .o_nodo_archive_link { text-align: start; }
+        .o_nodo_archive_link[aria-pressed="true"] { color: $nodo-business-amount; }
+        small { grid-column: 1 / -1; color: $nodo-label-text; overflow-wrap: anywhere; }
+        .o_nodo_archive_badge { grid-column: 1 / -1; justify-self: start; white-space: normal; font-size: 11px; }
+    }
+    .o_nodo_qa-component:has(button[aria-pressed="true"]) { background: $nodo-business-amount-soft; border-radius: 4px; }
+    .o_nodo_qa-component + .o_nodo_qa-component { border-top: 1px solid $nodo-border; }
+    .o_nodo_qa-component-qty { grid-row: 1; grid-column: 2; font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 775px) {
+        .o_nodo_qa-layout { grid-template-columns: minmax(0, 1fr); }
+        .o_nodo_qa-aside { position: static; grid-row: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .o_nodo_qa-status { grid-column: 1 / -1; }
+        .o_nodo_qa-entry { align-content: start; padding-inline: 7px; }
+        .o_nodo_qa-mode-cabinet {
+            .o_nodo_qa-panel { position: static; grid-row: 1; }
+            .o_nodo_qa-aside { grid-row: 2; }
+            .o_nodo_qa-config { grid-column: 1 / -1; }
+        }
+    }
+    @media (max-width: 420px) {
+        .o_nodo_qa-entry > span:not(.o_nodo_qa-entry-label) { display: none; }
+        .o_nodo_qa-amount { font-size: 17px; }
+    }
+}

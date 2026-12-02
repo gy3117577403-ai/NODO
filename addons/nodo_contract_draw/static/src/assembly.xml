@@ -9,14 +9,58 @@
 
     <t t-name="nodo_contract_draw.WorkbenchAssemblyStatus" t-inherit="nodo_draw.Workbench" t-inherit-mode="extension">
         <xpath expr="//button[@t-on-click=&quot;() => this.apply('generate')&quot;]" position="attributes">
-            <attribute name="t-att-disabled">this.busy() || !!this.accessoryPicker() || !!this.doc()?.sale_assembly_preview || !!this.doc()?.order_handoff</attribute>
-            <attribute name="t-att-title">this.doc()?.order_handoff ? '订单工程副本用于技术核对' : this.doc()?.sale_assembly_preview ? '销售装配核对版，生产图待技术确认' : ''</attribute>
+            <attribute name="t-att-disabled">this.busy() || !!this.accessoryPicker() || !!doc.order_handoff || (doc.sale_assembly_preview &amp;&amp; !doc.sale_quote?.active)</attribute>
+            <attribute name="t-att-title">doc.order_handoff ? '订单工程副本用于技术核对' : doc.sale_quote ? '生成同版三维、板件展开和用量' : ''</attribute>
+            <attribute name="t-out">doc.sale_quote ? '生成报价图与核算' : '一键出图'</attribute>
         </xpath>
         <xpath expr="//button[@t-on-click=&quot;() => this.apply('generate')&quot;]" position="after">
-            <span t-if="this.doc()?.sale_assembly_preview" class="badge rounded-pill text-bg-light">销售装配核对版</span>
             <a t-if="this.doc()?.order_handoff" class="badge rounded-pill text-bg-light"
                t-att-href="'/odoo/order-handoffs/' + this.doc().order_handoff.id" title="查看来源图纸和交接记录"
                t-out="'订单工程副本 · ' + this.doc().order_handoff.drawing"/>
+        </xpath>
+        <xpath expr="//t[@t-set='draft'][@t-value='this.draftPreview()'][1]" position="before">
+            <section t-if="doc.sale_quote" class="nd-quote-bridge" aria-label="关联报价工程">
+                <div class="nd-qb-source">
+                    <small>来源报价</small><b t-out="doc.sale_quote.number"/>
+                    <span class="nd-qb-revision">工程修订 <t t-out="doc.edit_number"/></span>
+                </div>
+                <div class="nd-qb-states" aria-live="polite">
+                    <span class="nd-qb-chip" t-att-data-ready="!this.dirty() &amp;&amp; doc.sale_quote.mesh_ready ? 'true' : 'false'"
+                          t-out="this.dirty() ? '三维待更新' : doc.sale_quote.mesh_ready ? '三维已生成' : '待同版三维'"/>
+                    <button type="button" class="nd-qb-chip" t-att-data-ready="!this.dirty() &amp;&amp; doc.sale_quote.drawing_ready ? 'true' : 'false'"
+                            t-att-disabled="!doc.sale_quote.drawing_ready || this.dirty()" t-on-click="() => this.openQuote('parts')"
+                            t-out="this.saleQuoteDrawingCaption(doc.sale_quote)"/>
+                    <button type="button" class="nd-qb-chip" t-att-data-ready="doc.sale_quote.posted ? 'true' : 'false'"
+                            t-on-click="() => this.openQuote('summary')" t-out="doc.sale_quote.posted ? '报价已回填' : '查看核算汇总'"/>
+                </div>
+                <a t-if="doc.sale_quote.url" class="nd-qb-back" t-att-href="doc.sale_quote.url">返回原报价</a>
+            </section>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-parts-views')]" position="after">
+            <div t-if="doc.sale_quote?.drawing_ready &amp;&amp; this.partsView()==='usage' &amp;&amp; !this.dirty()" class="nd-qb-flat-check">
+                <span t-if="doc.sale_quote.review" class="nd-qb-chip" data-ready="true">展开面积已核对</span>
+                <button t-elif="doc.sale_quote.active" type="button" t-att-disabled="this.busy()"
+                        t-on-click="this.confirmSaleQuoteFlats">确认本版展开面积</button>
+            </div>
+        </xpath>
+        <xpath expr="//SheetUsage" position="attributes">
+            <attribute name="quoteReviewed">!!doc.sale_quote?.review</attribute>
+            <attribute name="t-if" add="(!doc.sale_quote || doc.sale_quote.usage)" separator=" &amp;&amp; "/>
+        </xpath>
+        <xpath expr="//div[@aria-label='选择柜型']/button" position="attributes">
+            <attribute name="t-att-disabled">this.busy() || doc.sale_assembly_preview</attribute>
+        </xpath>
+        <xpath expr="//input[@t-att-aria-label=&quot;'柜'+row[1]&quot;]" position="attributes">
+            <attribute name="t-att-readonly">doc.sale_assembly_preview</attribute>
+        </xpath>
+        <xpath expr="//SheetSettings" position="attributes">
+            <attribute name="disabled">this.busy() || doc.sale_assembly_preview</attribute>
+        </xpath>
+        <xpath expr="//button[normalize-space()='保存并预览柜体']" position="attributes">
+            <attribute name="t-if">!doc.sale_assembly_preview</attribute>
+        </xpath>
+        <xpath expr="//button[normalize-space()='保存并预览开孔']" position="attributes">
+            <attribute name="t-att-disabled">this.busy() || (doc.sale_assembly_preview &amp;&amp; !doc.sale_quote?.active)</attribute>
         </xpath>
         <xpath expr="//button[@t-on-click='this.openDesign']" position="before">
             <button type="button" t-on-click="() => this.action.doAction('nodo_contract_draw.action_order_handoffs')">订单交接</button>
@@ -27,6 +71,38 @@
         </xpath>
         <xpath expr="//aside[hasclass('nd-assembly')]//select[@t-att-aria-label] | //div[hasclass('nd-placement')]//input | //div[hasclass('nd-placement')]//select" position="attributes">
             <attribute name="t-att-disabled">!!this.doc()?.sale_assembly_preview</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-assembly-quote-part')]/small" position="inside">
+            <t t-if="line.sale_category"> · <t t-out="line.sale_category"/></t>
+        </xpath>
+        <xpath expr="//div[hasclass('nd-assembly-quote-part')]" position="attributes">
+            <attribute name="t-if">line.quote_specification || line.sale_category</attribute>
+        </xpath>
+        <xpath expr="//details[hasclass('nd-assembly-locations')]" position="after">
+            <button t-if="doc.sale_quote?.mesh_ready &amp;&amp; positions.length &amp;&amp; row.placed" type="button"
+                    t-att-aria-label="'查看'+line.name+'安装位置'" t-on-click="() => this.locateSaleMount(positions)">查看安装位置</button>
+        </xpath>
+    </t>
+
+    <t t-inherit="nodo_contract.CustomerArchiveVersion" t-inherit-mode="extension">
+        <xpath expr="//aside[@aria-label='当版信息']/dl" position="after">
+            <details t-if="version.engineering_drawings?.length" class="nd-qb-frozen-drawings">
+                <summary>本报价版展开图 · <t t-out="version.engineering_drawings.length"/> 份</summary>
+                <a t-foreach="version.engineering_drawings" t-as="drawing" t-key="drawing.id"
+                   t-att-href="drawing.url" t-out="drawing.name"/>
+            </details>
+        </xpath>
+    </t>
+
+    <t t-inherit="nodo_draw.SheetUsage" t-inherit-mode="extension">
+        <xpath expr="//span[@t-if='row.needs_review']" position="attributes">
+            <attribute name="t-if">row.needs_review &amp;&amp; !this.props.quoteReviewed</attribute>
+        </xpath>
+        <xpath expr="//span[@t-if='active.needs_review']" position="attributes">
+            <attribute name="t-if">active.needs_review &amp;&amp; !this.props.quoteReviewed</attribute>
+        </xpath>
+        <xpath expr="//small[normalize-space()='同版展开原图计量']" position="attributes">
+            <attribute name="t-out">active.needs_review ? '本版展开已校核' : '同版展开原图计量'</attribute>
         </xpath>
     </t>
 
@@ -303,16 +379,19 @@
                 </li>
             </ul>
             <details t-if="labor.net_weight !== null" class="small mt-2">
-                <summary class="fw-semibold">核对 JE 净重与旧表</summary>
-                <div class="mt-2">
+                <summary class="fw-semibold">人工来源与板件净重</summary>
+                <div t-if="labor.base != null" class="mt-2">
                     <div>（<t t-out="labor.base"/> ＋ <t t-out="labor.rate"/> × <t t-out="this.amount(labor.net_weight, 3)"/> kg）× <t t-out="this.amount(labor.adjustment, 1)"/></div>
-                    <div class="text-muted">旧 JE 对照柜 1000 × 300 × 1000 mm，材料重量2 <t t-out="labor.reference.weight"/> kg。
-                        高度不同，重量差 <t t-out="this.amount(labor.reference.difference, 3)"/> kg。</div>
+                    <div class="text-muted" t-out="labor.reference?.source"/>
+                </div>
+                <div t-else="" class="mt-2">
+                    <div><t t-out="this.amount(labor.net_weight, 3)"/> kg/台 · <t t-out="labor.label"/></div>
+                    <div t-if="labor.evidence" class="text-muted" t-out="labor.evidence.source_note"/>
                 </div>
                 <table class="table table-sm mt-2 mb-0" aria-label="计工板件净重">
                     <thead><tr><th>板件</th><th class="text-end">件数</th><th class="text-end">同版净重（kg）</th></tr></thead>
                     <tbody>
-                        <tr t-foreach="labor.parts" t-as="part" t-key="part.name">
+                        <tr t-foreach="labor.parts" t-as="part" t-key="part.code || part.name">
                             <td t-out="part.name"/><td class="text-end" t-out="part.quantity"/>
                             <td class="text-end" t-out="this.amount(part.weight, 3)"/>
                         </tr>

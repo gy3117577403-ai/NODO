@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract_draw.QuoteWorkbench">
+        <main class="o_action nd-quote-workbench" t-att-class="this.props.className" t-ref="this.root">
+            <div class="o_content nd-qw-scroll">
+                <div class="nd-qw-inner">
+                    <header class="nd-qw-page-head">
+                        <h1>三维建模与报价</h1>
+                        <form role="search" class="nd-qw-search" t-on-submit.prevent="this.search">
+                            <input type="search" class="form-control" maxlength="120" aria-label="搜索报价号、客户、型号"
+                                   placeholder="搜索报价号、客户、型号" t-att-value="this.state.input"
+                                   t-on-input="event => this.state.input = event.target.value"/>
+                            <button class="btn btn-secondary" type="submit">搜索</button>
+                        </form>
+                    </header>
+                    <section class="nd-qw-card" aria-label="建模与核算清单">
+                        <nav class="nd-qw-tabs" aria-label="核算筛选">
+                            <button type="button" t-att-aria-pressed="this.filters.scope === 'current' ? 'true' : 'false'"
+                                    t-on-click="() => this.filter({scope: 'current'})">待核算</button>
+                            <button type="button" t-att-aria-pressed="this.filters.scope === 'history' ? 'true' : 'false'"
+                                    t-on-click="() => this.filter({scope: 'history'})">报价版本</button>
+                            <span t-if="this.board" t-out="this.board.total + ' 张报价'"/>
+                        </nav>
+                        <p t-if="this.state.error" class="nd-qw-empty" role="alert" t-out="this.state.error"/>
+                        <p t-elif="this.state.loading" class="nd-qw-empty" role="status">正在读取核算列表…</p>
+                        <div t-elif="this.board?.rows.length" class="nd-qw-table-scroll">
+                            <table class="nd-qw-table">
+                                <thead>
+                                    <tr><th scope="col">报价号</th><th scope="col">客户／柜型</th><th scope="col">三维状态</th>
+                                        <th scope="col">核算状态</th><th scope="col">负责人</th><th scope="col">操作</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="this.board.rows" t-as="row" t-key="row.id" t-att-data-quote="row.number">
+                                        <th scope="row"><button type="button" class="nd-qw-link nd-qw-number"
+                                                t-on-click="() => this.open(row.id)" t-out="row.number"/>
+                                            <span t-if="row.version" class="nd-qw-version" t-out="row.version"/></th>
+                                        <td>
+                                            <strong t-out="row.customer"/>
+                                            <small>
+                                                <t t-out="row.cabinet"/> <t t-if="row.spec" t-out="'· ' + row.spec + ' mm'"/>
+                                                <t t-out="' · ' + this.number(row.quantity) + ' 台'"/>
+                                                <t t-if="row.lines > 1" t-out="' · ' + row.lines + ' 行'"/>
+                                            </small>
+                                        </td>
+                                        <td><button class="nd-qw-badge" type="button" t-att-data-tone="row.model[1]"
+                                                    t-on-click="() => this.open(row.id)" t-out="row.model[0]"/></td>
+                                        <td><button class="nd-qw-badge" type="button" t-att-data-tone="row.price[1]"
+                                                    t-on-click="() => this.open(row.id, 'cost')" t-out="row.price[0]"/></td>
+                                        <td class="nd-qw-owner" t-out="row.owner || '—'"/>
+                                        <td><button type="button" class="btn btn-outline-primary btn-sm"
+                                                    t-on-click="() => this.open(row.id)">查看</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p t-else="" class="nd-qw-empty">当前筛选下没有报价。</p>
+                        <footer t-if="this.pages > 1" class="nd-qw-pages">
+                            <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="!this.filters.page || this.state.loading"
+                                    t-on-click="() => this.page(-1)">上一页</button>
+                            <span t-out="(this.filters.page + 1) + ' / ' + this.pages"/>
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                    t-att-disabled="this.filters.page + 1 >= this.pages || this.state.loading"
+                                    t-on-click="() => this.page(1)">下一页</button>
+                        </footer>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </t>
+
+    <t t-name="nodo_contract_draw.QuoteWorkbenchDetail">
+        <Dialog title="this.data ? '三维建模与报价 · ' + this.data.order.number : '三维建模与报价'"
+                size="'xl'" contentClass="'nd-qw-dialog'">
+            <div class="nd-quote-workbench nd-qw-detail">
+                <p t-if="this.state.error" class="alert alert-warning" role="alert" t-out="this.state.error"/>
+                <p t-if="!this.data &amp;&amp; this.state.loading" class="nd-qw-empty" role="status">正在读取单据…</p>
+                <t t-if="this.data">
+                    <header class="nd-qw-case-head">
+                        <div><h2 t-out="this.data.order.customer"/><small t-out="this.data.order.owner"/></div>
+                        <div class="nd-qw-case-total">
+                            <span class="nd-qw-badge" t-att-data-tone="this.data.order.price[1]" t-out="this.data.order.price[0]"/>
+                            <span t-out="this.data.tax_included ? '含税' : '不含税'"/>
+                            <strong t-if="this.data.version_price != null" t-out="'¥' + this.amount(this.data.version_price)"/>
+                        </div>
+                        <label t-if="this.data.versions.length">
+                            <span>报价版本</span>
+                            <select class="form-select form-select-sm" aria-label="报价版本" t-on-change="this.chooseVersion">
+                                <option value="" t-if="this.data.active" t-att-selected="!this.data.selected_version">当前核算</option>
+                                <option t-foreach="this.data.versions" t-as="version" t-key="version.id" t-att-value="version.id"
+                                        t-att-selected="version.id === this.data.selected_version" t-out="version.label"/>
+                            </select>
+                        </label>
+                    </header>
+                    <nav t-if="this.data.rows.length > 1" class="nd-qw-tabs" aria-label="柜体明细">
+                        <button t-foreach="this.data.rows" t-as="line" t-key="line.id" type="button"
+                                t-att-aria-pressed="line.id === this.state.lineId ? 'true' : 'false'"
+                                t-on-click="() => this.chooseLine(line.id)">
+                            <t t-out="line.name"/> · <t t-out="line.spec"/> · <t t-out="line.quantity"/> 台
+                        </button>
+                    </nav>
+                    <t t-set="row" t-value="this.row"/>
+                    <p t-if="!row" class="nd-qw-empty">报价提交核算后可查看模型与成本。</p>
+                    <t t-if="row">
+                        <nav class="nd-qw-tabs nd-qw-detail-tabs" aria-label="明细栏目">
+                            <button type="button" t-att-aria-pressed="this.state.tab === 'configuration' ? 'true' : 'false'"
+                                    t-on-click="() => this.state.tab = 'configuration'">三维与配置</button>
+                            <button type="button" t-att-aria-pressed="this.state.tab === 'drawing' ? 'true' : 'false'"
+                                    t-on-click="() => this.state.tab = 'drawing'">原图</button>
+                            <button type="button" t-att-aria-pressed="this.state.tab === 'cost' ? 'true' : 'false'"
+                                    t-on-click="() => this.state.tab = 'cost'">报价与成本</button>
+                        </nav>
+                        <div class="nd-qw-detail-content" t-att-aria-busy="this.state.loading ? 'true' : 'false'">
+                            <div t-if="this.state.tab === 'configuration'" class="nd-qw-columns">
+                                <section class="nd-qw-card nd-qw-view" aria-label="柜体模型">
+                                    <t t-if="row.mesh" t-component="this.viewer" t-key="row.mesh.src"
+                                       archive="row.mesh" selected="this.highlighted" mounts="this.mounts"/>
+                                    <div t-else="" class="nd-qw-model-empty">
+                                        <i class="fa fa-cube" aria-hidden="true"/>
+                                        <strong t-out="row.label"/>
+                                        <span t-if="row.stage &amp;&amp; row.state === 'running'" t-out="row.stage"/>
+                                        <progress t-if="row.state === 'running' &amp;&amp; row.progress != null"
+                                                  t-att-value="row.progress" max="100" aria-label="CAD 计算进度"/>
+                                        <button t-if="this.data.can_prepare &amp;&amp; ['new', 'failed'].includes(row.state)" type="button"
+                                                class="btn btn-primary btn-sm" t-on-click="this.startModel" t-att-disabled="this.state.working"
+                                                t-out="row.state === 'failed' ? '重试建模' : '开始建模'"/>
+                                    </div>
+                                </section>
+                                <aside class="nd-qw-card nd-qw-configuration" aria-label="柜体规格与选配">
+                                    <header>
+                                        <div><h3 t-out="row.name"/><small t-out="row.spec + ' mm · ' + this.number(row.quantity) + ' 台'"/></div>
+                                        <span class="nd-qw-badge" t-att-data-tone="row.tone || (row.mesh ? 'ready' : 'pending')" t-out="row.label"/>
+                                    </header>
+                                    <dl>
+                                        <div t-if="row.door"><dt>门型</dt><dd t-out="row.door"/></div>
+                                        <div t-if="row.material"><dt>箱体</dt><dd t-out="row.material"/></div>
+                                        <div t-if="row.finish"><dt>表面</dt><dd t-out="row.finish"/></div>
+                                        <div t-if="row.mesh"><dt>CAD 批次</dt><dd t-out="row.mesh.batch"/></div>
+                                    </dl>
+                                    <div t-if="row.pricing_issue" class="nd-qw-notice">
+                                        <span t-out="row.pricing_issue"/>
+                                        <button type="button" class="nd-qw-link" t-on-click="() => this.state.tab = 'cost'">核对价格</button>
+                                    </div>
+                                    <p t-foreach="row.notes" t-as="note" t-key="note_index" class="nd-qw-notice" t-out="note"/>
+                                    <t t-foreach="['auxiliary', 'accessory']" t-as="category" t-key="category">
+                                        <t t-set="items" t-value="row.items.filter(item => item.category === category)"/>
+                                        <section class="nd-qw-items" t-att-data-category="category">
+                                            <h4 t-out="category === 'auxiliary' ? '辅料' : '附件'"/>
+                                            <div t-foreach="items" t-as="item" t-key="item_index" class="nd-qw-item">
+                                                <div>
+                                                    <button t-if="row.mesh &amp;&amp; (item.mount_ids?.length || item.instances?.length)" type="button"
+                                                            t-att-aria-pressed="this.state.selected?.code === item.code ? 'true' : 'false'"
+                                                            class="nd-qw-link" t-on-click="() => this.state.selected = item" t-out="item.name"/>
+                                                    <strong t-else="" t-out="item.name"/>
+                                                    <small t-out="[item.code, item.specification].filter(value => value).join(' · ')"/>
+                                                    <small class="nd-qw-pending" t-if="item.status" t-out="item.status"/>
+                                                </div>
+                                                <span t-out="this.number(item.quantity) + ' ' + (item.unit || '') + '/台'"/>
+                                            </div>
+                                            <small t-if="!items.length" class="nd-qw-no-items">无选配记录</small>
+                                        </section>
+                                    </t>
+                                    <a t-if="row.workbench" class="nd-qw-link nd-qw-technical"
+                                       t-att-href="row.workbench">技术工作台 <span aria-hidden="true">↗</span></a>
+                                </aside>
+                            </div>
+                            <section t-elif="this.state.tab === 'drawing'" class="nd-qw-card nd-qw-drawing">
+                                <t t-if="this.drawing">
+                                    <header>
+                                        <select t-if="row.drawings.length > 1" class="form-select form-select-sm" aria-label="原图文件"
+                                                t-on-change="event => this.state.drawingIndex = Number(event.target.value)">
+                                            <option t-foreach="row.drawings" t-as="drawing" t-key="drawing_index"
+                                                    t-att-value="drawing_index" t-att-selected="drawing_index === this.state.drawingIndex"
+                                                    t-out="drawing.name"/>
+                                        </select>
+                                        <span t-else="" t-out="this.drawing.name"/>
+                                        <a class="nd-qw-link" t-att-href="this.drawing.src" download="">下载原图</a>
+                                    </header>
+                                    <iframe t-if="this.drawing.kind === 'pdf'" t-att-src="this.pdfUrl" t-att-title="this.drawing.name"/>
+                                    <img t-elif="this.drawing.kind === 'image'" t-att-src="this.drawing.src" t-att-alt="this.drawing.name"/>
+                                </t>
+                                <p t-else="" class="nd-qw-empty">当前版本缺少可查看的原图。</p>
+                            </section>
+                            <section t-else="" aria-label="报价核算明细" class="o_nodo_sales_cost_sheet nd-qw-costing">
+                                <p t-if="row.pricing_issue" class="nd-qw-notice" role="status" t-out="row.pricing_issue"/>
+                                <t t-if="this.data.selected_version">
+                                    <div class="nd-qw-card nd-qw-recorded">
+                                        <header><h3>当版对客报价</h3><strong t-out="'¥' + this.amount(row.subtotal)"/></header>
+                                        <p t-out="row.quantity + ' 台 × ¥' + this.amount(row.unit_price) + ' /台'"/>
+                                    </div>
+                                    <div t-if="this.data.show_cost" class="nd-qw-card nd-qw-recorded">
+                                        <header><h3>当版成本明细</h3></header>
+                                        <dl t-if="row.history_costs.length">
+                                            <div t-foreach="row.history_costs" t-as="cost" t-key="cost[0]">
+                                                <dt t-out="cost[0]"/><dd t-out="cost[1] ?? '—'"/>
+                                            </div>
+                                        </dl>
+                                        <p t-else="">本版未归档分项成本。</p>
+                                    </div>
+                                </t>
+                                <t t-elif="this.data.show_cost">
+                                    <QuoteSummary t-if="row.local" t-key="row.id" orderId="this.props.orderId" lineId="row.id"
+                                                  modelId="row.mesh?.batch || undefined" visible="true" blocked="false"
+                                                  onSaved="() => this.load(true)"/>
+                                    <section t-else="" class="nd-qw-card nd-qw-recorded">
+                                        <header><h3>当前已取成本 · 元/台</h3></header>
+                                        <details t-foreach="row.cost_items" t-as="cost" t-key="cost.key">
+                                            <summary>
+                                                <div><span t-out="cost.label"/><small t-if="cost.reason" t-out="cost.reason"/></div>
+                                                <strong t-out="this.amount(cost.amount)"/>
+                                            </summary>
+                                            <p t-out="cost.source"/>
+                                            <ul t-if="cost.parts.length" class="nd-qw-cost-parts">
+                                                <li t-foreach="cost.parts" t-as="part" t-key="part_index">
+                                                    <strong t-out="part.name"/> · <t t-out="part.material"/> · <t t-out="part.thickness"/> mm
+                                                    <small t-if="part.issue" t-out="part.issue"/>
+                                                </li>
+                                            </ul>
+                                        </details>
+                                        <footer><span>已取分项小计</span><strong t-out="this.amount(row.cost_total)"/></footer>
+                                    </section>
+                                    <button t-if="row.sheet === 'failed' || row.sheet === 'measure'" type="button"
+                                            class="btn btn-secondary btn-sm mt-2" t-att-disabled="this.state.working"
+                                            t-on-click="this.measure">重新取板料用量</button>
+                                </t>
+                                <p t-else="" class="nd-qw-empty">核算完成后可查看报价版本。</p>
+                            </section>
+                        </div>
+                    </t>
+                </t>
+            </div>
+            <t t-set-slot="footer">
+                <span t-if="this.state.actionError" class="nd-qw-action-error" role="alert" t-out="this.state.actionError"/>
+                <button type="button" class="btn btn-secondary" t-on-click="this.props.close">关闭</button>
+                <button t-if="this.data" type="button" class="btn btn-secondary" t-on-click="this.openQuote">打开报价单</button>
+                <button t-if="this.data?.can_calculate" type="button" class="btn btn-primary"
+                        t-att-disabled="this.state.working || this.state.loading" t-on-click="this.calculate">计算报价</button>
+                <button t-if="this.data?.can_approve" type="button" class="btn btn-primary"
+                        t-att-disabled="this.state.working || this.state.loading" t-on-click="this.submitApproval">提交批准</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

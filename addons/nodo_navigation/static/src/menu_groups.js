@@ -12,6 +12,7 @@ const APPS = new Map(Object.entries({
     "spreadsheet_dashboard.spreadsheet_dashboard_menu_root": ["collaboration", "bar_chart"],
     "crm.crm_menu_root": ["operations", "handshake"],
     "sale.sale_menu_root": ["operations", "description"],
+    "nodo_product_archive.menu_root": ["operations", "folder_open"],
     "nodo_supply.menu_supply_root": ["operations", "assignment"],
     "purchase.menu_purchase_root": ["operations", "shopping_bag"],
     "stock.menu_stock_root": ["operations", "inventory_2"],

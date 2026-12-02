@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract_draw.OrderArchiveCabinet">
+        <section class="o_nodo_qa-model" t-att-data-kind="this.props.archive ? 'archived' : 'diagram'"
+                 t-att-aria-label="this.props.archive ? '当版柜体三维' : '尺寸示意'">
+            <header>
+                <span t-if="this.props.archive" class="o_nodo_archive_badge" data-tone="positive"
+                      t-out="this.props.archive.state === 'base' ? '基础柜体三维' : this.props.archive.state === 'live' ? '当前装配预览' : this.props.archive.state === 'version' ? '当版三维' : this.props.archive.state === 'supplement' ? '同版补档' : '已归档三维'"/>
+                <span t-else="" class="o_nodo_archive_badge" data-tone="pending">尺寸示意 · 按归档尺寸复现</span>
+                <div t-if="this.status() === 'ready'" class="o_nodo_qa-model-controls">
+                    <button t-if="this.props.archive" type="button" class="btn btn-outline-primary btn-sm"
+                            t-att-aria-pressed="this.opened() ? 'true' : 'false'" t-on-click="() => this.opened.set(!this.opened())"
+                            t-esc="this.opened() ? '关闭柜门' : '打开柜门'"/>
+                    <ExplosionControls t-if="this.props.archive" value="this.explosion()" change="(value) => this.explosion.set(value)"
+                                       fit="() => this.resetView()"/>
+                    <button type="button" class="o_nodo_archive_link" t-on-click="this.resetView">复位视角</button>
+                </div>
+            </header>
+            <div class="o_nodo_qa-model-viewport">
+                <div class="o_nodo_qa-model-host" t-ref="this.host"/>
+                <div t-if="this.status() !== 'ready'" class="o_nodo_qa-model-status" role="status">
+                    <span t-esc="this.status() === 'loading' ? '正在读取当版三维' : '本版三维暂时无法读取'"/>
+                    <button t-if="this.status() === 'error'" type="button" class="o_nodo_archive_link" t-on-click="this.load">重试</button>
+                </div>
+            </div>
+            <footer t-if="this.props.archive">拖动旋转 · 滚轮缩放 · 点击物料定位</footer>
+            <footer t-else="">拖动旋转 · 滚轮缩放。孔位与安装位置以归档原图为准。</footer>
+        </section>
+    </t>
+</templates>

@@ -1,0 +1,333 @@
+.o_nodo_customer_archive {
+    &:has(.o_nodo_archive_tabs [name="customer_overview"].active, .o_nodo_archive_tabs [name="customer_business"].active) {
+        .o_form_readonly .o-mail-ChatterContainer { display: none; }
+    }
+
+    .o_form_sheet {
+        width: auto;
+        max-width: 1380px;
+        padding: 18px 24px !important;
+    }
+
+    .o_nodo_archive_intro {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px 24px;
+        padding-bottom: 14px;
+
+        .oe_title { flex: 1 1 340px; min-width: 0; max-width: 100%; }
+        h1 {
+            margin: 0;
+            color: $nodo-text;
+            font-size: 26px;
+            font-weight: 700;
+            line-height: 1.28;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .o_nodo_archive_identity, .o_nodo_archive_actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .o_nodo_archive_identity { margin-top: 8px; }
+    .o_nodo_archive_identity_text { color: $nodo-text-muted; font-size: 13px; }
+    .o_nodo_archive_actions .btn { white-space: nowrap; }
+    .o_nodo_archive_back { padding-inline-start: 0; color: $nodo-primary; }
+
+    .o_nodo_archive_tabs {
+        > .o_notebook_headers {
+            margin-inline: 0 !important;
+            border-bottom: 1px solid $nodo-border;
+
+            .nav-tabs { gap: 16px; overflow-x: auto; border: 0; }
+            .nav-link {
+                margin: 0;
+                padding: 9px 4px;
+                white-space: nowrap;
+                color: $nodo-text-muted;
+                font-size: 14px;
+                border: 0;
+                border-radius: 0;
+                border-bottom: 2px solid transparent;
+                background: transparent;
+
+                &.active {
+                    border-bottom-color: $nodo-primary;
+                    color: $nodo-primary;
+                    font-weight: 650;
+                }
+            }
+        }
+        > .o_notebook_content { padding: 14px 0 0 !important; }
+    }
+
+    .o_nodo_archive_cards {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 14px;
+        margin-bottom: 14px;
+    }
+
+    .o_nodo_archive_profile {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        margin: 0;
+        gap: 12px 20px;
+        padding: 12px 14px;
+
+        dt { color: $nodo-text-muted; font-size: 12px; font-weight: 500; }
+        dd { margin: 3px 0 0; color: $nodo-text; font-size: 14px; overflow-wrap: anywhere; }
+    }
+
+    .o_nodo_archive_followup_body { padding: 12px 14px; }
+    .o_nodo_archive_due {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        margin-bottom: 8px;
+        strong { color: $nodo-text; font-size: 16px; font-variant-numeric: tabular-nums; }
+    }
+
+    .o_nodo_archive_latest p {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+        margin: 3px 0 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+    .o_nodo_archive_business_filters { padding: 10px 14px; border-bottom: 1px solid $nodo-border; }
+    .o_nodo_archive_type_filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 2px;
+        margin-bottom: 10px;
+        width: fit-content;
+        background: $nodo-page;
+        border: 1px solid $nodo-border;
+        border-radius: 6px;
+
+        button {
+            border: 1px solid transparent;
+            border-radius: 4px;
+            padding: 4px 12px;
+            background: transparent;
+            color: $nodo-text-muted;
+            &[aria-pressed="true"] { border-color: $nodo-border; color: $nodo-primary; background: $nodo-card; font-weight: 650; }
+            &:hover { color: $nodo-primary; }
+        }
+    }
+
+    .o_nodo_archive_search, .o_nodo_archive_dates {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .o_nodo_archive_search {
+        input, select {
+            border: 1px solid $nodo-field-edge;
+            border-radius: 5px;
+            padding: 5px 8px;
+            min-height: 32px;
+            color: $nodo-text;
+            background: $nodo-card;
+        }
+
+        input[type="search"] { flex: 1 1 180px; max-width: 290px; }
+        select { flex: 0 0 140px; width: auto; padding-inline-end: 28px; }
+    }
+
+    .o_nodo_archive_pager {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        color: $nodo-text-muted;
+        padding: 8px 14px;
+        border-top: 1px solid $nodo-border;
+        font-size: 12px;
+        button + button { margin-inline-start: 6px; }
+    }
+
+    @media (max-width: 1000px) {
+        .o_form_sheet { padding: 14px !important; }
+    }
+    @media (max-width: 780px) {
+        .o_nodo_archive_cards { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 460px) {
+        .o_nodo_archive_intro h1 { font-size: 22px; }
+        .o_nodo_archive_profile { grid-template-columns: 1fr; }
+    }
+}
+
+.o_nodo_customer_archive, .o_nodo_archive_document {
+    .o_nodo_archive_card {
+        min-width: 0;
+        background: $nodo-card;
+        border: 1px solid $nodo-border;
+        border-radius: 8px;
+
+        > header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 9px 14px;
+            border-bottom: 1px solid $nodo-border;
+        }
+
+        h2 { margin: 0; color: $nodo-text; font-size: 16px; font-weight: 650; }
+    }
+
+    .o_nodo_archive_subtext { display: block; color: $nodo-text-muted; font-size: 12px; font-weight: 400; }
+    .o_nodo_archive_link {
+        background: transparent;
+        padding: 0;
+        border: 0;
+        color: $nodo-primary;
+        font-size: 13px;
+        font-weight: 600;
+        &:hover, &:focus-visible { color: $nodo-primary-hover; text-decoration: underline; text-underline-offset: 2px; }
+    }
+
+    .o_nodo_archive_badge {
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        padding: 2px 7px;
+        border-radius: 4px;
+        color: #4D5C58;
+        background: #EEF2F0;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        &[data-tone="priority"] { color: #62398C; background: #F1E9F8; }
+        &[data-tone="positive"] { color: #19614F; background: #E3F3EC; }
+        &[data-tone="pending"] { color: #80500D; background: #FBF0DB; }
+        &[data-tone="overdue"] { color: $nodo-danger-text; background: #FBECE9; }
+    }
+
+    .o_nodo_archive_table_wrap { overflow-x: auto; }
+    .o_nodo_archive_table {
+        width: 100%;
+        font-size: 13px;
+        color: $nodo-text;
+        table-layout: auto;
+
+        th, td { padding: 7px 14px; vertical-align: middle; }
+        thead th { color: $nodo-text-muted; font-weight: 600; font-size: 12px; white-space: nowrap; background: $nodo-panel; }
+        tbody tr + tr { border-top: 1px solid $nodo-border; }
+        tbody tr:hover, tbody tr:focus-within { background: $nodo-panel; }
+        tbody th { min-width: 135px; font-weight: 600; }
+    }
+
+    .o_nodo_archive_money { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .o_nodo_archive_empty { padding: 20px 14px; color: $nodo-text-muted; font-size: 13px; }
+}
+
+.o_nodo_archive_document {
+    .o_nodo_archive_document_head, .o_nodo_archive_order, .o_nodo_archive_source_header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .o_nodo_archive_document_head { margin-bottom: 14px; }
+    .o_nodo_archive_card + .o_nodo_archive_card, .o_nodo_archive_order { margin-top: 12px; }
+    .o_nodo_archive_order, .o_nodo_archive_source_header {
+        padding: 10px 14px;
+        border: 1px solid $nodo-border;
+        border-radius: 8px;
+        background: $nodo-business-amount-soft;
+        color: $nodo-text;
+        strong { font-size: 22px; }
+    }
+    .o_nodo_archive_document_flags { display: flex; align-items: center; gap: 6px 9px; flex-wrap: wrap; }
+    .o_nodo_archive_source_header { margin-bottom: 12px; }
+    .o_nodo_archive_source_facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 14px;
+        padding: 12px 14px;
+        margin: 0;
+        dt { color: $nodo-label-text; font-size: 12px; }
+        dd { color: $nodo-text; font-size: 14px; margin: 3px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+        @media (max-width: 560px) { grid-template-columns: 1fr; }
+    }
+}
+
+.o_nodo_customer_archive .o_nodo_archive_relation_empty {
+    margin: 0;
+    padding: 16px 14px;
+    color: $nodo-text-muted;
+    font-size: 13px;
+}
+
+.o_form_view.o_nodo_customer_archive .o_notebook.o_nodo_archive_tabs > .o_notebook_content > .tab-pane {
+    .o_nodo_archive_relation_list.o_field_x2many.o_field_x2many_list {
+        --nodo-archive-table-min-width: 600px;
+        min-width: 0;
+        margin-bottom: 0;
+
+        &.o_nodo_archive_followup_list { --nodo-archive-table-min-width: 760px; }
+
+        > .o_x2m_control_panel:has(.o_cp_pager) {
+            justify-content: flex-end;
+            padding-inline: 14px;
+        }
+
+        // Keep notebook lists inside the archive card instead of flushing them to the sheet edges.
+        > .o_list_renderer {
+            --ListRenderer-margin-x: 0px;
+            --ListRenderer-table-padding-x: 14px;
+            --ListRenderer-thead-padding-y: 8px;
+            height: auto;
+            margin: 0;
+
+            &:not(:has(.o_data_row, .o_field_x2many_list_row_add)) { display: none; }
+        }
+
+        .o_list_table {
+            &:has(> tbody > .o_data_row) { min-width: var(--nodo-archive-table-min-width); }
+            &:not(:has(> tbody > .o_data_row)) > thead { display: none; }
+
+            > thead {
+                position: static;
+
+                th {
+                    background: $nodo-label-bg;
+                    color: $nodo-label-text;
+                    font-size: 12px;
+                    font-weight: 650;
+                }
+            }
+
+            > tbody > .o_data_row > td {
+                vertical-align: top;
+                padding-block: 8px;
+
+                &:is([name="name"], [name="street"], [name="order_id"], [name="note"]) {
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                }
+            }
+
+            // Native filler rows and the aggregate footer carry no data in these two lists.
+            > tfoot, > tbody > tr:not([class]):has(> td[colspan]:only-child) { display: none; }
+        }
+    }
+}

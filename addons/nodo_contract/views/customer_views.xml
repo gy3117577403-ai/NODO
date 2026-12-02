@@ -1,0 +1,350 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="nodo_customer_search" model="ir.ui.view">
+        <field name="name">res.partner.search.nodo.customer</field>
+        <field name="model">res.partner</field>
+        <field name="priority" eval="90"/>
+        <field name="arch" type="xml">
+            <search string="客户管理">
+                <field name="name" string="客户名 / 简称 / 编号 / 联系人" filter_domain="[('display_name', 'ilike', self)]"/>
+                <field name="ref" string="客户编号"/>
+                <field name="user_id" string="负责人"/>
+                <field name="state_id" string="省份"/>
+                <field name="city" string="城市"/>
+                <separator/>
+                <filter name="my_customers" string="我的客户" domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <filter name="pending_followup" string="待跟进" domain="[('nodo_customer_pending', '=', True)]"/>
+                <separator/>
+                <filter name="key_customers" string="重点客户" domain="[('nodo_key_customer', '=', True)]"/>
+                <separator/>
+                <filter name="following" string="跟进中" domain="[('nodo_customer_status', '=', 'following')]"/>
+                <filter name="cooperating" string="合作中" domain="[('nodo_customer_status', '=', 'cooperating')]"/>
+                <separator/>
+                <filter name="company_customers" string="公司客户" domain="[('is_company', '=', True)]"/>
+                <filter name="individual_customers" string="个人客户" domain="[('is_company', '=', False)]"/>
+                <separator/>
+                <filter name="followup_overdue" string="已逾期" domain="[('nodo_customer_followup_period', '=', 'overdue')]"/>
+                <filter name="followup_today" string="今天到期" domain="[('nodo_customer_followup_period', '=', 'today')]"/>
+                <filter name="followup_week" string="未来 7 天" domain="[('nodo_customer_followup_period', '=', 'next_week')]"/>
+                <filter name="followup_unscheduled" string="未安排" domain="[('nodo_customer_followup_period', '=', 'unscheduled')]"/>
+                <separator/>
+                <filter name="archived" string="已归档" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="nodo_customer_list" model="ir.ui.view">
+        <field name="name">res.partner.list.nodo.customer</field>
+        <field name="model">res.partner</field>
+        <field name="priority" eval="90"/>
+        <field name="arch" type="xml">
+            <list string="客户管理" class="o_nodo_customer_list" js_class="nodo_customer_directory" default_order="name asc, id asc">
+                <field name="name" string="客户" widget="nodo_customer_identity"/>
+                <field name="ref" column_invisible="True"/>
+                <field name="city" column_invisible="True"/>
+                <field name="state_id" column_invisible="True"/>
+                <field name="nodo_customer_alias" column_invisible="True"/>
+                <field name="nodo_key_customer" column_invisible="True"/>
+                <field name="nodo_customer_status" column_invisible="True"/>
+                <field name="nodo_primary_contact_id" widget="nodo_customer_contact"/>
+                <field name="nodo_primary_name" column_invisible="True"/>
+                <field name="nodo_primary_phone" column_invisible="True"/>
+                <field name="user_id" string="负责人" widget="many2one_avatar_user"/>
+                <field name="nodo_customer_next_at" widget="nodo_customer_followup"/>
+                <field name="nodo_customer_next_order_id" column_invisible="True"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="nodo_customer_sales_search" model="ir.ui.view">
+        <field name="name">res.partner.search.nodo.customer.sales</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="nodo_customer_search"/>
+        <field name="mode">primary</field>
+        <field name="priority" eval="98"/>
+        <field name="arch" type="xml">
+            <filter name="archived" position="before">
+                <filter name="quotes_unissued" string="未发报价" domain="[('nodo_customer_sales_filters', 'in', ['unissued'])]"/>
+                <filter name="quotes_issued" string="有已发报价" domain="[('nodo_customer_sales_filters', 'in', ['issued'])]"/>
+                <filter name="agreements_pending" string="有待签合同" domain="[('nodo_customer_sales_filters', 'in', ['pending_agreement'])]"/>
+                <filter name="agreements_signed" string="有已签合同" domain="[('nodo_customer_sales_filters', 'in', ['signed_agreement'])]"/>
+                <separator/>
+                <filter name="deals_this_year" string="本年有成交" domain="[('nodo_customer_sales_filters', 'in', ['deal_this_year'])]"/>
+                <filter name="deals_recent" string="最近 90 天有成交" domain="[('nodo_customer_sales_filters', 'in', ['deal_recent'])]"/>
+                <separator/>
+            </filter>
+        </field>
+    </record>
+
+    <record id="nodo_customer_sales_list" model="ir.ui.view">
+        <field name="name">res.partner.list.nodo.customer.sales</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="nodo_customer_list"/>
+        <field name="mode">primary</field>
+        <field name="priority" eval="98"/>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="string">客户成交</attribute>
+                <attribute name="class" add="o_nodo_customer_sales_list" separator=" "/>
+                <attribute name="create">0</attribute>
+                <attribute name="edit">0</attribute>
+                <attribute name="delete">0</attribute>
+                <attribute name="duplicate">0</attribute>
+                <attribute name="import">0</attribute>
+                <attribute name="action">action_nodo_open_customer_archive</attribute>
+                <attribute name="type">object</attribute>
+            </list>
+            <field name="nodo_customer_next_at" position="replace">
+                <field name="nodo_customer_turnover" widget="nodo_customer_metric" options="{'metric': 'total', 'allow_order': True}"/>
+                <field name="nodo_customer_year_turnover" widget="nodo_customer_metric" options="{'metric': 'year', 'allow_order': True}"/>
+                <field name="nodo_customer_order_count" widget="nodo_customer_metric" options="{'metric': 'activity', 'allow_order': True}"/>
+                <field name="nodo_customer_signing_rate" widget="nodo_customer_metric" options="{'metric': 'signing', 'allow_order': True}"/>
+                <field name="nodo_customer_last_deal" widget="nodo_customer_last_deal" options="{'allow_order': True}"/>
+                <field name="nodo_customer_quote_count" column_invisible="True"/>
+                <field name="nodo_customer_sales_data" column_invisible="True"/>
+            </field>
+            <field name="nodo_customer_next_order_id" position="replace"/>
+        </field>
+    </record>
+
+    <record id="nodo_customer_picker_list" model="ir.ui.view">
+        <field name="name">res.partner.list.nodo.customer.picker</field>
+        <field name="model">res.partner</field>
+        <field name="priority" eval="95"/>
+        <field name="arch" type="xml">
+            <list string="选择客户" class="o_nodo_customer_list o_nodo_customer_picker" default_order="name asc, id asc">
+                <field name="name" string="客户" widget="nodo_customer_identity"/>
+                <field name="ref" column_invisible="True"/>
+                <field name="city" column_invisible="True"/>
+                <field name="state_id" column_invisible="True"/>
+                <field name="nodo_customer_alias" column_invisible="True"/>
+                <field name="nodo_key_customer" column_invisible="True"/>
+                <field name="nodo_primary_contact_id" widget="nodo_customer_contact"/>
+                <field name="nodo_primary_name" column_invisible="True"/>
+                <field name="nodo_primary_phone" column_invisible="True"/>
+                <field name="user_id" string="负责人" widget="many2one_avatar_user"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="nodo_customer_form" model="ir.ui.view">
+        <field name="name">res.partner.form.nodo.customer</field>
+        <field name="model">res.partner</field>
+        <field name="priority" eval="90"/>
+        <field name="arch" type="xml">
+            <form string="客户档案" class="o_nodo_customer_archive" js_class="nodo_customer_archive">
+                <field name="active" invisible="1"/>
+                <field name="type" invisible="1"/>
+                <sheet>
+                    <div class="alert alert-warning oe_edit_only" role="status" invisible="not nodo_same_customer_id and not same_vat_partner_id">
+                        <div invisible="not nodo_same_customer_id">
+                            有同名客户，请核对编号和地区。
+                            <field name="nodo_same_customer_id" string="同名客户" readonly="1"
+                                   context="{'form_view_ref': 'nodo_contract.nodo_customer_form'}"/>
+                        </div>
+                        <div invisible="not same_vat_partner_id">
+                            有相同税号的客户，请核对档案。
+                            <field name="same_vat_partner_id" string="相同税号" readonly="1"
+                                   context="{'form_view_ref': 'nodo_contract.nodo_customer_form'}"/>
+                        </div>
+                    </div>
+                    <div class="o_nodo_archive_intro">
+                        <div class="oe_title">
+                            <label for="name" string="客户全称" class="oe_edit_only"/>
+                            <h1><field name="name" string="客户全称" required="1" placeholder="输入客户全称"/></h1>
+                            <widget name="nodo_customer_archive_identity" class="oe_read_only" invisible="not id"/>
+                        </div>
+                        <div class="o_nodo_archive_actions" invisible="not id">
+                            <widget name="nodo_customer_archive_actions"/>
+                            <button name="action_nodo_new_customer_quote" type="object" string="新建报价"
+                                    class="btn btn-primary oe_read_only" groups="nodo_base.group_role_sales,base.group_system"
+                                    invisible="not active"/>
+                        </div>
+                    </div>
+                    <group class="oe_edit_only">
+                        <group string="客户资料">
+                            <field name="ref" string="客户编号"/>
+                            <field name="nodo_customer_alias"/>
+                            <field name="user_id" string="负责人" widget="many2one_avatar_user"
+                                   domain="[('share', '=', False)]" options="{'no_create': True}"/>
+                            <field name="nodo_customer_status"/>
+                            <field name="nodo_key_customer"/>
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                        </group>
+                        <group string="报价默认资料">
+                            <field name="nodo_primary_contact_id" readonly="not id"
+                                   domain="[('parent_id', '=', id), ('type', '=', 'contact'), ('is_company', '=', False)]"
+                                   options="{'no_create': True}"/>
+                            <field name="nodo_default_invoice_id" readonly="not id"
+                                   domain="[('parent_id', '=', id), ('type', '=', 'invoice')]"
+                                   options="{'no_create': True}"/>
+                            <field name="nodo_default_delivery_id" readonly="not id"
+                                   domain="[('parent_id', '=', id), ('type', '=', 'delivery')]"
+                                   options="{'no_create': True}"/>
+                            <field name="phone" widget="phone" string="客户电话"/>
+                            <field name="email" widget="email" string="联系邮箱"/>
+                        </group>
+                    </group>
+                    <field name="nodo_primary_name" invisible="1"/>
+                    <field name="nodo_primary_phone" invisible="1"/>
+                    <notebook class="o_nodo_archive_tabs">
+                        <page name="customer_overview" string="概览" invisible="not id">
+                            <widget name="nodo_customer_archive_panel"/>
+                        </page>
+                        <page name="customer_business" string="业务往来" invisible="not id">
+                            <widget name="nodo_customer_archive_panel" options="{'business': True}"/>
+                        </page>
+                        <page name="customer_contacts" string="联系人与地址">
+                            <p class="o_nodo_archive_relation_empty" invisible="child_ids">暂无联系人或地址</p>
+                            <field name="child_ids" context="{'default_is_company': False, 'default_type': 'contact'}"
+                                   mode="list,form" nolabel="1">
+                                <list string="联系人与地址" class="o_nodo_archive_relation_list" default_order="type asc, name asc">
+                                    <field name="type" string="用途"/>
+                                    <field name="name" string="姓名 / 地址名称"/>
+                                    <field name="phone" widget="phone"/>
+                                    <field name="email" widget="email" optional="hide"/>
+                                    <field name="street" string="详细地址"/>
+                                    <field name="city" string="城市"/>
+                                </list>
+                                <form string="联系人或地址">
+                                    <group>
+                                        <group>
+                                            <field name="type" string="用途"/>
+                                            <field name="name" string="姓名 / 地址名称" required="1"/>
+                                            <field name="phone" widget="phone"/>
+                                            <field name="email" widget="email"/>
+                                        </group>
+                                        <group>
+                                            <field name="street" string="详细地址"/>
+                                            <field name="city" string="城市"/>
+                                            <field name="state_id"/>
+                                            <field name="country_id" options="{'no_create': True}"/>
+                                        </group>
+                                    </group>
+                                </form>
+                            </field>
+                            <group string="客户主体地址">
+                                <group>
+                                    <field name="street" string="详细地址"/>
+                                    <field name="street2" string="补充地址"/>
+                                    <field name="city" string="城市"/>
+                                </group>
+                                <group>
+                                    <field name="state_id"/>
+                                    <field name="country_id" options="{'no_create': True}"/>
+                                    <field name="vat" string="税号"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="customer_followups" string="跟进记录">
+                            <p class="o_nodo_archive_relation_empty" invisible="nodo_customer_feedback_ids">暂无跟进记录</p>
+                            <field name="nodo_customer_feedback_ids" readonly="1" nolabel="1">
+                                <list class="o_nodo_archive_relation_list o_nodo_archive_followup_list"
+                                      create="0" delete="0" edit="0" default_order="occurred_at desc, id desc">
+                                    <field name="order_id" string="报价单" widget="nodo_customer_order_link"/>
+                                    <field name="version_label"/>
+                                    <field name="kind"/>
+                                    <field name="actor_id"/>
+                                    <field name="note"/>
+                                    <field name="occurred_at"/>
+                                    <field name="followup_at"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="customer_terms" string="商务资料">
+                            <group>
+                                <field name="property_payment_term_id" options="{'no_create': True}"/>
+                                <field name="property_product_pricelist" groups="product.group_product_pricelist"
+                                       options="{'no_create': True}"/>
+                                <field name="comment" string="备注"/>
+                            </group>
+                        </page>
+                    </notebook>
+                    <chatter/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_nodo_customer_management" model="ir.actions.act_window">
+        <field name="name">客户管理</field>
+        <field name="path">customer-management</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="nodo_customer_search"/>
+        <field name="domain">[('type', '=', 'contact'), ('partner_share', '=', True), ('nodo_operating_company_ids', '=', False), '|', ('is_company', '=', True), ('parent_id', '=', False)]</field>
+        <field name="context">{'nodo_customer_search': True, 'default_is_company': True, 'default_customer_rank': 1, 'default_user_id': uid}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">新建客户后，可直接在档案发起报价。</p></field>
+    </record>
+    <record id="action_nodo_customer_management_list" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="nodo_customer_list"/>
+        <field name="act_window_id" ref="action_nodo_customer_management"/>
+    </record>
+    <record id="action_nodo_customer_management_form" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="nodo_customer_form"/>
+        <field name="act_window_id" ref="action_nodo_customer_management"/>
+    </record>
+    <record id="action_customer_sales_overview" model="ir.actions.client">
+        <field name="name">销售总览</field>
+        <field name="tag">nodo_contract.crm_overview</field>
+        <field name="path">customer-sales-overview</field>
+    </record>
+    <record id="action_nodo_customer_sales_report" model="ir.actions.act_window">
+        <field name="name">客户成交</field>
+        <field name="path">customer-sales-report</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="nodo_customer_sales_list"/>
+        <field name="search_view_id" ref="nodo_customer_sales_search"/>
+        <field name="domain">[('type', '=', 'contact'), ('partner_share', '=', True), ('nodo_operating_company_ids', '=', False), '|', ('is_company', '=', True), ('parent_id', '=', False)]</field>
+        <field name="context">{'nodo_customer_search': True, 'nodo_customer_sales_report': True}</field>
+    </record>
+    <menuitem id="menu_customer_sales_overview" name="销售总览" parent="sale.sale_menu_root"
+              action="action_customer_sales_overview" sequence="12"
+              groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,sales_team.group_sale_salesman,base.group_system"/>
+    <menuitem id="menu_customer_sales_report" name="客户成交" parent="sale.sale_menu_root"
+              action="action_nodo_customer_sales_report" sequence="14"
+              groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,sales_team.group_sale_salesman,base.group_system"/>
+    <record id="crm.crm_menu_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.link(ref('nodo_base.group_role_sales'))]"/>
+    </record>
+    <record id="crm.res_partner_menu_customer" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+    <record id="sale.res_partner_menu" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+    <record id="crm.crm_menu_sales" model="ir.ui.menu">
+        <field name="name">商机</field>
+        <field name="parent_id" ref="sale.sale_menu_root"/>
+        <field name="sequence" eval="30"/>
+    </record>
+    <record id="crm.crm_menu_leads" model="ir.ui.menu">
+        <field name="parent_id" ref="crm.crm_menu_sales"/>
+    </record>
+    <record id="crm.crm_menu_report" model="ir.ui.menu">
+        <field name="name">商机报表</field>
+        <field name="parent_id" ref="crm.crm_menu_sales"/>
+    </record>
+    <record id="crm.crm_menu_config" model="ir.ui.menu">
+        <field name="name">商机配置</field>
+        <field name="parent_id" ref="crm.crm_menu_sales"/>
+    </record>
+    <!-- Existing databases already have Chinese translations for these inherited menu names. -->
+    <function model="ir.ui.menu" name="update_field_translations"
+              eval="[[ref('crm.crm_menu_sales')], 'name',
+                     {'zh_CN': '商机'} if obj().env['res.lang']._lang_get('zh_CN') else {}]"/>
+    <function model="ir.ui.menu" name="update_field_translations"
+              eval="[[ref('crm.crm_menu_report')], 'name',
+                     {'zh_CN': '商机报表'} if obj().env['res.lang']._lang_get('zh_CN') else {}]"/>
+    <function model="ir.ui.menu" name="update_field_translations"
+              eval="[[ref('crm.crm_menu_config')], 'name',
+                     {'zh_CN': '商机配置'} if obj().env['res.lang']._lang_get('zh_CN') else {}]"/>
+    <menuitem id="menu_nodo_customer_management" name="客户管理" parent="crm.crm_menu_root"
+              action="action_nodo_customer_management" sequence="2"/>
+</odoo>

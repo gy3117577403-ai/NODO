@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="nodo_customer_insights_form" model="ir.ui.view">
+        <field name="name">res.partner.form.nodo.customer.insights</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="nodo_customer_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='customer_overview']/*[1]" position="before">
+                <widget name="nodo_customer_insights" options="{'compact': True}" invisible="not id"
+                        groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,sales_team.group_sale_salesman,base.group_system"/>
+            </xpath>
+            <xpath expr="//page[@name='customer_overview']" position="after">
+                <page name="customer_insights" string="经营洞察" invisible="not id"
+                      groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,sales_team.group_sale_salesman,base.group_system">
+                    <widget name="nodo_customer_insights"/>
+                    <group string="经营资料" class="nd-insight-profile">
+                        <field name="industry_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="nodo_purchasing_mode"/>
+                        <field name="nodo_business_focus"/>
+                    </group>
+                </page>
+            </xpath>
+            <xpath expr="//page[@name='customer_terms']" position="attributes">
+                <attribute name="string">信用与结算</attribute>
+            </xpath>
+            <xpath expr="//page[@name='customer_terms']" position="inside">
+                <div class="nd-insight-credit" aria-label="回款与授信">
+                    <strong>回款、应收和授信</strong>
+                    <span class="nd-insight-badge" data-tone="neutral">待接入</span>
+                    <p>待财务确认应收分期、到账分配及授信记录。</p>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="nodo_quote_customer_reference_form" model="ir.ui.view">
+        <field name="name">sale.order.form.nodo.customer.reference</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="nodo_sale_form_open_quote"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[hasclass('o_nodo_quote_customer_header')]" position="after">
+                <widget name="nodo_quote_customer_reference" invisible="not nodo_contract or not partner_id or not nodo_can_edit_selection or locked"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

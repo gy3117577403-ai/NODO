@@ -114,12 +114,13 @@ class DrawAuxiliaryCost(models.Model):
                     face='door_right', seam_inset=35, source_y=0 if face_only else 58.5, face_only=face_only,
                     status='孔型不符 · 仅外观预览' if face_only else '孔位已对齐 · 安装尺寸待核对')
 
-    def _auxiliary_calculation(self, proposed, draft):
+    def _auxiliary_calculation(self, proposed, draft, *, excluded_auxiliary=None):
         spec = self._auxiliary_spec(proposed)
         kind, height = spec['kind'], spec['height']
         variant = rules.MATERIAL_VARIANTS.get(spec['material'])
         profile = standard_drawings.sheet_profile(self.bom, kind)
         saved = self.auxiliary_choices or {'items': [], 'lock': None}
+        excluded = set(saved.get('excluded_auxiliary', ()) if excluded_auxiliary is None else excluded_auxiliary)
         picked, requested_lock = parse_draft(draft) if draft is not None else (
             {row['id']: row['quantity'] for row in saved['items']},
             dict(scheme=saved['lock']['scheme'], reason=saved['lock']['reason'], confirm=False) if saved['lock'] else None,
@@ -147,6 +148,13 @@ class DrawAuxiliaryCost(models.Model):
                 issues.append('锁具换配待确认。请补齐柜体尺寸和换配依据后确认，或恢复按柜高选取。')
         standard = rules.standard_rows(kind, height, variant, selected_lock, bool(requested_lock and not lock_pending)) if profile else []
         expected = {row['code']: row for row in standard}
+        lock_codes = rules.LOCKS.get(selected_lock, ())
+        removed = [row for row in standard if rules.standard_key(row) in excluded]
+        removed_keys = {rules.standard_key(row) for row in removed}
+        lock_removed = sum(row['code'] in lock_codes for row in removed)
+        lock_partial = 0 < lock_removed < len(lock_codes)
+        if lock_partial:
+            issues.append(rules.PARTIAL_LOCK_NOTE)
         book = self.env['nodo.cost.auxiliary.price']
         rates = book.with_context(active_test=False).search([
             ('company_id', '=', self.company_id.id), '|', ('active', '=', True), ('id', 'in', list(picked)),
@@ -191,16 +199,17 @@ class DrawAuxiliaryCost(models.Model):
             return ''
 
         standard_rows = []
-        lock_codes = rules.LOCKS.get(selected_lock, ())
         lock_mount = None
         for row in standard:
+            if rules.standard_key(row) in removed_keys:
+                continue
             rate = by_key.get((row['code'], row['variant']))
             issue = '待核对采购单位' if rate and rate.unit != row['unit'] else ''
             if rate and rate.scope not in ('any', kind):
                 issue = '单价档案的适用柜型不符'
             fact = priced(dict(row, lock_item=row['code'] in lock_codes), rate, issue)
             standard_rows.append(fact)
-            if lock_codes and row['code'] == lock_codes[0]:
+            if lock_codes and not lock_partial and row['code'] == lock_codes[0]:
                 lock_mount = self._lock_mount_preview(spec, profile, selected_lock, fact, rate)
         standard_amount, standard_missing = subtotal, missing
 
@@ -230,7 +239,7 @@ class DrawAuxiliaryCost(models.Model):
             info['quantity'] += row['quantity']
         for code, row in requested.items():
             standard_item = expected.get(code)
-            if standard_item and standard_item['quantity'] == row['quantity']:
+            if standard_item and standard_item['quantity'] == row['quantity'] and rules.standard_key(standard_item) not in removed_keys:
                 continue
             rate = by_key.get((code, variant)) or by_key.get((code, 'common'))
             issue = '交接数量与标配数量不同' if standard_item else availability(rate) if rate else ''
@@ -262,7 +271,7 @@ class DrawAuxiliaryCost(models.Model):
                       optional=dict(amount=float(optional_display), missing=missing - standard_missing))
         return dict(rule=rules.RULE_VERSION, rule_source=rules.RULE_SOURCE, height=height, kind=kind,
                     variant=variant_labels.get(variant, ''), revision=self.auxiliary_revision,
-                    spec_edit=self.edit_number, standard=standard_rows, optional=optional_rows,
+                    spec_edit=self.edit_number, standard=standard_rows, optional=optional_rows, removed=removed,
                     catalog=catalog, issues=issues, missing=missing, reference_count=reference_count,
                     groups=groups, known_subtotal=float(displayed_subtotal), exact_subtotal=format(subtotal, 'f'),
                     rounding_difference=float(displayed_subtotal - standard_display - optional_display),
@@ -270,7 +279,7 @@ class DrawAuxiliaryCost(models.Model):
                     saved=dict(items=saved['items'], lock=dict(scheme=saved['lock']['scheme'], reason=saved['lock']['reason'],
                                                                confirm=False) if saved['lock'] else None),
                     auto_lock=auto_lock, selected_lock=selected_lock, lock_pending=lock_pending, lock_change=lock_change,
-                    lock_context=lock_context, lock_mount=lock_mount)
+                    lock_context=lock_context, lock_mount=lock_mount, lock_partial=lock_partial)
 
     def preview_auxiliary_costs(self, spec=None, draft=None):
         self._check_read()
@@ -302,6 +311,8 @@ class DrawAuxiliaryCost(models.Model):
         else:
             confirmed = None
         selected = dict(items=[dict(id=item_id, quantity=qty) for item_id, qty in sorted(picked.items())], lock=confirmed)
+        if existing.get('excluded_auxiliary'):
+            selected['excluded_auxiliary'] = existing['excluded_auxiliary']
         if selected != existing:
             affected = set(previous_qty) | set(picked)
             self.env['nodo.cost.auxiliary.price'].with_context(active_test=False).search([

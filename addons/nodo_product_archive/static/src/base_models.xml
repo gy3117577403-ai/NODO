@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_product_archive.BaseModels">
+        <main class="o_nodo_product_catalog o_nodo_product_archive npa-base-catalog" t-ref="this.root"
+              t-att-aria-busy="this.state.loading">
+            <header class="npa-page-heading">
+                <div><h1>基础模型</h1><p>按柜型和规格核对每台配置</p></div>
+            </header>
+            <div class="npa-base-families" role="group" aria-label="基础柜型">
+                <button t-foreach="this.state.models" t-as="group" t-key="group.kind" type="button"
+                        t-att-aria-pressed="group.kind === this.family?.kind ? 'true' : 'false'"
+                        t-on-click="() => this.choose(group.variants[0].id)">
+                    <div><strong t-out="group.name"/><small t-out="group.model"/></div>
+                    <span><b t-out="group.variants.length"/> 个规格</span>
+                </button>
+            </div>
+            <section class="npa-board npa-base-specs" t-if="this.family" aria-label="已定义规格">
+                <div class="npa-base-spec-heading"><strong>规格模板</strong><small>宽 × 深 × 高 · mm</small></div>
+                <div class="npa-base-variants">
+                    <button t-foreach="this.family.variants" t-as="row" t-key="row.id" type="button"
+                            t-att-aria-pressed="row.id === this.state.current ? 'true' : 'false'"
+                            t-on-click="() => this.choose(row.id)">
+                        <b class="npa-measure" t-out="row.specification"/>
+                        <small t-out="row.nickname"/>
+                    </button>
+                </div>
+            </section>
+            <div t-if="this.state.error" class="alert alert-warning mt-3" role="alert">
+                <span t-out="this.state.error"/><button class="npa-link" type="button" t-on-click="this.load">重试</button>
+            </div>
+            <div t-elif="this.state.loading" class="npa-empty" role="status">正在匹配当前规格…</div>
+            <t t-elif="this.state.details">
+                <t t-set="data" t-value="this.state.details"/>
+                <div class="npa-base-detail-head">
+                    <div class="npa-base-meta">
+                        <h2><t t-out="data.header.model"/> · <t t-out="data.header.nickname"/></h2>
+                        <span class="npa-badge" t-att-data-tone="data.header.reference ? 'ready' : 'pending'" t-out="data.header.status"/>
+                    </div>
+                    <button t-if="data.can_quote" class="btn btn-primary" type="button" t-on-click="this.createQuote">用此规格新建报价</button>
+                </div>
+                <div class="npa-base-layout">
+                    <section class="npa-board npa-base-geometry" aria-label="三维和图纸">
+                        <nav class="npa-tabs" aria-label="模型资料">
+                            <button type="button" t-att-aria-pressed="this.state.tab === 'model' ? 'true' : 'false'"
+                                    t-on-click="() => this.state.tab = 'model'">柜体三维</button>
+                            <button type="button" t-att-aria-pressed="this.state.tab === 'drawings' ? 'true' : 'false'"
+                                    t-on-click="() => this.state.tab = 'drawings'">出图资料</button>
+                        </nav>
+                        <t t-if="this.state.tab === 'model'">
+                            <dl class="npa-base-dimensions">
+                                <div t-foreach="this.axes" t-as="axis" t-key="axis[0]">
+                                    <dt t-out="axis[1]"/><dd><b t-out="data.header.dimensions[axis[0]]"/> <small>mm</small></dd>
+                                </div>
+                            </dl>
+                            <div t-if="this.state.model" class="o_nodo_archived_model" t-key="this.state.model.batch">
+                                <t t-component="this.viewer" archive="this.state.model" kind="data.header.kind"/>
+                            </div>
+                            <div class="npa-base-preview" t-else="">
+                                <i class="fa fa-cube" aria-hidden="true"/>
+                                <strong t-out="this.state.stage || '按当前规格查看柜体'"/>
+                                <small t-if="this.state.previewError" class="npa-alert-text" role="alert" t-out="this.state.previewError"/>
+                                <small t-elif="!data.can_preview">待准备基础柜模型</small>
+                                <button t-if="data.can_preview &amp;&amp; !this.state.stage" type="button" class="npa-outline" t-on-click="this.preview"
+                                        t-out="this.state.previewError ? '重新生成三维' : '生成三维预览'"/>
+                            </div>
+                            <div class="npa-base-view-note" t-if="this.state.model">柜体预览 · 装配状态按配置清单核对</div>
+                        </t>
+                        <div t-else="" class="npa-base-drawings">
+                            <p t-if="!data.header.reference" t-out="data.can_quote ? '套用此规格后，可提交技术工作台生成同规格图纸。' : '变型图纸待技术核对。'"/>
+                            <p t-elif="!data.can_read_drawings">标准原图按工程资料权限查看。</p>
+                            <p t-elif="!data.reference_files.length">此柜型的标准原图待准备。</p>
+                            <button t-else="" t-foreach="data.reference_files" t-as="file" t-key="file.key"
+                                    type="button" class="npa-outline" t-on-click="() => this.openDrawing(file)" t-out="file.name"/>
+                        </div>
+                    </section>
+                    <div class="npa-base-parts">
+                        <section class="npa-board npa-base-parts-card">
+                            <header class="npa-panel-head"><h3>附件</h3><small>按现有适用规则</small></header>
+                            <p class="npa-base-empty-parts" t-if="!data.accessories.length">此规格暂无固定附件或已登记的适用选配。</p>
+                            <t t-else="">
+                                <t t-set="parts" t-value="data.accessories"/>
+                                <t t-set="tag" t-value="'附件'"/>
+                                <t t-call="nodo_product_archive.BaseParts"/>
+                            </t>
+                        </section>
+                        <section class="npa-board npa-base-parts-card">
+                            <header class="npa-panel-head"><h3>标配辅料</h3>
+                                <div><span class="npa-badge" t-att-data-tone="data.lock === 'MS821' ? 'pending' : 'ready'" t-out="data.lock"/>
+                                    <small><t t-out="data.material"/> · <t t-out="data.rule"/></small></div></header>
+                            <t t-set="parts" t-value="data.auxiliary"/>
+                            <t t-set="tag" t-value="'辅料'"/>
+                            <t t-call="nodo_product_archive.BaseParts"/>
+                        </section>
+                    </div>
+                </div>
+            </t>
+        </main>
+    </t>
+
+    <t t-name="nodo_product_archive.BaseParts">
+        <div class="npa-table-wrap">
+            <table class="npa-table" t-att-aria-label="tag + '每台配置'">
+                <thead><tr><th scope="col">名称 / 规格</th><th scope="col" class="npa-number">每台用量</th><th scope="col">适用与状态</th></tr></thead>
+                <tbody><tr t-foreach="parts" t-as="part" t-key="part.code + ':' + (part.specification || '')">
+                    <td><strong t-out="part.name"/><small><t t-out="part.code"/><t t-if="part.specification"> · <t t-out="part.specification"/></t></small></td>
+                    <td class="npa-number"><b class="npa-measure"><t t-out="part.quantity == null ? '按需' : part.quantity + ' ' + part.unit"/></b></td>
+                    <td><span t-if="part.usage" class="npa-badge" t-out="part.usage"/>
+                        <span t-if="part.installation" class="npa-badge" t-att-data-tone="part.installation.includes('待') ? 'pending' : 'ready'"
+                              t-out="part.installation"/>
+                        <span t-if="part.issue" class="npa-badge" data-tone="pending" t-out="part.issue"/>
+                        <small t-if="part.condition" t-out="part.condition"/>
+                        <small t-elif="!part.usage &amp;&amp; !part.installation &amp;&amp; !part.issue">固定标配</small>
+                    </td>
+                </tr></tbody>
+            </table>
+        </div>
+    </t>
+</templates>

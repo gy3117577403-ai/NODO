@@ -1,0 +1,334 @@
+.nd-insight {
+    color: $nodo-text;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+
+    h2, h3, p, dl, dd { margin: 0; }
+    h2 { font-size: 20px; font-weight: 700; color: $nodo-primary; }
+    h3 { font-size: 16px; font-weight: 650; color: $nodo-primary; }
+    small { color: $nodo-text-muted; font-size: 12px; }
+    :is(button, select):focus-visible { outline: 2px solid $nodo-primary; outline-offset: 1px; }
+}
+
+.nd-insight-heading, .nd-insight-panel-head, .nd-insight-chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+}
+
+.nd-insight-heading {
+    margin-bottom: 12px;
+    > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; }
+}
+
+.nd-insight-period {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    color: $nodo-text-muted;
+    font-size: 13px;
+}
+
+.nd-insight-period select, .nd-crm-owner {
+    min-height: 34px;
+    border: 1px solid $nodo-border;
+    border-radius: 6px;
+    padding: 4px 8px;
+    background: $nodo-card;
+    color: $nodo-text;
+}
+
+.nd-crm-owner { max-width: 190px; }
+.nd-crm-overview[data-mode="summary"] .nd-crm-filters {
+    flex-wrap: wrap;
+    max-width: 100%;
+    .nd-crm-range { flex: 0 0 auto; white-space: nowrap; }
+}
+
+.nd-insight-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.nd-insight-metric {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    padding: 11px 14px;
+    min-width: 0;
+    text-align: left;
+    color: $nodo-text;
+    background: $nodo-card;
+    border: 1px solid $nodo-border;
+    border-top: 2px solid $nodo-primary;
+    border-radius: 7px;
+
+    > span { font-weight: 600; }
+    > strong { font-size: clamp(18px, 2.2vw, 26px); line-height: 1.22; }
+    &.is-unavailable {
+        border-top-color: $nodo-border;
+        background: $nodo-panel;
+        > strong { font-size: 19px; color: $nodo-text-muted; }
+    }
+}
+
+button.nd-insight-metric:hover { border-color: $nodo-primary; }
+.nd-insight-money { color: $nodo-business-amount; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.nd-insight-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.64fr) minmax(248px, 1fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.nd-insight-lower { margin-top: 12px; }
+.nd-insight-panel {
+    min-width: 0;
+    border: 1px solid $nodo-border;
+    border-radius: 8px;
+    background: $nodo-card;
+}
+
+.nd-insight-panel-head {
+    min-height: 41px;
+    padding: 8px 12px;
+    border-bottom: 1px solid $nodo-border;
+    border-radius: 7px 7px 0 0;
+    background: $nodo-panel;
+    > strong { color: $nodo-primary; }
+}
+
+.nd-insight-toggle { display: flex; flex-wrap: wrap; gap: 4px; }
+.nd-insight-toggle button {
+    min-height: 29px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    padding: 3px 8px;
+    background: transparent;
+    color: $nodo-text-muted;
+    font-size: 13px;
+    &:hover { color: $nodo-primary; }
+    &[aria-pressed="true"] { color: $nodo-primary; background: $nodo-accent-soft; border-color: $nodo-border; font-weight: 650; }
+}
+
+.nd-insight-chart-controls { padding: 7px 12px 4px; }
+.nd-insight-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: $nodo-text-muted;
+    span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 5px; background: $nodo-business-amount; }
+    span + span::before { background: $nodo-business-amount-soft; border: 1px solid $nodo-business-amount; }
+}
+
+.nd-insight-scroll { overflow: auto; }
+.nd-insight-chart {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(29px, 1fr));
+    gap: 3px;
+    min-width: 414px;
+    padding: 5px 10px 8px;
+    button {
+        display: grid;
+        grid-template-rows: 18px 78px 20px;
+        align-items: center;
+        justify-items: center;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: $nodo-card;
+        padding: 4px 2px;
+        color: $nodo-text;
+        &[aria-pressed="true"] { border-color: $nodo-business-amount; background: $nodo-business-amount-soft; }
+        &:hover:not(:disabled) { border-color: $nodo-business-amount; }
+        &:disabled { background: $nodo-panel; }
+    }
+    .nd-insight-bar-value { font-size: 12px; color: $nodo-business-amount; font-weight: 650; }
+    .nd-insight-bars {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        gap: 2px;
+        border-bottom: 1px solid $nodo-border;
+        i { width: clamp(4px, .72vw, 11px); border-radius: 2px 2px 0 0; background: $nodo-business-amount; }
+        i + i { background: $nodo-business-amount-soft; box-shadow: inset 0 0 0 1px $nodo-business-amount; }
+    }
+}
+
+.nd-insight-table {
+    width: 100%;
+    background: $nodo-card;
+    font-size: 13px;
+    th, td { padding: 7px 11px; text-align: left; vertical-align: middle; }
+    thead th { background: $nodo-panel; color: $nodo-text-muted; font-size: 12px; white-space: nowrap; }
+    tbody th { font-weight: 600; }
+    tbody tr + tr { border-top: 1px solid $nodo-border; }
+    tbody tr:hover, tr.picked { background: $nodo-panel; }
+    small { display: block; color: $nodo-text-muted; font-size: 12px; }
+}
+
+.nd-insight-month-totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 9px 12px;
+    dt { color: $nodo-text-muted; font-size: 12px; font-weight: 500; }
+    dd { margin: 3px 0 0; color: $nodo-text; font-size: 15px; font-weight: 650; }
+    dd.nd-insight-money { color: $nodo-business-amount; }
+}
+
+.nd-insight-note, .nd-insight-empty {
+    display: block;
+    padding: 7px 12px;
+    color: $nodo-text-muted;
+    font-size: 12px;
+    strong { color: $nodo-primary; }
+}
+
+.nd-insight-month-evidence {
+    border-top: 1px solid $nodo-border;
+    max-height: 136px;
+    overflow: auto;
+    > div {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        padding: 6px 12px;
+        + div { border-top: 1px solid $nodo-border; }
+        > span { color: $nodo-text-muted; font-size: 12px; }
+    }
+}
+
+.nd-insight-link {
+    color: $nodo-primary;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font-weight: 650;
+    text-align: start;
+    &:hover { color: $nodo-primary-hover; text-decoration: underline; }
+}
+
+.nd-insight-strip, .nd-insight-quote-reference, .nd-insight-credit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: center;
+    padding: 8px 12px;
+    border: 1px solid $nodo-border;
+    border-radius: 7px;
+    background: $nodo-panel;
+    color: $nodo-text;
+    font-size: 13px;
+    margin-bottom: 11px;
+    small { color: $nodo-text-muted; font-size: 12px; }
+}
+
+.nd-insight-strip > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.nd-insight-strip button {
+    border: 0;
+    padding: 0;
+    color: $nodo-primary;
+    background: transparent;
+    font-weight: 650;
+    &:hover { text-decoration: underline; }
+}
+
+.nd-insight-profile { margin-top: 12px; }
+.o_form_editable .nd-insight-profile input.o_input {
+    min-height: 34px;
+    border: 1px solid $nodo-border;
+    border-radius: 5px;
+    padding-inline: 8px;
+    background: $nodo-card;
+}
+
+.nd-insight-credit { margin-top: 10px; }
+.nd-insight-credit p { margin: 0; color: $nodo-text-muted; }
+
+.nd-insight-quote-reference {
+    justify-content: space-between;
+    margin: 6px 0 12px;
+    > div > small { display: block; }
+    .nd-insight-reference-model { flex: 1; min-width: 180px; }
+    .nd-insight-reference-model > span { display: block; color: $nodo-text; }
+}
+
+.nd-insight-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: $nodo-text-muted;
+    background: $nodo-page;
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    &[data-tone="pending"] { color: #85510d; background: #fff2d9; }
+    &[data-tone="overdue"] { color: $nodo-danger-text; background: #fdede9; }
+}
+
+.nd-insight-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 8px;
+    padding: 7px 12px;
+    border-top: 1px solid $nodo-border;
+}
+
+.nd-insight-management {
+    .nd-insight-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .nd-insight-grid { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); }
+}
+
+.nd-insight-activity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-bottom: 13px;
+    padding: 6px 12px;
+    border: 1px solid $nodo-border;
+    border-radius: 7px;
+    background: $nodo-card;
+    button {
+        border: 0;
+        padding: 3px 0;
+        background: transparent;
+        color: $nodo-primary;
+        > strong { padding-inline-start: 5px; }
+        &:hover { text-decoration: underline; }
+    }
+}
+
+.nd-insight-risks {
+    > div { padding: 10px 12px; }
+    > div + div { border-top: 1px solid $nodo-border; }
+    dt { margin: 0 0 4px; }
+    dd { color: $nodo-text-muted; }
+}
+
+@media (max-width: 1060px) {
+    .nd-insight-grid, .nd-insight-management .nd-insight-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 650px) {
+    .nd-insight-metrics, .nd-insight-management .nd-insight-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

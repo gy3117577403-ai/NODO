@@ -126,6 +126,7 @@ class TestContract(TransactionCase):
         arch = etree.fromstring(self.orders.with_user(self.sales).get_view(view_id, 'form')['arch'])
         self.assertTrue(arch.xpath(".//field[@name='nodo_quote_drawing_ids']"))
         self.assertTrue(arch.xpath(".//field[@name='tax_totals']"))
+        self.assertFalse(arch.xpath(".//field[@name='invoice_count' or @name='journal_id']"))
         names = {node.get('name') for node in arch.xpath(".//field[@name='order_line']//field")}
         self.assertFalse(names & {'margin', 'margin_percent', 'purchase_price'})
 

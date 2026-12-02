@@ -46,6 +46,10 @@
                             groups="nodo_base.group_role_engineering,base.group_system"/>
                     <button name="action_open_design" type="object" string="打开订单工程副本" class="oe_highlight" invisible="state != 'accepted'"
                             groups="nodo_base.group_role_engineering,base.group_system"/>
+                    <field name="quote_model_can_supplement" invisible="1"/>
+                    <button name="action_nodo_supplement_quote_model" type="object" string="核对并补档报价三维"
+                            invisible="not quote_model_can_supplement" groups="nodo_base.group_role_engineering,base.group_system"
+                            confirm="确认此成果来自报价发出前锁定的同版 CAD 批次？"/>
                     <button name="action_open_supplement" type="object" string="补齐资料并重提" class="oe_highlight"
                             invisible="state not in ('missing','returned') or return_kind == 'commercial'"
                             groups="nodo_base.group_role_sales,base.group_system"/>

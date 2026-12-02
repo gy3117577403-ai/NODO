@@ -15,3 +15,8 @@ coating_costing,核算维护喷涂原料价格,nodo.cost.coating.price,nodo_base
 coating_engineering,技术查看喷涂原料价格,nodo.cost.coating.price,nodo_base.group_role_engineering,r,
 coating_admin,管理员维护喷涂原料价格,nodo.cost.coating.price,base.group_system,cru,
 coating_company,本公司喷涂原料价格,nodo.cost.coating.price,,crud,"[('company_id','in',company_ids)]"
+packaging_costing,核算维护包装价格,nodo.cost.packaging.price,nodo_base.group_role_costing,cru,
+packaging_engineering,技术查看包装价格,nodo.cost.packaging.price,nodo_base.group_role_engineering,r,
+packaging_approval,批准查看包装价格,nodo.cost.packaging.price,nodo_base.group_role_approval,r,
+packaging_admin,管理员维护包装价格,nodo.cost.packaging.price,base.group_system,cru,
+packaging_company,本公司包装价格,nodo.cost.packaging.price,,crud,"[('company_id','in',company_ids)]"

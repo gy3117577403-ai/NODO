@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.CustomerMetric">
+        <button t-if="this.source?.available" type="button" class="o_nodo_customer_metric"
+                t-att-data-sales-metric="this.props.metric" t-on-click.stop="this.open">
+            <span t-esc="this.label"/>
+            <small t-if="this.note" t-att-class="{'o_nodo_customer_sales_review': this.props.metric !== 'signing' || this.source.signing_unavailable}" t-esc="this.note"/>
+        </button>
+        <span t-else="" class="o_nodo_customer_empty">—</span>
+    </t>
+
+    <t t-name="nodo_contract.CustomerLastDeal">
+        <a t-if="this.day and this.source?.last_order_id" class="o_nodo_customer_link o_nodo_customer_last_deal"
+           t-att-href="'/odoo/sales/' + this.source.last_order_id" target="_blank" rel="noopener noreferrer"
+           t-on-click.stop="() => {}" aria-label="查看最近成交订单">
+            <span t-esc="this.day"/>
+            <small t-esc="this.source.last_order_number"/>
+        </a>
+        <span t-else="" class="o_nodo_customer_empty">—</span>
+    </t>
+
+    <t t-name="nodo_contract.CustomerSalesDialog">
+        <t t-set="values" t-value="this.detail.values"/>
+        <t t-set="source" t-value="values.nodo_customer_sales_data"/>
+        <t t-set="metric" t-value="this.props.metric"/>
+        <t t-set="signing" t-value="metric === 'signing'"/>
+        <t t-set="orders" t-value="this.state.tab === 'orders'"/>
+        <t t-set="ratePending" t-value="metric === 'year' ? source.year_pending_rates : source.pending_rates"/>
+        <Dialog title="this.title" size="'lg'" contentClass="'o_nodo_customer_sales_dialog'">
+            <div class="o_nodo_customer_sales_dialog_head">
+                <strong t-esc="this.detail.label"/>
+                <span t-esc="source.company + (metric === 'year' ? ' · ' + source.year + ' 年' : '')"/>
+            </div>
+            <div t-if="metric === 'total' or metric === 'year'" class="o_nodo_customer_sales_dialog_totals">
+                <div>
+                    <span t-esc="ratePending ? '已计小计 · 含税' : '成交金额 · 含税'"/>
+                    <strong t-esc="this.formatSalesAmount(metric === 'year' ? values.nodo_customer_year_turnover : values.nodo_customer_turnover, source.currency)"/>
+                </div>
+                <div><span>有效订单</span><strong t-esc="this.detail.orders.length + ' 单'"/></div>
+                <span t-if="ratePending" class="o_nodo_customer_sales_review" t-esc="ratePending + ' 单汇率待核对'"/>
+            </div>
+            <div t-if="signing" class="o_nodo_customer_sales_dialog_totals">
+                <div><span>签约率</span><strong t-esc="this.formatSigningRate(values.nodo_customer_signing_rate, source)"/></div>
+                <div><span t-esc="source.signing_unavailable ? '已核实签约' : '已签约'"/><strong t-esc="source.signed + ' 份'"/></div>
+                <div><span>已发报价</span><strong t-esc="source.issued + ' 份'"/></div>
+                <span t-if="source.signing_unavailable" class="o_nodo_customer_sales_review"
+                      t-esc="source.signing_unavailable + ' 份合同状态待核对'"/>
+            </div>
+            <div t-if="metric === 'activity'" class="o_nodo_customer_sales_tabs" role="group" aria-label="查看订单或报价">
+                <button type="button" t-att-aria-pressed="orders ? 'true' : 'false'"
+                        t-on-click="() => this.selectTab('orders')" t-esc="'订单 ' + this.detail.orders.length"/>
+                <button type="button" t-att-aria-pressed="orders ? 'false' : 'true'"
+                        t-on-click="() => this.selectTab('quotes')" t-esc="'报价 ' + this.detail.quotes.length"/>
+            </div>
+            <div t-if="this.rows.length" class="o_nodo_customer_sales_table_wrap">
+                <table class="table o_nodo_customer_sales_table">
+                    <thead>
+                        <tr>
+                            <th scope="col" t-esc="orders ? '销售订单' : '报价单'"/>
+                            <th t-if="this.detail.multiple" scope="col">客户</th>
+                            <th scope="col">最近发出版本</th>
+                            <th scope="col" t-esc="orders ? '确认日期' : (signing ? '签约结果' : '报价反馈')"/>
+                            <th t-if="signing" scope="col">合同号</th>
+                            <th t-if="signing" scope="col">签订日期</th>
+                            <th t-if="orders" scope="col" class="text-end">含税金额</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="this.rows" t-as="row" t-key="row.id">
+                            <td>
+                                <a class="o_nodo_customer_link" t-att-href="'/odoo/sales/' + row.id" target="_blank"
+                                   rel="noopener noreferrer" t-esc="row.number"/>
+                                <small t-if="row.reference" class="d-block" t-esc="row.reference"/>
+                            </td>
+                            <td t-if="this.detail.multiple">
+                                <span t-esc="row.customer"/>
+                                <small t-if="row.customer_ref" class="d-block" t-esc="row.customer_ref"/>
+                            </td>
+                            <td t-esc="row.version || '—'"/>
+                            <td t-if="orders" t-esc="row.date"/>
+                            <td t-else="">
+                                <span class="o_nodo_customer_sales_feedback"
+                                      t-att-data-result="signing ? (row.signed ? 'signed' : (row.signing_unavailable ? 'unavailable' : '')) : ''"
+                                      t-esc="signing ? row.signing_label : row.feedback"/>
+                            </td>
+                            <td t-if="signing" t-esc="row.agreement_number || '—'"/>
+                            <td t-if="signing" t-esc="row.signing_date || '—'"/>
+                            <td t-if="orders" class="text-end">
+                                <strong t-att-class="{'o_nodo_customer_sales_review': row.amount == null}"
+                                        t-esc="this.formatSalesAmount(row.amount, source.currency)"/>
+                                <small t-if="row.original_currency !== source.currency" class="d-block"
+                                       t-esc="row.original_currency + ' ' + row.original_amount.toFixed(2)"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p t-else="" class="o_nodo_customer_sales_empty" t-esc="orders ? '暂无符合条件的订单' : '暂无符合条件的报价'"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-on-click="this.props.close">关闭</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.CustomerInsights">
+        <t t-if="this.props.compact">
+            <section t-if="this.compactVisible" class="nd-insight-strip" aria-label="客户接单参考">
+                <div t-if="this.data.products.length">
+                    <small>近 12 个月常购柜型</small>
+                    <button type="button" t-on-click="() => this.openDoc(this.data.products[0].doc)"
+                            t-out="this.data.products[0].name"/>
+                </div>
+                <div t-if="this.data.latest_signature">
+                    <small>最近签约</small>
+                    <button type="button" t-on-click="() => this.openSignature(this.data.latest_signature)">
+                        <t t-out="this.data.latest_signature.number"/> · <t t-out="this.data.latest_signature.signed"/>
+                    </button>
+                </div>
+                <div t-if="this.data.opportunity">
+                    <small>接单提醒</small>
+                    <button type="button" t-on-click="() => this.openDoc(this.data.opportunity.doc)">
+                        <t t-out="this.data.opportunity.status"/> · <t t-out="this.data.opportunity.doc.number"/>
+                    </button>
+                </div>
+            </section>
+        </t>
+        <div t-else="" class="nd-insight" aria-label="经营洞察">
+            <p t-if="this.state.loading" class="nd-insight-empty" role="status">正在读取经营数据…</p>
+            <p t-elif="this.state.error" class="nd-insight-empty" role="alert">
+                <t t-out="this.state.error"/> <button type="button" class="nd-insight-link" t-on-click="() => this.load()">重试</button>
+            </p>
+            <t t-elif="this.data">
+                <header class="nd-insight-heading">
+                    <div><h2>经营洞察</h2><small><t t-out="this.data.start"/> 至 <t t-out="this.data.end"/></small></div>
+                    <label class="nd-insight-period"><span>期间</span>
+                        <select aria-label="客户经营统计期间" t-on-change="(ev) => this.selectYear(ev.target.value)">
+                            <option value="0" t-att-selected="this.state.year === 0">近 12 个月</option>
+                            <option t-foreach="this.data.years" t-as="year" t-key="year" t-att-value="year"
+                                    t-att-selected="this.state.year === year"><t t-out="year"/> 年</option>
+                        </select>
+                    </label>
+                </header>
+                <div class="nd-insight-metrics">
+                    <button type="button" t-foreach="this.data.metrics" t-as="metric" t-key="metric.label"
+                            class="nd-insight-metric" t-on-click="() => this.showMetric(metric)">
+                        <span t-out="metric.label"/>
+                        <strong t-att-class="{'nd-insight-money': metric.unit === '元'}"
+                                t-out="metric.unit === '%' and metric.value === null ? '—' : this.value(metric.value, metric.unit)"/>
+                        <small t-out="metric.caption"/>
+                    </button>
+                </div>
+                <div class="nd-insight-grid">
+                    <section class="nd-insight-panel" aria-label="按月核对">
+                        <div class="nd-insight-panel-head">
+                            <h3>按月核对</h3>
+                            <div class="nd-insight-toggle" role="group" aria-label="客户经营展示方式">
+                                <button type="button" t-att-aria-pressed="this.state.chart ? 'true' : 'false'" t-on-click="() => this.state.chart = true">图表</button>
+                                <button type="button" t-att-aria-pressed="this.state.chart ? 'false' : 'true'" t-on-click="() => this.state.chart = false">明细表</button>
+                            </div>
+                        </div>
+                        <div class="nd-insight-chart-controls">
+                            <div class="nd-insight-toggle" role="group" aria-label="月度指标">
+                                <button t-foreach="this.axes" t-as="axis" t-key="axis.key" type="button"
+                                        t-att-aria-pressed="axis.key === this.state.axis ? 'true' : 'false'" t-on-click="() => this.selectAxis(axis.key)"
+                                        t-out="axis.label"/>
+                            </div>
+                            <div class="nd-insight-legend"><span>所选期间</span><span>去年同期</span></div>
+                        </div>
+                        <div class="nd-insight-scroll">
+                            <div t-if="this.state.chart" class="nd-insight-chart">
+                                <button t-foreach="this.months" t-as="month" t-key="month.month" type="button"
+                                        t-att-data-month="month.month" t-att-disabled="month.future"
+                                        t-att-aria-pressed="this.selected?.month === month.month ? 'true' : 'false'"
+                                        t-att-aria-label="this.chartLabel(month)" t-att-title="this.chartLabel(month)"
+                                        t-on-click="() => this.state.month = month.month">
+                                    <span class="nd-insight-bar-value" t-out="!month.future and this.state.axis !== 'order' ? month.current[this.axis.key] : ''"/>
+                                    <span class="nd-insight-bars" aria-hidden="true">
+                                        <i t-att-style="{height: this.barHeight(month.current?.[this.axis.key])}"/>
+                                        <i t-att-style="{height: this.barHeight(month.previous?.[this.axis.key])}"/>
+                                    </span>
+                                    <small t-out="this.monthLabel(month)"/>
+                                </button>
+                            </div>
+                            <table t-else="" class="nd-insight-table">
+                                <thead><tr><th scope="col">月份</th><th scope="col" t-out="this.axis.label"/>
+                                    <th scope="col">去年同期</th><th scope="col">查看</th></tr></thead>
+                                <tbody><tr t-foreach="this.months" t-as="month" t-key="month.month"
+                                           t-att-class="{picked: this.selected?.month === month.month}">
+                                    <th scope="row" t-out="month.month"/>
+                                    <td t-out="month.future ? '尚未开始' : this.value(month.current[this.axis.key], this.axis.unit)"/>
+                                    <td t-out="month.future ? '—' : this.value(month.previous[this.axis.key], this.axis.unit)"/>
+                                    <td><button t-if="!month.future" type="button" class="nd-insight-link"
+                                                t-att-aria-label="'查看 ' + month.month + ' 明细'"
+                                                t-on-click="() => this.state.month = month.month">查看</button></td>
+                                </tr></tbody>
+                            </table>
+                        </div>
+                        <div class="nd-insight-note" t-if="this.peak and this.state.axis === 'quote'">
+                            报价较多的月份 <strong t-out="this.peak"/> · 按原报价首次发出计算
+                        </div>
+                    </section>
+
+                    <section t-if="this.selected" class="nd-insight-panel" aria-label="所选月份明细">
+                        <div class="nd-insight-panel-head"><h3>当月明细</h3><strong t-out="this.selected.month"/></div>
+                        <dl class="nd-insight-month-totals">
+                            <div><dt>首发 / 修订</dt><dd><t t-out="this.selected.current.quote"/> 份 / <t t-out="this.selected.current.revision"/> 版</dd></div>
+                            <div><dt>新签合同</dt><dd><t t-out="this.selected.current.sign"/> 份</dd></div>
+                            <div><dt>确认订单</dt><dd class="nd-insight-money" t-out="this.value(this.selected.current.order, '元')"/></div>
+                            <div><dt t-out="'去年同期'"/><dd t-out="this.value(this.selected.previous[this.axis.key], this.axis.unit)"/></div>
+                        </dl>
+                        <small t-if="this.selected.partial" class="nd-insight-note">同比截至上年同月同日。</small>
+                        <div class="nd-insight-month-evidence" t-if="this.selected.facts[this.axis.key].length">
+                            <div t-foreach="this.selected.facts[this.axis.key]" t-as="fact" t-key="fact_index">
+                                <button type="button" class="nd-insight-link"
+                                        t-on-click="() => this.openDoc(fact.doc, fact.agreement_id ? {agreement: fact.agreement_id} : {})"
+                                        t-out="fact.label"/>
+                                <span t-out="fact.value"/>
+                            </div>
+                        </div>
+                        <p t-else="" class="nd-insight-empty">当月暂无可查看的记录。</p>
+                    </section>
+                </div>
+
+                <div class="nd-insight-grid nd-insight-lower">
+                    <section class="nd-insight-panel" aria-label="常购柜型">
+                        <div class="nd-insight-panel-head"><h3>常购柜型</h3><small>按确认订单归集</small></div>
+                        <div t-if="this.data.products.length" class="nd-insight-scroll">
+                            <table class="nd-insight-table">
+                                <thead><tr><th scope="col">型号 / 最近规格</th><th scope="col">涉及订单</th><th scope="col">最近原单</th></tr></thead>
+                                <tbody><tr t-foreach="this.data.products" t-as="product" t-key="product.id">
+                                    <th scope="row"><span t-out="product.name"/><small t-if="product.spec"><t t-out="product.spec"/> mm</small></th>
+                                    <td><t t-out="product.orders"/> 单</td>
+                                    <td><button type="button" class="nd-insight-link" t-on-click="() => this.openDoc(product.doc)"
+                                                t-out="product.doc.number"/>
+                                        <small><t t-out="product.last_date"/><t t-if="product.version"> · <t t-out="product.version"/></t></small></td>
+                                </tr></tbody>
+                            </table>
+                        </div>
+                        <p t-else="" class="nd-insight-empty">当前期间暂无可查看的柜型订单。</p>
+                    </section>
+                    <section class="nd-insight-panel" aria-label="接单线索">
+                        <div class="nd-insight-panel-head"><h3>接单线索</h3></div>
+                        <dl class="nd-insight-month-totals">
+                            <div><dt>签约耗时中位数</dt><dd t-out="this.data.signed_days === null ? '样本不足' : this.value(this.data.signed_days, '天')"/>
+                                <small t-if="this.data.signed_samples"><t t-out="this.data.signed_samples"/> 份有效签约</small></div>
+                            <div><dt>复购间隔中位数</dt><dd t-out="this.data.repeat_gap === null ? '样本不足' : this.value(this.data.repeat_gap, '天')"/>
+                                <small t-if="this.data.latest_order">最近成交 <t t-out="this.data.latest_order"/></small></div>
+                            <div><dt>客户要求改图</dt><dd><t t-out="this.data.drawing_changes"/> 次记录</dd></div>
+                        </dl>
+                        <div t-if="this.data.opportunity" class="nd-insight-next">
+                            <span class="nd-insight-badge" data-tone="pending" t-out="this.data.opportunity.status"/>
+                            <button type="button" class="nd-insight-link" t-on-click="() => this.openDoc(this.data.opportunity.doc)"
+                                    t-out="this.data.opportunity.doc.number"/>
+                            <small t-out="this.data.opportunity.hint"/>
+                        </div>
+                    </section>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.QuoteCustomerReference">
+        <section class="nd-insight-quote-reference" aria-label="历史成交参考">
+            <div class="nd-insight-reference-title"><strong>历史成交参考</strong>
+                <small t-if="!this.props.record.data.payment_term_id?.display_name &amp;&amp; this.terms">档案付款条款 · <t t-out="this.terms"/></small></div>
+            <span t-if="this.state.loading" class="nd-insight-reference-status" role="status">正在核对历史订单…</span>
+            <span t-elif="this.state.error" class="nd-insight-reference-error" role="alert"><t t-out="this.state.error"/>
+                <button type="button" class="nd-insight-link" t-on-click="() => this.load()">重试</button></span>
+            <t t-elif="this.state.data?.order">
+                <t t-set="order" t-value="this.state.data.order"/>
+                <div class="nd-insight-reference-model" t-if="order.lines.length">
+                    <span t-foreach="order.lines" t-as="line" t-key="line_index">
+                        <t t-out="line.name"/><small t-if="line.spec"> · <t t-out="line.spec"/> mm</small>
+                    </span>
+                </div>
+                <div class="nd-insight-reference-amount"><strong class="nd-insight-money" t-out="this.amount(order.amount, order.currency)"/>
+                    <small>当时含税金额 · <t t-out="order.date"/></small></div>
+                <button type="button" class="nd-insight-link" t-on-click="() => this.openOrder(order)">
+                    <t t-out="order.number"/><t t-if="order.version"> · <t t-out="order.version"/></t>
+                </button>
+            </t>
+            <span t-else="" class="nd-insight-reference-status">暂无可查看的确认订单</span>
+        </section>
+    </t>
+
+    <t t-name="nodo_contract.ManagementSummary">
+        <div class="nd-insight nd-insight-management" aria-label="经营汇总">
+            <div class="nd-insight-metrics">
+                <button type="button" t-foreach="this.report.metrics" t-as="metric" t-key="metric.label"
+                        class="nd-insight-metric" t-on-click="() => this.metricDetails(metric)">
+                    <span t-out="metric.label"/>
+                    <strong t-att-class="{'nd-insight-money': metric.unit === '元'}"
+                            t-out="metric.value === null ? (metric.unit === '元' ? '待核对' : '—') : (metric.unit === '元' ? '¥' : '') + this.display(metric.value, metric.unit) + (metric.unit === '%' ? '%' : '')"/>
+                    <small t-out="metric.caption"/>
+                </button>
+                <div class="nd-insight-metric is-unavailable"><span>本期净回款</span><strong>待接入</strong><small>实际收退款流水</small></div>
+                <div class="nd-insight-metric is-unavailable"><span>期末逾期应收</span><strong>待接入</strong><small>财务核对后的到期日与余额</small></div>
+            </div>
+            <div class="nd-insight-activity" aria-label="报价签约和订单构成">
+                <button type="button" t-foreach="this.report.activity" t-as="metric" t-key="metric.label"
+                        t-on-click="() => this.metricDetails(metric)">
+                    <span t-out="metric.label"/><strong><t t-out="metric.value"/> <t t-out="metric.unit"/></strong>
+                </button>
+                <small t-if="this.report.previous">
+                    去年同期首发 <t t-out="this.report.previous.quote"/> 份 · 订单
+                    <t t-out="this.report.previous.order === null ? '待核对' : '¥' + this.display(this.report.previous.order, '元')"/>
+                </small>
+            </div>
+            <div class="nd-insight-grid">
+                <section class="nd-insight-panel" aria-label="接单机会">
+                    <div class="nd-insight-panel-head"><h3>接单机会</h3><small>当前待处理 <t t-out="this.report.opportunity_count"/> 笔</small></div>
+                    <div t-if="this.report.opportunities.length" class="nd-insight-scroll">
+                        <table class="nd-insight-table">
+                            <thead><tr><th scope="col">客户 / 负责人</th><th scope="col">单据</th><th scope="col">当前进度</th>
+                                <th scope="col">停留</th><th scope="col">下次跟进</th></tr></thead>
+                            <tbody><tr t-foreach="this.report.opportunities" t-as="row" t-key="row.doc.id">
+                                <th scope="row">
+                                    <button type="button" class="nd-insight-link" t-on-click="() => this.openCustomer(row.doc)" t-out="row.doc.customer"/>
+                                    <small><t t-if="row.doc.ref"><t t-out="row.doc.ref"/> · </t><t t-out="row.doc.owner"/></small>
+                                </th>
+                                <td><button type="button" class="nd-insight-link" t-on-click="() => this.openDoc(row.doc)" t-out="row.doc.number"/>
+                                    <small t-out="row.version"/></td>
+                                <td><span class="nd-insight-badge" data-tone="pending" t-out="row.status"/></td>
+                                <td><t t-out="row.days"/> 天</td>
+                                <td><span t-if="row.next" class="nd-insight-badge" t-att-data-tone="row.next &lt; this.report.today ? 'overdue' : 'neutral'"
+                                          t-out="row.next"/><span t-else="">未安排</span></td>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                    <p t-else="" class="nd-insight-empty">当前筛选内暂无待跟进报价或待签合同。</p>
+                    <small class="nd-insight-note">按所选期间关联的单据汇总，状态截至 <t t-out="this.report.today"/>。<t t-if="this.report.opportunity_count &gt; 12"> 显示优先的 12 笔。</t></small>
+                </section>
+                <section class="nd-insight-panel" aria-label="经营风险">
+                    <div class="nd-insight-panel-head"><h3>经营风险</h3></div>
+                    <dl class="nd-insight-risks">
+                        <div><dt>订单金额核对</dt>
+                            <dd t-if="this.report.pending_amounts"><span class="nd-insight-badge" data-tone="pending"><t t-out="this.report.pending_amounts"/> 单</span> 核对含税金额或汇率。</dd>
+                            <dd t-else="">当前范围暂无待核对金额。</dd>
+                        </div>
+                        <div><dt>应收逾期与未来 30 天到期</dt>
+                            <dd><span class="nd-insight-badge" data-tone="neutral">待接入</span> 财务应收和回款分配。</dd>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+            <div class="nd-insight-note">报表币种 CNY · 公司统计时区 <t t-out="this.report.timezone"/></div>
+        </div>
+    </t>
+</templates>

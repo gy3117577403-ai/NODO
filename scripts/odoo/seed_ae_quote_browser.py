@@ -81,9 +81,8 @@ with Registry('nodo_dev').cursor() as cursor:
                            'nodo_coating', 'nodo_color')
     status = line._nodo_draw_assembly_status()
     total = status['costs']['total']
-    labor = status['trial']['values']['labor']['amount']
-    assert (total, labor) == (419.84, 247.81), (total, labor, [status['costs'][key]['label'] for key in
-                                                           ('sheet', 'auxiliary', 'accessory', 'coating')])
+    assert total == 419.84, (total, [status['costs'][key]['label'] for key in
+                                   ('sheet', 'auxiliary', 'accessory', 'coating')])
     design = line.nodo_draw_design_id
     source_model = design._sale_model_job()
     mesh = job_output(source_model, 'mesh')
@@ -201,6 +200,13 @@ for quantity in ((1,) if summary or followup else (1, 2)):
     install_output(usage_job, usage, review=not summary)
     design.write(dict(sale_sheet_usage_id=usage_job.id, coating_revision=coating_revision,
                       coating_plan=dict(coating_plan, model_token=model.token)))
+    if quantity == 1:
+        labor = env['nodo.cost.labor.measurement'].with_context(labor_model_batch=model.id).create(dict(
+            name='AE-202 浏览器验收人工', design_id=design.id, scope='常规板件加工及装配',
+            source_note=fixture_note, pricing_mode='unit', regular_unit=247.81, max_quantity=2,
+        ))
+        labor.action_approve()
+    assert line._nodo_draw_assembly_status()['trial']['values']['labor']['amount'] == 247.81
     result = line._nodo_draw_assembly_status()['costs']
     assert [result[key]['amount'] for key in ('sheet', 'auxiliary', 'accessory', 'coating')] == [309.18, 39.60, 39.25, 31.81]
     print(f'AE-202 {quantity} 台 {order.name}')

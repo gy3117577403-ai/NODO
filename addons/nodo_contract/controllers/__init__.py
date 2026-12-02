@@ -1,1 +1,1 @@
-from . import customer_quote
+from . import customer_archive, customer_quote

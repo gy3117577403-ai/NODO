@@ -1,0 +1,445 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_product_archive.ConfigurationCatalog">
+        <main class="o_nodo_product_catalog o_nodo_product_archive npa-config-catalog" t-ref="this.root"
+              t-att-aria-busy="this.state.loading">
+            <header class="npa-page-heading">
+                <div><h1>产品模板库</h1><p t-if="this.state.data"><strong t-out="this.state.data.total"/> 份配置模板</p></div>
+                <div class="npa-actions">
+                    <div class="npa-switch" role="group" aria-label="模板视图">
+                        <button type="button" t-att-aria-pressed="this.state.filters.layout === 'list' ? 'true' : 'false'"
+                                t-on-click="() => this.state.filters.layout = 'list'">列表</button>
+                        <button type="button" t-att-aria-pressed="this.state.filters.layout === 'cards' ? 'true' : 'false'"
+                                t-on-click="() => this.state.filters.layout = 'cards'">卡片</button>
+                    </div>
+                    <button t-if="this.state.data?.can_manage" type="button" class="btn btn-primary"
+                            t-on-click="this.createTemplate"><i class="fa fa-plus me-1" aria-hidden="true"/> 新建模板</button>
+                </div>
+            </header>
+            <section class="npa-board">
+                <div class="npa-filters">
+                    <form class="npa-search" t-on-submit="this.search">
+                        <i class="fa fa-search" aria-hidden="true"/>
+                        <input type="search" maxlength="120" placeholder="模板名、基础型号、客户编号、色号" aria-label="搜索产品模板"
+                               t-att-value="this.state.filters.query" t-on-input="(ev) => this.state.filters.query = ev.target.value"/>
+                        <button type="submit" class="npa-outline">搜索</button>
+                    </form>
+                    <select aria-label="门型" t-on-change="(ev) => this.filter('kind', ev.target.value)">
+                        <option value="" t-att-selected="!this.state.filters.kind">全部门型</option>
+                        <option value="single" t-att-selected="this.state.filters.kind === 'single'">AE 单开门</option>
+                        <option value="double" t-att-selected="this.state.filters.kind === 'double'">AE 双开门</option>
+                    </select>
+                    <button t-if="this.hasFilters" type="button" class="npa-link" t-on-click="this.clear">清除筛选</button>
+                </div>
+                <div class="npa-status-filters" aria-label="模板状态">
+                    <button t-foreach="this.states" t-as="entry" t-key="entry[0]" type="button"
+                            t-att-data-tone="({'': 'all', 'published': 'reusable', 'draft': 'review'})[entry[0]]"
+                            t-att-aria-pressed="this.state.filters.state === entry[0] ? 'true' : 'false'"
+                            t-on-click="() => this.filter('state', entry[0])">
+                        <strong t-out="this.count(entry[0])"/> <span t-out="entry[1]"/>
+                    </button>
+                </div>
+                <div t-if="this.state.error" class="npa-empty" role="alert">
+                    <strong t-out="this.state.error"/><button class="npa-link" type="button" t-on-click="this.load">重试</button>
+                </div>
+                <div t-elif="this.state.loading" class="npa-empty" role="status">正在读取配置模板…</div>
+                <div t-elif="!this.state.data?.rows.length" class="npa-empty npa-template-empty">
+                    <i class="fa fa-cubes" aria-hidden="true"/>
+                    <strong t-out="this.hasFilters ? '没有符合条件的模板' : '还没有产品模板'"/>
+                    <span t-if="!this.hasFilters &amp;&amp; this.state.data?.can_manage">从已保存的报价配置建立基准模板，供下次选型调用。</span>
+                    <button t-if="this.hasFilters" type="button" class="npa-link" t-on-click="this.clear">清除筛选</button>
+                    <button t-elif="this.state.data?.can_manage" type="button" class="npa-outline"
+                            t-on-click="this.createTemplate">选择基准配置</button>
+                </div>
+                <div t-elif="this.state.filters.layout === 'list'" class="npa-table-wrap">
+                    <table class="npa-table npa-template-table">
+                        <thead><tr><th>模板名称 / 版本</th><th>适用客户</th><th>基准规格</th><th>用料与喷涂</th>
+                            <th>资料状态</th><th>操作</th></tr></thead>
+                        <tbody><tr t-foreach="this.state.data.rows" t-as="row" t-key="row.id" class="npa-model-row">
+                            <td><button class="npa-link npa-model-code npa-template-name" type="button" t-on-click="() => this.open(row)" t-out="row.name"/>
+                                <small><t t-out="row.model"/> · <t t-out="row.version"/></small></td>
+                            <td><strong t-out="this.customerName(row)"/></td>
+                            <td><strong class="npa-measure"><t t-out="row.specification"/> mm</strong></td>
+                            <td><t t-call="nodo_product_archive.TemplateCoating"/>
+                                <small><t t-out="row.accessories"/> 项附件 · <t t-out="row.auxiliary"/> 项加配辅材</small></td>
+                            <td><t t-call="nodo_product_archive.TemplateStatus"/></td>
+                            <td><button class="npa-outline" type="button" t-on-click="() => this.open(row)">查看标准</button></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <div t-else="" class="npa-card-list"><div class="npa-cards">
+                    <article class="npa-product-card" t-foreach="this.state.data.rows" t-as="row" t-key="row.id">
+                        <header><button class="npa-link npa-model-code npa-template-name" type="button"
+                                        t-on-click="() => this.open(row)" t-out="row.name"/>
+                            <span class="npa-badge" t-out="row.version"/></header>
+                        <strong t-out="this.customerName(row)"/>
+                        <small class="npa-measure"><t t-out="row.model"/> · <t t-out="row.specification"/> mm</small>
+                        <div><t t-call="nodo_product_archive.TemplateCoating"/></div>
+                        <t t-call="nodo_product_archive.TemplateStatus"/>
+                    </article>
+                </div></div>
+                <footer t-if="this.pages > 1" class="npa-pagination">
+                    <span>第 <t t-out="this.state.filters.page"/> / <t t-out="this.pages"/> 页</span>
+                    <button class="npa-outline" type="button" t-att-disabled="this.state.filters.page &lt;= 1"
+                            t-on-click="() => this.filter('page', this.state.filters.page - 1)">上一页</button>
+                    <button class="npa-outline" type="button" t-att-disabled="this.state.filters.page >= this.pages"
+                            t-on-click="() => this.filter('page', this.state.filters.page + 1)">下一页</button>
+                </footer>
+            </section>
+        </main>
+    </t>
+
+    <t t-name="nodo_product_archive.TemplateCoating">
+        <span t-if="this.swatch(row.color)" class="npa-color-swatch" t-att-style="'background-color:' + this.swatch(row.color)" aria-hidden="true"/>
+        <span><t t-out="row.color || '待定色号'"/> · <t t-out="this.coating(row.coating)"/></span>
+    </t>
+
+    <t t-name="nodo_product_archive.TemplateStatus">
+        <span class="npa-badge" t-att-data-tone="row.state === 'published' ? 'ready' : row.state === 'draft' ? 'pending' : ''"
+              t-out="this.status(row.state)"/>
+        <small t-att-class="row.has_mesh &amp;&amp; row.has_flats &amp;&amp; row.has_cost ? '' : 'npa-alert-text'"
+               t-out="!row.has_mesh ? '待基准三维' : !row.has_flats ? '待同版展开' : !row.has_cost ? '核价待补齐' : '三维 · 出图 · 核价齐备'"/>
+    </t>
+
+    <t t-name="nodo_product_archive.ConfigurationDraftDialog">
+        <Dialog title="this.props.previous ? '新建模板修订' : '新建产品模板'" size="'lg'"
+                contentClass="'o_nodo_product_archive'">
+            <div class="npa-form-fields">
+                <label>模板名称<input class="form-control" placeholder="例如 单开门 · 砚川控制 · 控制箱" required="required"
+                        t-att-value="this.state.name" t-on-input="(ev) => this.state.name = ev.target.value" maxlength="100"/></label>
+                <label>适用范围<select class="form-select" t-att-disabled="!!this.props.previous" t-on-change="(ev) => this.state.scope = ev.target.value">
+                    <option value="customer" t-att-selected="this.state.scope === 'customer'">来源客户专用</option>
+                    <option value="common" t-att-selected="this.state.scope === 'common'">本公司通用</option>
+                </select></label>
+            </div>
+            <form t-if="!this.props.lineId &amp;&amp; !this.props.archiveId" class="npa-draft-source" t-on-submit="this.search">
+                <label for="npa-source-search">基准报价明细</label>
+                <div class="npa-search">
+                    <input id="npa-source-search" type="search" placeholder="搜索报价号、柜型或客户" t-att-value="this.state.query"
+                           t-on-input="(ev) => this.state.query = ev.target.value"/>
+                    <button class="npa-outline" type="submit" t-att-disabled="this.state.loading">搜索</button>
+                </div>
+                <select class="form-select w-100" aria-label="基准报价明细" t-on-change="(ev) => this.state.selected = Number(ev.target.value)">
+                    <option value="0" t-att-selected="!this.state.selected"
+                            t-out="this.props.previous ? '沿用上一版的来源明细' : '请选择已保存的 AE 报价明细'"/>
+                    <option t-foreach="this.state.lines" t-as="line" t-key="line.id" t-att-value="line.id"
+                            t-att-selected="this.state.selected === line.id">
+                        <t t-out="line.order"/> · <t t-out="line.product"/> · <t t-out="line.spec"/> · <t t-out="line.customer"/>
+                    </option>
+                </select>
+                <p class="npa-guidance" t-if="!this.state.lines.length &amp;&amp; !this.state.loading">
+                    在「销售 → 报价单」保存 AE 选型并生成报价图后，可在此选择基准。
+                </p>
+                <button t-if="this.canPrepare()" class="npa-outline justify-self-start" type="button"
+                        t-on-click="this.prepareBaseline">新建基准报价</button>
+            </form>
+            <p class="npa-guidance" t-else="">按选定的报价配置和同版成果保存为模板草稿。</p>
+            <div class="alert alert-warning mt-3 mb-0" role="alert" t-if="this.state.error" t-out="this.state.error"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="this.save"
+                        t-att-disabled="this.state.busy || !this.state.name.trim() || (!this.state.selected &amp;&amp; !this.props.archiveId &amp;&amp; !this.props.previous)">
+                    保存模板草稿
+                </button>
+                <button class="btn btn-secondary" type="button" t-on-click="this.props.close">取消</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_product_archive.ConfigurationDetail">
+        <Dialog title="'产品模板'" size="'xl'" contentClass="'o_nodo_product_archive npa-dialog npa-config-dialog'"
+                footer="false" withBodyPadding="false">
+            <div t-if="this.state.error" class="alert alert-warning m-3" role="alert" t-out="this.state.error"/>
+            <t t-if="this.header">
+                <header class="npa-detail-heading">
+                    <div>
+                        <div class="npa-detail-title"><h2 t-out="this.header.name"/>
+                            <span class="npa-badge" t-att-data-tone="this.header.state === 'published' ? 'ready' : 'pending'"
+                                  t-out="this.status(this.header.state)"/></div>
+                        <p><strong t-out="this.header.customer?.name || '本公司通用'"/>
+                            <t t-if="this.header.customer?.code"> · <t t-out="this.header.customer.code"/></t></p>
+                    </div>
+                    <div class="npa-actions">
+                        <button t-if="this.data.can_refresh" type="button" class="npa-outline" t-att-disabled="this.state.changing"
+                                t-on-click="() => this.change('refresh')">更新基准资料</button>
+                        <button t-if="this.header.can_publish" type="button" class="btn btn-primary" t-att-disabled="this.state.changing"
+                                t-on-click="() => this.change('published')">启用此版</button>
+                        <button t-if="this.header.can_manage &amp;&amp; this.header.state === 'published'" type="button" class="npa-outline"
+                                t-on-click="this.revise">新建修订</button>
+                        <button t-if="this.header.can_manage &amp;&amp; this.header.state === 'published'" type="button" class="npa-outline"
+                                t-on-click="this.retire">停用</button>
+                        <button t-if="this.header.can_apply &amp;&amp; this.header.can_create" type="button" class="btn btn-primary"
+                                t-on-click="this.useTemplate">套用并改规格</button>
+                    </div>
+                </header>
+                <div class="npa-version-bar">
+                    <select aria-label="模板版本" t-att-disabled="this.state.loading" t-on-change="(ev) => this.load(Number(ev.target.value))">
+                        <option t-foreach="this.data.versions" t-as="item" t-key="item.id" t-att-value="item.id"
+                                t-att-selected="item.id === this.header.id" t-out="item.version"/>
+                    </select>
+                    <span class="npa-version-source" t-out="this.header.model"/>
+                    <span class="npa-version-fact"><small>基准规格</small> <b class="npa-measure" t-out="this.header.specification"/> mm</span>
+                    <span class="npa-version-fact" t-if="this.data.batch"><small>CAD 批次</small> <t t-out="this.data.batch"/></span>
+                    <span class="npa-version-fact" t-if="this.data.source_name"><small>来源报价</small> <t t-out="this.data.source_name"/></span>
+                </div>
+                <nav class="npa-tabs" aria-label="模板资料">
+                    <button t-foreach="this.tabs" t-as="tab" t-key="tab[0]" type="button"
+                            t-att-aria-pressed="tab[0] === this.state.tab ? 'true' : 'false'"
+                            t-on-click="() => this.state.tab = tab[0]" t-out="tab[1]"/>
+                </nav>
+                <div class="npa-empty" role="status" t-if="this.state.loading">正在读取基准资料…</div>
+                <section class="npa-detail-body npa-configuration" t-elif="this.state.tab === 'configuration'">
+                    <div class="npa-view-panel">
+                        <header class="npa-panel-head"><h3>基准柜体与安装</h3><small t-out="this.header.version"/></header>
+                        <div class="o_nodo_archived_model" t-if="this.data.model_archive" t-key="this.header.id">
+                            <t t-component="this.viewer" archive="this.data.model_archive" dimensions="this.data.dimensions"
+                               kind="this.header.kind" selected="this.state.nodes"/>
+                        </div>
+                        <div t-else="" class="npa-no-model"><i class="fa fa-cube" aria-hidden="true"/>
+                            <strong>待归档基准三维</strong>
+                            <span>在来源报价生成同版工程后，更新基准资料。</span>
+                        </div>
+                    </div>
+                    <div class="npa-config-side">
+                        <section class="npa-section">
+                            <header class="npa-panel-head"><h3>材料与喷涂</h3></header>
+                            <dl class="npa-facts">
+                                <div><dt>材质与板厚</dt><dd><t t-out="this.data.material"/> · <t t-out="this.data.thickness"/> mm</dd></div>
+                                <div><dt>色号与工艺</dt><dd><t t-out="this.header.color"/> · <t t-out="this.coating(this.header.coating)"/></dd></div>
+                                <div><dt>喷涂选面</dt><dd t-out="this.data.coating ? '按同版板件匹配' : '待同版选面'"/></div>
+                            </dl>
+                        </section>
+                        <section class="npa-section" t-if="this.selections.length">
+                            <header class="npa-panel-head"><h3>每台配置</h3></header>
+                            <div class="npa-part-group" t-foreach="this.selections" t-as="group" t-key="group.label">
+                                <h4 t-out="group.label"/>
+                                <div class="npa-part" t-foreach="group.rows" t-as="item" t-key="item_index"
+                                     t-att-data-selected="this.state.picked === group.label + item_index ? 'true' : 'false'">
+                                    <button t-if="item.instances?.length" type="button" class="npa-link"
+                                            t-on-click="() => this.pick(item, group.label + item_index)" t-out="item.name"/>
+                                    <strong t-else="" t-out="item.name"/>
+                                    <b class="npa-part-qty"><t t-out="item.quantity ?? '待核对'"/> <t t-out="item.unit === 'piece' ? '件' : item.unit === 'metre' ? 'm' : ''"/></b>
+                                    <small><t t-out="item.code"/> · <t t-out="item.specification"/></small>
+                                    <span class="npa-badge" t-att-data-tone="item.review ? 'pending' : 'ready'"
+                                          t-out="item.status || (item.review ? '待核对' : '已归档')"/>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </section>
+                <section class="npa-detail-body" t-elif="this.state.tab === 'drawings'">
+                    <div class="npa-section">
+                        <header class="npa-panel-head"><h3>基准出图资源</h3>
+                            <small t-if="this.data.source.number"><t t-out="this.data.source.number"/> / <t t-out="this.data.source.revision"/></small></header>
+                        <div t-if="!this.data.files.length" class="npa-empty"><strong>出图资源待归档</strong></div>
+                        <table t-else="" class="npa-table">
+                            <thead><tr><th>文件</th><th>操作</th></tr></thead>
+                            <tbody><tr t-foreach="this.data.files" t-as="file" t-key="file.key">
+                                <td><strong t-out="file.name"/></td><td>
+                                    <button t-if="file.format === 'SVG'" type="button" class="npa-link" t-on-click="() => this.openFile(file)">预览展开</button>
+                                    <a class="npa-outline" t-att-href="file.url" download="" t-out="'下载 ' + file.format"/>
+                                </td></tr></tbody>
+                        </table>
+                        <div class="npa-table-wrap" t-if="this.data.sheets.length">
+                            <table class="npa-table" aria-label="同版板件清单">
+                                <thead><tr><th>板件 / 图号</th><th>材质</th><th>板厚 mm</th><th>每台件数</th><th>展开面积 m²</th></tr></thead>
+                                <tbody><tr t-foreach="this.data.sheets" t-as="sheet" t-key="sheet.key">
+                                    <td><strong t-out="sheet.name"/><small t-out="sheet.code"/></td><td t-out="sheet.material"/>
+                                    <td t-out="sheet.thickness"/><td t-out="sheet.quantity"/><td t-out="sheet.area?.toFixed(6) ?? '—'"/>
+                                </tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                <section class="npa-detail-body" t-else="">
+                    <div t-if="this.data.prices?.quote != null" class="npa-reference-price">
+                        <strong>基准报价</strong><b class="npa-amount" t-out="this.money(this.data.prices.quote, this.data.prices.currency)"/>
+                        <small t-out="this.data.prices.tax_label"/>
+                    </div>
+                    <div class="npa-section">
+                        <header class="npa-panel-head"><h3>基准核价清单</h3>
+                            <small t-if="this.data.prices?.date" t-out="this.data.prices.date"/></header>
+                        <p class="npa-evidence-note" t-if="!this.data.can_read_cost">核价清单按成本权限查看。</p>
+                        <t t-else="">
+                            <table class="npa-table npa-cost-table">
+                                <thead><tr><th>项目</th><th class="npa-number">元/台</th><th class="npa-number">行金额</th><th>状态与依据</th></tr></thead>
+                                <tbody><tr t-foreach="this.costItems" t-as="row" t-key="row.key">
+                                    <td><button t-if="this.detailedCosts || row.detail" type="button" class="npa-link" t-on-click="() => this.openCost(row)" t-out="row.name"/>
+                                        <strong t-else="" t-out="row.name"/></td>
+                                    <td class="npa-number npa-amount" t-out="this.amount(row.unit)"/>
+                                    <td class="npa-number" t-out="this.amount(row.line)"/>
+                                    <td><span class="npa-badge" t-att-data-tone="row.unit == null ? 'pending' : 'ready'" t-out="row.status"/>
+                                        <small t-out="row.source"/></td>
+                                </tr></tbody>
+                            </table>
+                            <dl class="npa-facts npa-cost-totals" t-if="this.detailedCosts">
+                                <div><dt>成本单价</dt><dd t-out="this.amount(this.data.prices.values.unit)"/></div>
+                                <div><dt>成本行合计</dt><dd t-out="this.amount(this.data.prices.values.line)"/></div>
+                                <div><dt>试算报价</dt><dd t-out="this.amount(this.data.prices.values.options.quote)"/></div>
+                                <div><dt>毛利率 / 净利率</dt><dd><t t-out="this.amount(this.data.prices.values.pricing?.gross_margin)"/>% /
+                                    <t t-out="this.amount(this.data.prices.values.pricing?.net_margin)"/>%</dd></div>
+                            </dl>
+                        </t>
+                    </div>
+                </section>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_product_archive.ProductUseDialog">
+        <Dialog title="this.state.source === 'history' ? '历史产品复购' : this.state.source === 'base' ? '套用基础规格' : '套用产品模板'" size="'lg'"
+                contentClass="'o_nodo_product_archive'">
+            <t t-if="!this.state.selected">
+                <div class="npa-switch mb-3" role="group" aria-label="产品来源">
+                    <button type="button" t-on-click="() => this.switchSource('base')"
+                            t-att-aria-pressed="this.state.source === 'base' ? 'true' : 'false'">基础模型</button>
+                    <button type="button" t-on-click="() => this.switchSource('template')"
+                            t-att-aria-pressed="this.state.source === 'template' ? 'true' : 'false'">产品模板</button>
+                    <button type="button" t-on-click="() => this.switchSource('history')"
+                            t-att-aria-pressed="this.state.source === 'history' ? 'true' : 'false'">历史产品</button>
+                </div>
+                <form class="npa-search" t-on-submit="this.search">
+                    <input type="search" placeholder="搜索名称、型号或报价编号" aria-label="搜索可套用产品"
+                           t-att-value="this.state.query" t-on-input="(ev) => this.state.query = ev.target.value"/>
+                    <button type="submit" class="npa-outline">搜索</button>
+                </form>
+                <div t-if="this.state.loading" class="npa-empty" role="status">正在读取可用产品…</div>
+                <div class="npa-empty" t-elif="!this.state.data?.rows.length">
+                    <strong t-out="this.state.source === 'history' ? '当前客户暂无历史产品' : this.state.source === 'base' ? '没有符合条件的基础规格' : '当前客户暂无已启用模板'"/>
+                </div>
+                <div class="npa-source-list" t-else="">
+                    <button t-foreach="this.state.data.rows" t-as="row" t-key="row.id" type="button"
+                            t-att-disabled="this.state.source === 'history' ? !row.copy_ready : !row.can_apply"
+                            t-on-click="() => this.pick(row)">
+                        <span><strong t-out="row.name"/><small><t t-out="row.model"/> · <t t-out="row.version || row.nickname"/> · <t t-out="row.specification"/> mm</small></span>
+                        <span class="npa-badge" t-att-data-tone="row.exact || row.can_apply || row.copy_ready ? 'ready' : 'pending'"
+                              t-out="row.exact ? '可原样复购' : row.can_apply ? (this.state.source === 'base' ? '可套用规格' : '可改规格') : row.copy_ready ? '可沿用配置' : row.status || '待核对'"/>
+                    </button>
+                </div>
+                <div t-if="this.pages > 1" class="npa-pagination">
+                    <button class="npa-outline" type="button" t-att-disabled="this.state.page &lt;= 1"
+                            t-on-click="() => this.page(this.state.page - 1)">上一页</button>
+                    <span><t t-out="this.state.page"/> / <t t-out="this.pages"/></span>
+                    <button class="npa-outline" type="button" t-att-disabled="this.state.page >= this.pages"
+                            t-on-click="() => this.page(this.state.page + 1)">下一页</button>
+                </div>
+            </t>
+            <t t-else="">
+                <div class="npa-use-heading">
+                    <div><strong t-out="this.state.selected.name"/>
+                        <small><t t-out="this.state.selected.model"/> · <t t-out="this.state.source === 'base' ? this.state.selected.nickname : this.state.selected.reference || this.state.selected.version"/></small>
+                        <small t-if="this.state.source === 'template'">
+                            <t t-out="this.state.selected.color || '待选色'"/> · <t t-out="this.state.selected.accessories"/> 项附件
+                            · <t t-out="this.state.selected.auxiliary"/> 项加配辅材
+                        </small>
+                    </div>
+                    <div class="npa-actions">
+                        <button t-if="this.state.source === 'template' &amp;&amp; !this.props.entry" class="npa-outline" type="button"
+                                t-on-click="this.openStandard">查看标准</button>
+                        <button t-if="!this.props.entry" class="npa-outline" type="button" t-on-click="() => this.state.selected = null">重选产品</button>
+                    </div>
+                </div>
+                <div class="npa-switch mb-3" t-if="this.state.selected.exact" role="group" aria-label="复购方式">
+                    <button type="button" t-att-aria-pressed="this.state.exact ? 'true' : 'false'"
+                            t-on-click="() => this.setExact(true)">原样复购</button>
+                    <button type="button" t-att-aria-pressed="this.state.exact ? 'false' : 'true'"
+                            t-on-click="() => this.setExact(false)">沿用配置改规格</button>
+                </div>
+                <form t-if="this.needsCustomer"
+                      class="npa-draft-source" t-on-submit="this.findCustomers">
+                    <label for="npa-customer-search">报价客户</label>
+                    <div class="npa-search">
+                        <input type="search" id="npa-customer-search" placeholder="搜索客户名或客户编号"
+                               t-att-value="this.state.customerQuery" t-on-input="(ev) => this.state.customerQuery = ev.target.value"/>
+                        <button type="submit" class="npa-outline">搜索</button>
+                    </div>
+                    <select class="form-select w-100" aria-label="报价客户" t-on-change="(ev) => this.state.customer = Number(ev.target.value)">
+                        <option value="0">请选择客户档案</option>
+                        <option t-foreach="this.state.customers" t-as="customer" t-key="customer.id" t-att-value="customer.id"
+                                t-att-selected="customer.id === this.state.customer"><t t-out="customer.name"/> · <t t-out="customer.code"/></option>
+                    </select>
+                </form>
+                <div class="npa-spec-form">
+                    <label t-foreach="this.axes" t-as="axis" t-key="axis[0]">
+                        <span><t t-out="axis[1]"/> <small>mm</small></span>
+                        <input type="number" min="1" max="10000" step="any" class="form-control" t-att-readonly="this.state.exact || this.state.source === 'base'"
+                               t-att-value="this.state.dimensions[axis[0]]" t-on-input="(ev) => this.state.dimensions[axis[0]] = ev.target.value"/>
+                        <small>基准 <t t-out="this.state.selected.dimensions[axis[0]]"/></small>
+                    </label>
+                    <label><span>台数</span><input type="number" min="1" step="1" class="form-control"
+                               t-att-value="this.state.quantity" t-on-input="(ev) => this.state.quantity = ev.target.value"/></label>
+                </div>
+                <p class="npa-guidance" t-if="this.state.source === 'base'">按本规格带入标配。附件与辅料可在报价选型中按单增加。</p>
+                <p class="npa-guidance" t-else="" t-out="this.state.exact ? '系统核对当前工艺和装配。匹配时沿用同版三维与取量，本单重新核价。' : '保存后按本次规格匹配标配，选配随配置带入。'"/>
+            </t>
+            <div t-if="this.state.error" class="alert alert-warning mt-3 mb-0" role="alert" t-out="this.state.error"/>
+            <t t-set-slot="footer">
+                <button t-if="this.state.selected" type="button" class="btn btn-primary" t-on-click="this.apply"
+                        t-att-disabled="!this.canApply || this.state.busy" t-out="this.props.orderId ? '加入报价' : '新建报价草稿'"/>
+                <button class="btn btn-secondary" type="button" t-on-click="this.props.close">关闭</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_product_archive.ProductFlatPreview">
+        <Dialog title="this.props.file.name" size="'xl'" contentClass="'o_nodo_product_archive'">
+            <div class="npa-flat-preview"><img t-att-src="this.props.file.preview || this.props.file.url" t-att-alt="this.props.file.name"/></div>
+            <t t-set-slot="footer">
+                <a class="btn btn-primary" t-att-href="this.props.file.download || this.props.file.url" download=""
+                   t-out="this.props.file.download ? '下载原图' : '下载展开'"/>
+                <button type="button" class="btn btn-secondary" t-on-click="this.props.close">关闭</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_product_archive.QuoteProductSources" t-inherit="nodo_contract.QuoteSelectionTable" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_quote_selection_toolbar')]/button[1]" position="after">
+            <div class="o_nodo_quote_template_actions" t-if="this.editable &amp;&amp; !this.state.drawing">
+                <button type="button" class="btn btn-outline-primary" t-att-disabled="this.busy"
+                        t-on-click="() => this.openProductPicker('template')">套用模板</button>
+                <button type="button" class="btn btn-outline-secondary" t-att-disabled="this.busy"
+                        t-on-click="() => this.openProductPicker('history')">历史复购</button>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('o_quote_product_picker')]" position="attributes">
+            <attribute name="t-if">this.editable &amp;&amp; !row.product_source &amp;&amp; (row.source === 'manual' || row.independent)</attribute>
+        </xpath>
+        <xpath expr="//small[hasclass('o_nodo_quote_source')]" position="after">
+            <button t-if="row.product_source?.type === 'template'" type="button" class="o_nodo_quote_product_origin"
+                    t-on-click="() => this.openProductTemplate(row.product_source.id)">
+                <t t-out="row.product_source.version"/> · <t t-out="row.product_source.name"/>
+            </button>
+            <small t-if="row.product_source?.type === 'base'" class="o_nodo_quote_product_origin">
+                基础规格 · <t t-out="row.product_source.specification"/> mm
+            </small>
+            <small t-if="row.product_source?.type === 'history'" class="o_nodo_quote_product_origin" t-att-data-ready="row.product_source.reused">
+                <t t-out="row.product_source.reused ? '已引用同版工程' : row.product_source.mode === 'exact' ? '工程待重新核对' : '沿用历史配置'"/>
+                · <t t-out="row.product_source.name"/>
+            </small>
+        </xpath>
+        <xpath expr="//div[hasclass('o_quote_row_actions')]" position="inside">
+            <button t-if="row.line_id &amp;&amp; row.draw_assembly &amp;&amp; this.productMaintainer()" type="button"
+                    class="btn btn-outline-secondary btn-sm" t-on-click="() => this.saveProductTemplate(row)">另存模板</button>
+        </xpath>
+    </t>
+
+    <t t-name="nodo_product_archive.QuoteHistoricalPrice" t-inherit="nodo_contract_draw.SaleQuoteCost" t-inherit-mode="extension">
+        <xpath expr="//header[hasclass('o_nodo_sales_cost_head')]" position="after">
+            <div t-if="!this.orderView() &amp;&amp; row?.product_source?.type === 'history'" class="o_nodo_quote_history_price">
+                <strong>历史报价 <t t-out="row.product_source.name"/></strong>
+                <b><t t-out="row.product_source.currency"/> <t t-out="this.amount(row.product_source.price)"/> /台</b>
+                <small t-out="row.product_source.tax_label"/>
+                <span>本次报价 <t t-out="row.unit == null ? '待核算' : row.product_source.current_currency + ' ' + this.amount(row.unit) + ' /台'"/></span>
+                <small t-if="row.product_source.delta != null">差额 <t t-out="this.amount(row.product_source.delta)"/> /台</small>
+                <small t-elif="row.unit != null">币种或含税口径不同</small>
+            </div>
+        </xpath>
+    </t>
+
+    <t t-name="nodo_product_archive.ArchivedSheetCostLinks" t-inherit="nodo_contract_draw.QuoteSummaryDetail" t-inherit-mode="extension">
+        <xpath expr="//table[hasclass('nd-qs-sheet-detail')]//td[1]" position="inside">
+            <t t-set="sheet" t-value="this.props.sheets?.find(file => file.key === part.key)"/>
+            <button t-if="sheet &amp;&amp; this.props.previewSheet" type="button" class="btn btn-link btn-sm p-0"
+                    t-on-click="() => this.props.previewSheet(sheet)">查看当版展开</button>
+        </xpath>
+    </t>
+</templates>

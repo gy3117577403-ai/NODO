@@ -1,0 +1,143 @@
+.o_nodo_product_archive {
+    .npa-actions, .npa-file-list {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px;
+    }
+    .npa-file-list { padding: 12px; }
+    .npa-template-name {
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .npa-color-swatch {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-inline-end: 6px;
+        border: 1px solid $nodo-input-outline;
+        border-radius: 3px;
+        vertical-align: -1px;
+    }
+    .npa-template-empty {
+        align-content: center;
+        min-height: 210px;
+        background: linear-gradient(180deg, $nodo-card 0%, $nodo-panel 100%);
+        i { color: $nodo-primary; font-size: 22px; }
+    }
+    .npa-form-fields, .npa-spec-form {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr) minmax(142px, .45fr);
+        label { display: grid; align-content: start; gap: 5px; color: $nodo-label-text; font-weight: 650; }
+        input, select { min-height: 36px; border-color: $nodo-input-outline; }
+    }
+    .npa-spec-form {
+        grid-template-columns: repeat(4, minmax(76px, 1fr));
+        input { font-size: 16px; color: $nodo-business-amount; font-weight: 700; font-variant-numeric: tabular-nums; }
+        input[readonly] { background: $nodo-label-bg; }
+        small { font-weight: 400; }
+    }
+    .npa-draft-source {
+        display: grid;
+        gap: 7px;
+        margin-block: 14px;
+        select, .npa-search { max-width: none; }
+    }
+    .npa-guidance { margin-top: 10px; color: $nodo-label-text; }
+    .npa-source-list {
+        display: grid;
+        gap: 5px;
+        margin-top: 12px;
+        max-height: clamp(160px, 45vh, 385px);
+        overflow: auto;
+        button {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            padding: 8px 11px;
+            text-align: start;
+            border: 1px solid $nodo-border;
+            border-radius: 6px;
+            background: $nodo-card;
+            color: $nodo-business-amount;
+        }
+        button:not(:disabled):hover { background: $nodo-business-amount-soft; border-color: $nodo-business-amount; }
+        small { display: block; margin-top: 2px; }
+    }
+    .npa-use-heading, .npa-reference-price {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        border: 1px solid $nodo-border;
+        border-radius: 7px;
+        background: $nodo-business-amount-soft;
+        color: $nodo-business-amount;
+        strong { font-size: 15px; }
+    }
+    .npa-use-heading small { display: block; }
+    .npa-reference-price { justify-content: flex-start; }
+    .npa-flat-preview {
+        display: grid;
+        place-items: center;
+        min-height: 230px;
+        background: $nodo-panel;
+        border-radius: 8px;
+        img { max-width: 100%; max-height: 64vh; object-fit: contain; }
+    }
+}
+
+.o_nodo_quote_template_actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-inline-end: auto;
+}
+.o_nodo_base_cabinet_rate {
+    display: inline-flex;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: $nodo-business-amount-soft;
+    color: $nodo-business-amount;
+    font-size: 12px;
+}
+.o_nodo_quote_product_origin {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 4px;
+    padding: 2px 6px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: $nodo-business-amount-soft;
+    color: $nodo-business-amount;
+    font-size: 11px;
+    text-align: start;
+    overflow-wrap: anywhere;
+    &[data-ready="true"] { background: $nodo-positive-bg; color: $nodo-positive-text; }
+}
+.o_nodo_quote_history_price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 7px;
+    margin: 9px 0;
+    padding: 9px 12px;
+    border: 1px solid $nodo-border;
+    border-radius: 6px;
+    background: $nodo-business-amount-soft;
+    color: $nodo-business-amount;
+    small { color: $nodo-label-text; }
+    span { margin-inline-start: auto; }
+}
+
+@media (max-width: 575px) {
+    .o_nodo_product_archive .npa-spec-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .o_nodo_product_archive .npa-form-fields { grid-template-columns: minmax(0, 1fr); }
+}

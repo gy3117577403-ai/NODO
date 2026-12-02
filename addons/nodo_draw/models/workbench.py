@@ -325,8 +325,17 @@ class DrawJob(models.Model):
         # Draft requests are dispatched when their caller starts polling.
         self.sudo().search([('final_state','=',False),('preview_user_id','=',False)],order='id',limit=200)._dispatch()
 
+    def _lock_dispatch_batch(self):
+        if not self:
+            return self
+        self.env.cr.execute(
+            'SELECT id FROM nodo_draw_job WHERE id IN %s ORDER BY id FOR UPDATE SKIP LOCKED', [tuple(self.ids)],
+        )
+        return self.browse(row[0] for row in self.env.cr.fetchall())
+
     def _dispatch(self):
-        for job in self:
+        jobs = self._lock_dispatch_batch()
+        for job in jobs:
             folder = job._folder()
             folder.mkdir(parents=True, exist_ok=True)
             request = folder / 'request.json'
@@ -337,6 +346,7 @@ class DrawJob(models.Model):
             state = read_json(folder / 'status.json').get('state')
             if state in ('done','failed') and job.final_state != state:
                 job.sudo().write({'final_state':state})
+        return jobs
 
     def _info(self):
         self.ensure_one()

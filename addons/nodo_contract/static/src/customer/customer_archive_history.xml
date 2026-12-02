@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.CustomerArchivePdf">
+        <iframe class="o_nodo_archive_pdf" t-ref="this.frame" t-att-src="this.viewerUrl" t-att-title="this.props.title"/>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveHistory">
+        <t t-set="view" t-value="this.archiveView"/>
+        <div class="o_nodo_archive_history">
+            <div class="o_nodo_archive_history_toolbar">
+                <button type="button" class="o_nodo_archive_link" t-on-click="this.back">
+                    <i class="fa fa-angle-left" aria-hidden="true"/> 返回
+                </button>
+                <span class="o_nodo_archive_subtext" t-esc="this.subtitle"/>
+                <div t-if="view.kind === 'version'" class="o_nodo_archive_history_tabs" role="group" aria-label="查看版本">
+                    <button t-foreach="this.orderedVersions" t-as="choice" t-key="choice.id" type="button"
+                            t-att-aria-pressed="view.id === choice.id ? 'true' : 'false'"
+                            t-on-click="() => this.pickVersion(choice.id)" t-esc="choice.label"/>
+                </div>
+                <div t-elif="view.kind === 'compare'" class="o_nodo_archive_compare_choices">
+                    <label>对比前
+                        <select class="form-select form-select-sm" aria-label="对比前" t-att-value="view.before"
+                                t-on-change="(ev) => this.pickComparison('before', ev.target.value)">
+                            <option t-foreach="this.orderedVersions" t-as="choice" t-key="choice.id" t-att-value="choice.id"
+                                    t-att-selected="choice.id === view.before" t-att-disabled="choice.id === view.after" t-esc="choice.label"/>
+                        </select>
+                    </label>
+                    <label>对比后
+                        <select class="form-select form-select-sm" aria-label="对比后" t-att-value="view.after"
+                                t-on-change="(ev) => this.pickComparison('after', ev.target.value)">
+                            <option t-foreach="this.orderedVersions" t-as="choice" t-key="choice.id" t-att-value="choice.id"
+                                    t-att-selected="choice.id === view.after" t-att-disabled="choice.id === view.before" t-esc="choice.label"/>
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <t t-if="view.kind === 'signature'" t-call="nodo_contract.CustomerArchiveSignature"/>
+            <div t-elif="this.state.errors[this.requestKey]" role="status" class="o_nodo_archive_empty">
+                历史资料读取失败 <button type="button" class="o_nodo_archive_link" t-on-click="this.loadHistory">重试</button>
+            </div>
+            <div t-elif="!this.history" role="status" class="o_nodo_archive_empty">正在读取历史资料…</div>
+            <t t-elif="view.kind === 'version'" t-call="nodo_contract.CustomerArchiveVersion"/>
+            <t t-else="" t-call="nodo_contract.CustomerArchiveComparison"/>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveVersion">
+        <t t-set="version" t-value="this.version"/>
+        <t t-set="quote" t-value="version.quote"/>
+        <t t-set="file" t-value="this.selectedDrawing"/>
+        <div class="o_nodo_archive_history_workspace">
+            <section class="o_nodo_archive_card" aria-label="当版文件">
+                <header>
+                    <div class="o_nodo_archive_history_tabs" role="group" aria-label="当版文件类型">
+                        <button type="button" t-att-aria-pressed="view.tab === 'quote' ? 'true' : 'false'" t-on-click="() => view.tab = 'quote'">报价</button>
+                        <button type="button" t-att-aria-pressed="view.tab === 'drawing' ? 'true' : 'false'" t-on-click="() => view.tab = 'drawing'">原图</button>
+                    </div>
+                    <t t-if="view.tab === 'quote' and version.quote_pdf">
+                        <a class="o_nodo_archive_link" t-att-href="this.versionFileUrl(version, null, true)">下载归档 PDF</a>
+                    </t>
+                    <t t-elif="view.tab === 'drawing' and file?.available">
+                        <a class="o_nodo_archive_link" t-att-href="this.versionFileUrl(version, file, true)">下载原图</a>
+                    </t>
+                </header>
+                <t t-if="view.tab === 'quote'">
+                    <CustomerArchivePdf t-if="version.quote_pdf" url="this.versionFileUrl(version)" title="version.label + ' 归档报价'"/>
+                    <div t-elif="quote" class="o_nodo_archive_quote_preview" aria-label="报价快照">
+                        <span class="o_nodo_archive_badge" data-tone="neutral">按 <t t-esc="version.label"/> 快照复现</span>
+                        <t t-call="nodo_contract.CustomerArchiveQuoteSheet"/>
+                    </div>
+                    <div t-else="" class="o_nodo_archive_file_empty">该版本报价快照未归档</div>
+                </t>
+                <t t-else="">
+                    <div t-if="version.drawings.length &gt; 1" class="o_nodo_archive_drawing_picker">
+                        <label>柜体原图
+                            <select aria-label="柜体原图" class="form-select form-select-sm" t-att-value="file.key"
+                                    t-on-change="(ev) => view.drawingKey = ev.target.value">
+                                <option t-foreach="version.drawings" t-as="drawing" t-key="drawing.key"
+                                        t-att-value="drawing.key" t-att-selected="drawing.key === file.key"
+                                        t-esc="drawing.product + (drawing.revision ? ' · ' + drawing.revision : ' · 未归档')"/>
+                            </select>
+                        </label>
+                    </div>
+                    <CustomerArchivePdf t-if="file?.available" url="this.versionFileUrl(version, file)"
+                                        title="version.label + ' · ' + file.revision + ' 原图'"/>
+                    <div t-else="" role="status" class="o_nodo_archive_file_empty"
+                         t-esc="file?.id ? version.label + ' 原图归档不可用' : version.label + ' 原图未归档'"/>
+                </t>
+            </section>
+            <aside class="o_nodo_archive_card o_nodo_archive_history_facts" aria-label="当版信息">
+                <header>
+                    <h2 t-esc="version.label"/>
+                    <span t-if="version.accepted_at" class="o_nodo_archive_badge" data-tone="positive">客户已确认</span>
+                    <span t-else="" class="o_nodo_archive_badge">已发出</span>
+                </header>
+                <dl>
+                    <div t-if="quote">
+                        <dt t-esc="quote.tax_included ? '含税报价' : '未税报价'"/>
+                        <dd class="o_nodo_archive_history_amount" t-esc="this.formatSalesAmount(quote.total, quote.currency)"/>
+                    </div>
+                    <div><dt>发出时间</dt><dd t-esc="this.formatActivityTime(version.sent_at, 'yyyy-MM-dd HH:mm')"/></div>
+                    <div t-if="quote">
+                        <dt>规格与数量</dt>
+                        <dd t-foreach="quote.lines" t-as="line" t-key="line_index">
+                            <strong t-esc="line.name"/>
+                            <span class="o_nodo_archive_subtext" t-esc="line.specification + ' · ' + line.quantity + ' ' + line.unit"/>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>图号／图版</dt>
+                        <dd t-if="file?.id" t-esc="file.number + '／' + file.revision"/>
+                        <dd t-else=""><span class="o_nodo_archive_badge" data-tone="pending">未归档</span></dd>
+                    </div>
+                    <div t-if="file?.requirements">
+                        <dt>归档图纸说明</dt><dd class="o_nodo_archive_history_note" t-esc="file.requirements"/>
+                    </div>
+                </dl>
+            </aside>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveQuoteSheet">
+        <article class="o_nodo_archive_quote_sheet">
+            <header><h3>客户报价</h3><strong t-esc="version.reference"/></header>
+            <dl class="o_nodo_archive_quote_parties" aria-label="报价抬头">
+                <div><dt>买方</dt><dd t-esc="quote.buyer || '—'"/></div>
+                <div><dt>卖方</dt><dd t-esc="quote.seller || '—'"/></div>
+                <div><dt>报价日期</dt><dd t-esc="quote.date || '—'"/></div>
+                <div><dt>交付日期</dt><dd t-esc="quote.delivery || '—'"/></div>
+                <div><dt>付款条款</dt><dd t-esc="quote.payment_terms || '—'"/></div>
+            </dl>
+            <div class="o_nodo_archive_table_wrap">
+                <table class="o_nodo_archive_table">
+                    <thead><tr><th scope="col">名称／规格</th><th scope="col">数量</th>
+                        <th scope="col" class="o_nodo_archive_money">折后单价</th><th scope="col" class="o_nodo_archive_money">折后小计</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="quote.lines" t-as="line" t-key="line_index">
+                            <th scope="row">
+                                <strong t-esc="line.name"/>
+                                <span class="o_nodo_archive_subtext" t-esc="line.specification"/>
+                                <span t-if="line.remark" class="o_nodo_archive_subtext o_nodo_archive_history_note" t-esc="line.remark"/>
+                            </th>
+                            <td t-esc="line.quantity + ' ' + line.unit"/>
+                            <td class="o_nodo_archive_money" t-esc="this.formatSalesAmount(line.unit_price, quote.currency)"/>
+                            <td class="o_nodo_archive_money" t-esc="this.formatSalesAmount(line.total, quote.currency)"/>
+                        </tr>
+                    </tbody>
+                    <tfoot><tr><th scope="row" colspan="3" t-esc="quote.tax_included ? '含税合计' : '未税合计'"/>
+                        <td class="o_nodo_archive_money" t-esc="this.formatSalesAmount(quote.total, quote.currency)"/></tr></tfoot>
+                </table>
+            </div>
+        </article>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveComparison">
+        <t t-set="first" t-value="this.history.versions[0]"/>
+        <t t-set="second" t-value="this.history.versions[1]"/>
+        <section class="o_nodo_archive_card" aria-label="两版差异">
+            <header>
+                <div class="o_nodo_archive_compare_caption">
+                    <h2>两版差异</h2>
+                    <span t-if="second.accepted_at" class="o_nodo_archive_badge" data-tone="positive"><t t-esc="second.label"/> 已确认</span>
+                </div>
+                <div class="o_nodo_archive_signed_links">
+                    <button t-if="this.comparisonAgreement" type="button" class="o_nodo_archive_link"
+                            t-on-click="() => this.openSignature(this.comparisonAgreement)">
+                        预览 <t t-esc="second.label"/> 签订件
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" t-on-click="() => view.showAll = !view.showAll"
+                            t-esc="view.showAll ? '仅显示变化' : '显示全部字段'"/>
+                </div>
+            </header>
+            <div t-if="!this.comparisonRows.length" class="o_nodo_archive_empty">已归档的可比字段一致</div>
+            <div t-else="" class="o_nodo_archive_table_wrap">
+                <table class="o_nodo_archive_table o_nodo_archive_diff_table">
+                    <thead><tr><th scope="col">变化项</th><th scope="col" t-esc="first.label"/>
+                        <th scope="col" t-esc="second.label"/><th scope="col">变化说明</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="this.comparisonRows" t-as="row" t-key="row.key" t-att-data-state="row.state">
+                            <th scope="row">
+                                <button type="button" class="o_nodo_archive_link"
+                                        t-on-click="() => view.evidence = view.evidence?.key === row.key ? null : row"
+                                        t-att-aria-expanded="view.evidence?.key === row.key" t-esc="row.label"/>
+                            </th>
+                            <td class="o_nodo_archive_diff_previous" t-att-class="{'o_nodo_archive_money': row.money}"
+                                t-esc="this.comparisonValue(row, 'before', first)"/>
+                            <td class="o_nodo_archive_diff_current" t-att-class="{'o_nodo_archive_money': row.money}"
+                                t-esc="this.comparisonValue(row, 'after', second)"/>
+                            <td class="o_nodo_archive_diff_change">
+                                <span t-if="row.from_note" class="o_nodo_archive_subtext">归档说明</span>
+                                <span t-att-class="{'o_nodo_archive_badge': row.state === 'review', 'o_nodo_archive_history_note': row.from_note}"
+                                      t-att-data-tone="row.state === 'review' ? 'pending' : undefined"
+                                      t-esc="this.comparisonStatus(row, second)"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <t t-if="view.evidence" t-call="nodo_contract.CustomerArchiveComparisonEvidence"/>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveComparisonEvidence">
+        <t t-set="drawingEvidence" t-value="view.evidence.target === 'drawing'"/>
+        <section class="o_nodo_archive_history_evidence" t-att-aria-label="drawingEvidence ? '两版原图' : '两版报价明细'">
+            <div t-foreach="this.history.versions" t-as="version" t-key="version.id" class="o_nodo_archive_card">
+                <t t-set="file" t-value="drawingEvidence ? view.evidence.files[version_index] : null"/>
+                <t t-set="quote" t-value="version.quote"/>
+                <header>
+                    <h2 t-esc="version.label + (file?.id ? ' · ' + file.number + '／' + file.revision : '')"/>
+                    <a t-if="file?.available" class="o_nodo_archive_link" t-att-href="this.versionFileUrl(version, file, true)">下载原图</a>
+                    <button t-if="!drawingEvidence" type="button" class="o_nodo_archive_link" t-on-click="() => this.openVersion(version.id)">查看当版</button>
+                </header>
+                <t t-if="drawingEvidence">
+                    <CustomerArchivePdf t-if="file?.available" url="this.versionFileUrl(version, file)"
+                                        title="version.label + ' · ' + file.revision + ' 原图'"/>
+                    <div t-else="" class="o_nodo_archive_file_empty"
+                         t-esc="file?.id ? version.label + ' 原图归档不可用' : version.label + ' 原图未归档'"/>
+                </t>
+                <t t-elif="quote" t-call="nodo_contract.CustomerArchiveQuoteSheet"/>
+                <div t-else="" class="o_nodo_archive_file_empty">报价快照未归档</div>
+            </div>
+        </section>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveSignature">
+        <t t-set="agreement" t-value="view.agreement"/>
+        <div class="o_nodo_archive_history_workspace">
+            <section class="o_nodo_archive_card" aria-label="签订原件">
+                <header>
+                    <h2 t-esc="agreement.filename"/>
+                    <a class="o_nodo_archive_link" t-att-href="this.proofUrl(agreement.id, true)">下载原件</a>
+                </header>
+                <CustomerArchivePdf t-if="this.isPdf(agreement)" url="this.proofUrl(agreement.id)" title="'合同签订件 PDF'"/>
+                <div t-else="" class="o_nodo_archive_signed_image">
+                    <img t-att-src="this.proofUrl(agreement.id)" t-att-alt="agreement.filename"/>
+                </div>
+            </section>
+            <aside class="o_nodo_archive_card o_nodo_archive_history_facts" aria-label="签约信息">
+                <header><h2>签约信息</h2><span class="o_nodo_archive_badge" data-tone="positive" t-esc="agreement.status"/></header>
+                <dl>
+                    <div><dt>合同编号</dt><dd t-esc="agreement.number"/></div>
+                    <div><dt>对应报价</dt><dd t-esc="agreement.reference"/></div>
+                    <div><dt>签订日期</dt><dd t-esc="agreement.signing_date"/></div>
+                    <div t-if="agreement.converted">
+                        <dt>含税订单金额</dt><dd class="o_nodo_archive_history_amount" t-esc="this.formatSalesAmount(this.data.amount, this.data.currency)"/>
+                    </div>
+                </dl>
+            </aside>
+        </div>
+    </t>
+</templates>

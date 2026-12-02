@@ -37,6 +37,25 @@
         <field name="orientation_token" invisible="1"/>
         <field name="file_data_page" invisible="1"/>
         <field name="page_count" invisible="1"/>
+        <field name="cabinet_height_mm" invisible="1"/>
+        <field name="technical_notes" invisible="1"/>
+        <field name="drawing_field_sources" invisible="1"/>
+        <field name="ae_selection_data" invisible="1"/>
+        <field name="accessory_selection_data" invisible="1"/>
+        <field name="product_series" invisible="1"/>
+        <field name="quantity" invisible="1"/>
+        <field name="width_mm" invisible="1"/>
+        <field name="width_expression" invisible="1"/>
+        <field name="depth_mm" invisible="1"/>
+        <field name="height_mm" invisible="1"/>
+        <field name="base_height_mm" invisible="1"/>
+        <field name="material" invisible="1"/>
+        <field name="coating_type" invisible="1"/>
+        <field name="display_color" invisible="1"/>
+        <field name="thickness_mm" invisible="1"/>
+        <field name="door_type" invisible="1"/>
+        <field name="cabinet_configuration" invisible="1"/>
+        <field name="selection_notes" invisible="1"/>
         <field name="product_template_id" invisible="1" domain="[('sale_ok','=',True),('nodo_cabinet_series','!=',False),('company_id','in',[False,company_id])]"/>
         <div class="o_nodo_drawing_filebar">
           <div class="o_nodo_drawing_filename" title="下载原图">
@@ -68,52 +87,13 @@
                 <field id="drawing_results" name="page_count" widget="nodo_contract_drawing_results" readonly="1" nolabel="1"/>
               </section>
               <section class="o_nodo_drawing_pane" data-drawing-pane="parameters">
-                <div class="o_nodo_dimension_heading">
-                  <h3>规格尺寸</h3>
-                  <span>毫米</span>
-                </div>
-                <div class="o_nodo_dimension_grid">
-                  <field name="width_mm" invisible="1"/>
-                  <div class="o_nodo_dimension_tile">
-                    <label for="width_expression" string="宽度"/>
-                    <field name="width_expression" widget="nodo_contract_cabinet_width" readonly="not can_edit_selection" nolabel="1"/>
-                  </div>
-                  <div class="o_nodo_dimension_tile">
-                    <label for="depth_mm" string="深度"/>
-                    <field name="depth_mm" widget="nodo_contract_drawing_dimension_value" options="{'hide_trailing_zeros': True}" readonly="not can_edit_selection" nolabel="1"/>
-                  </div>
-                  <div class="o_nodo_dimension_tile">
-                    <label for="height_mm" string="报价高度"/>
-                    <field name="height_mm" widget="nodo_contract_drawing_dimension_value" options="{'hide_trailing_zeros': True}" readonly="not can_edit_selection" nolabel="1"/>
-                  </div>
-                </div>
-                <group string="柜体配置">
-                  <field name="product_series" readonly="not can_edit_selection"/>
-                  <field name="product_template_id" readonly="not can_edit_selection" options="{'no_create': True, 'no_open': True}"
-                         domain="[('sale_ok','=',True),('nodo_cabinet_series','!=',False),('company_id','in',[False,company_id])]"/>
-                  <label for="quantity"/>
-                  <div class="d-flex align-items-center gap-2">
-                    <field name="quantity" readonly="not can_edit_selection"/>
-                    <field name="uom_id" readonly="1" options="{'no_open': True}"/>
-                  </div>
-                  <field name="door_type" invisible="1"/>
-                  <field name="cabinet_configuration" widget="nodo_contract_cabinet_doors" readonly="not can_edit_selection" nolabel="1" colspan="2"/>
-                </group>
-                <group string="材质与工艺">
-                  <field name="material" widget="nodo_contract_drawing_material" placeholder="选择材质" readonly="not can_edit_selection"/>
-                  <field string="箱体料厚（毫米）" name="thickness_mm" readonly="not can_edit_selection"/>
-                  <field name="base_height_mm" readonly="not can_edit_selection"/>
-                  <field name="coating_type" readonly="not can_edit_selection"/>
-                  <field name="display_color" placeholder="填写色号或颜色" readonly="not can_edit_selection"/>
-                </group>
                 <details class="o_nodo_drawing_details" invisible="not active_recognition_id and not recognition_error and not source_text">
                   <summary>本地识图记录</summary>
                   <div class="o_nodo_drawing_details_content">
                     <field name="recognition_error" widget="nodo_contract_chinese_recognition_message" readonly="1" nolabel="1" class="text-muted" invisible="not recognition_error"/>
                     <group invisible="not active_recognition_id">
-                      <field name="active_recognition_id" readonly="not can_edit_selection" options="{'no_create': True, 'no_open': True}"/>
+                      <field name="active_recognition_id" readonly="1" options="{'no_create': True, 'no_open': True}"/>
                       <field name="recognition_summary" widget="nodo_contract_chinese_recognition_message" readonly="1"/>
-                      <button name="action_apply_recognition" type="object" string="采用当前项目建议" class="btn btn-secondary btn-sm" invisible="not can_edit_selection"/>
                     </group>
                     <field name="source_text" readonly="1" nolabel="1" class="o_drawing_source_text" invisible="not source_text"/>
                   </div>
@@ -129,14 +109,6 @@
               </section>
               <section class="o_nodo_drawing_pane" data-drawing-pane="vision" invisible="file_kind != 'pdf'">
                 <field name="vision_state" widget="nodo_contract_drawing_vision" readonly="1" nolabel="1"/>
-              </section>
-              <section class="o_nodo_drawing_pane" data-drawing-pane="accessories">
-                <field name="accessory_selection_data" widget="nodo_contract_drawing_accessories" readonly="not can_edit_selection" nolabel="1"/>
-                <div class="o_nodo_requirements">
-                  <label for="selection_notes" string="技术要求"/>
-                  <field name="selection_notes" readonly="not can_edit_selection" nolabel="1"
-                         placeholder="记录已核对的技术要求与附件说明"/>
-                </div>
               </section>
             </div>
           </aside>

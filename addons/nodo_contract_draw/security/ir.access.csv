@@ -1,4 +1,9 @@
 id,name,model_id,group_id/id,operation,domain
+labor_measurement_company,人工实测按公司隔离,nodo.cost.labor.measurement,,crud,"[('company_id','in',company_ids)]"
+labor_measurement_costing,核算登记并核准人工实测,nodo.cost.labor.measurement,nodo_base.group_role_costing,cru,
+labor_measurement_approval,批准人查看人工实测,nodo.cost.labor.measurement,nodo_base.group_role_approval,r,
+labor_measurement_admin,管理员登记并核准人工实测,nodo.cost.labor.measurement,base.group_system,cru,
+design_labor_costing,核算读取报价柜体,nodo.draw.design,nodo_base.group_role_costing,r,"[('sale_assembly_preview','=',True)]"
 cost_trial_company,成本试算公司,nodo.contract.cost.trial,,crud,"[('company_id','in',company_ids)]"
 cost_trial_costing,核算员查看本公司的试算,nodo.contract.cost.trial,nodo_base.group_role_costing,r,"[('line_id','access','read')]"
 cost_trial_approval,批准人查看本公司的试算,nodo.contract.cost.trial,nodo_base.group_role_approval,r,"[('line_id','access','read')]"
@@ -27,3 +32,5 @@ order_release_approval,批准读取订单正式工程版,nodo.draw.order.release
 order_release_check_company,工程校核按公司隔离,nodo.draw.order.release.check,,crud,"[('company_id','in',company_ids)]"
 order_release_check_tech,技术维护工程校核项目,nodo.draw.order.release.check,nodo_base.group_role_engineering,ru,"[('release_id','access','read')]"
 order_release_check_admin,管理员维护工程校核项目,nodo.draw.order.release.check,base.group_system,ru,"[('release_id','access','read')]"
+quote_model_archive_company,报价三维归档按公司隔离,nodo.contract.quote.model.archive,,crud,"[('company_id','in',company_ids)]"
+quote_model_archive_admin,管理员读取报价三维归档,nodo.contract.quote.model.archive,base.group_system,r,"[('version_id','access','read')]"

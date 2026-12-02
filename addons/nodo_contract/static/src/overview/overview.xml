@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.OverviewEvidence">
+        <Dialog title="this.props.title" size="'md'" contentClass="'nd-crm-proof'">
+            <p class="nd-proof-caption" t-out="this.props.caption"/>
+            <div t-foreach="this.props.facts" t-as="fact" t-key="fact_index" class="nd-proof-row">
+                <span t-out="fact.label"/><strong t-out="fact.value"/>
+                <button t-if="fact.doc" type="button" class="btn btn-link" t-on-click="() => this.props.openDoc(fact.doc)">查看原单</button>
+            </div>
+            <p t-if="!this.props.facts.length" class="nd-proof-caption">当前条件下没有构成记录。</p>
+            <t t-set-slot="footer"><button class="btn btn-secondary" t-on-click="this.props.close">关闭</button></t>
+        </Dialog>
+    </t>
+    <t t-name="nodo_contract.CustomerOverview">
+        <main class="nd-crm-overview" t-att-data-mode="this.state.mode" t-att-aria-busy="this.state.loading ? 'true' : 'false'">
+            <div class="nd-crm-inner">
+                <header class="nd-crm-heading">
+                    <div><h1>销售总览</h1><span class="nd-crm-scope" t-out="this.scopeLabel"/></div>
+                </header>
+                <div class="nd-crm-tools">
+                    <nav class="nd-crm-modes" aria-label="业务视图">
+                        <button type="button" t-foreach="this.modes" t-as="m" t-key="m.key" t-att-data-color="m.key"
+                                t-att-aria-pressed="this.state.mode === m.key ? 'true' : 'false'" t-on-click="() => this.chooseMode(m.key)">
+                            <i class="oi" t-att-data-icon="m.icon" aria-hidden="true"/><span t-out="m.name"/>
+                        </button>
+                    </nav>
+                    <div class="nd-crm-filters">
+                        <div class="nd-crm-lookup" t-on-keydown="this.customerKey">
+                            <button type="button" class="nd-crm-plain" t-att-disabled="this.state.demo" t-att-aria-expanded="this.state.picker ? 'true' : 'false'"
+                                    t-on-click="this.toggleCustomers"><i class="oi" data-icon="business" aria-hidden="true"/><span t-out="this.state.demo ? '演算合同' : (this.state.customerName || '全部客户')"/><i class="oi" data-icon="expand_more" aria-hidden="true"/></button>
+                            <section t-if="this.state.picker" class="nd-crm-picker" aria-label="选择客户主体">
+                                <input type="search" aria-label="查客户名称或编号" placeholder="查客户名称或编号" t-att-value="this.state.search" t-on-input="(ev) => this.findCustomers(ev.target.value)"/>
+                                <button type="button" t-on-click="() => this.chooseCustomer(null)">全部客户</button>
+                                <div t-if="this.state.searching" role="status">读取中…</div>
+                                <div t-elif="this.state.searchError" t-out="this.state.searchError"/>
+                                <div t-elif="!this.state.suggestions.length">没有符合条件的客户</div>
+                                <t t-else=""><button type="button" t-foreach="this.state.suggestions" t-as="c" t-key="c.id" t-on-click="() => this.chooseCustomer(c)">
+                                    <span t-out="c.name"/><small t-out="c.ref || '编号待补'"/>
+                                </button></t>
+                            </section>
+                        </div>
+                        <select t-if="this.state.mode === 'summary'" class="nd-crm-plain nd-crm-owner" aria-label="销售负责人"
+                                t-on-change="(ev) => this.setOwner(ev.target.value)">
+                            <option value="0" t-att-selected="this.state.owner === 0">全部负责人</option>
+                            <option t-if="this.report?.has_unassigned or this.state.owner === -1" value="-1"
+                                    t-att-selected="this.state.owner === -1">未分配</option>
+                            <option t-if="this.state.owner &gt; 0 and !this.report?.owners?.some((owner) => owner.id === this.state.owner)"
+                                    t-att-value="this.state.owner" selected="selected">所选负责人 · 当前范围暂无记录</option>
+                            <option t-foreach="this.report?.owners || []" t-as="owner" t-key="owner.id"
+                                    t-att-value="owner.id" t-att-selected="this.state.owner === owner.id" t-out="owner.name"/>
+                        </select>
+                        <input type="month" aria-label="统计月份" t-att-max="this.report?.current_month"
+                               t-att-disabled="this.state.demo" t-att-value="this.state.demo ? this.report?.period : (this.state.period === 'all' ? '' : this.state.period)"
+                               t-on-change="(ev) => this.setPeriod(ev.target.value)"/>
+                        <button type="button" class="nd-crm-range" t-att-class="{active: this.state.period === 'all'}" t-att-disabled="this.state.demo"
+                                t-on-click="() => this.setPeriod(this.state.period === 'all' ? this.report?.current_month : 'all')"
+                                t-out="this.state.period === 'all' ? '返回本月' : '全部期间'"/>
+                    </div>
+                </div>
+                <p t-if="this.state.loading" class="nd-crm-notice" role="status">正在读取业务记录…</p>
+                <div t-elif="this.state.error" class="nd-crm-notice" role="alert">
+                    <span t-out="this.state.error"/> <button type="button" class="nd-crm-plain" t-on-click="this.load">重试</button>
+                    <button type="button" class="nd-crm-plain" t-on-click="this.reset">重置筛选</button>
+                </div>
+                <t t-elif="this.report and this.state.mode === 'summary'" t-call="nodo_contract.ManagementSummary"/>
+                <t t-elif="this.report">
+                    <div t-if="this.state.mode === 'cash'" class="nd-crm-cash-note">
+                        <span><i class="oi" data-icon="info" aria-hidden="true"/> <strong t-out="this.report.demo ? '回款演算' : '到账数据待接入'"/>
+                            <span t-out="this.report.demo ? '虚构流水与分配记录 · 2026年11月' : '需接入实际收退款流水、合同节点及分配依据'"/></span>
+                        <button type="button" class="nd-crm-plain" t-on-click="this.toggleDemo" t-out="this.report.demo ? '退出演算' : '查看回款演算'"/>
+                    </div>
+                    <div class="nd-crm-metrics">
+                        <button type="button" t-foreach="this.report.metrics" t-as="m" t-key="m.label" class="nd-crm-metric" t-on-click="() => this.metricDetails(m)">
+                            <span class="nd-crm-metric-label"><span t-out="m.label"/><i class="oi" data-icon="chevron_right" aria-hidden="true"/></span>
+                            <span class="nd-crm-number"><b t-out="m.value === null and m.unit === '元' and !this.report.unavailable ? '待核对' : this.display(m.value, m.unit)"/><small t-out="m.unit"/></span>
+                            <span class="nd-crm-caption" t-out="m.caption"/>
+                        </button>
+                        <section class="nd-crm-benchmark"><label><span>对照基准</span>
+                            <select aria-label="对照基准" t-on-change="(ev) => this.setBenchmark(ev.target.value)">
+                                <option value="previous" t-att-selected="this.state.benchmark === 'previous'">上月实际</option>
+                                <option value="year" t-att-selected="this.state.benchmark === 'year'">去年同期</option>
+                                <option value="target" t-att-selected="this.state.benchmark === 'target'">本期目标</option>
+                            </select></label><strong t-out="this.comparison.text"/><small t-out="this.comparison.diff || this.comparison.label"/>
+                        </section>
+                    </div>
+                    <div class="nd-crm-body">
+                        <section class="nd-crm-panel nd-crm-data">
+                            <div class="nd-crm-sectionhead"><h2 t-out="this.mode.title"/>
+                                <div class="nd-crm-layouts" role="group" aria-label="展示方式">
+                                    <button type="button" t-foreach="this.layouts" t-as="l" t-key="l.key"
+                                            t-att-aria-pressed="this.layout === l.key ? 'true' : 'false'" t-on-click="() => this.chooseLayout(l.key)">
+                                        <i class="oi" t-att-data-icon="l.icon" aria-hidden="true"/> <span t-out="l.name"/></button>
+                                </div>
+                            </div>
+                            <nav class="nd-crm-tables" aria-label="报表">
+                                <button t-foreach="this.report.tables" t-as="tab" t-key="tab.key" type="button"
+                                        t-att-aria-pressed="this.layout !== 'trend' and this.currentTable.key === tab.key ? 'true' : 'false'"
+                                        t-on-click="() => this.chooseTable(tab.key)">
+                                    <span t-out="tab.label"/><small t-out="this.report.unavailable ? '—' : tab.rows.length"/>
+                                </button>
+                            </nav>
+                            <div class="nd-crm-criteria"><span t-out="this.table.hint"/>
+                                <select t-if="this.statuses.length" aria-label="筛选业务状态" t-on-change="(ev) => this.updatePref({status: ev.target.value, row: '', reference: 0, page: 0})">
+                                    <option value="" t-att-selected="!this.status">全部状态</option>
+                                    <option t-foreach="this.statuses" t-as="status" t-key="status" t-att-value="status" t-att-selected="this.status === status" t-out="status"/>
+                                </select>
+                            </div>
+                            <div t-if="!this.rows.length" class="nd-crm-empty">
+                                <i class="oi" t-att-data-icon="this.report.unavailable ? 'payments' : 'folder_open'" aria-hidden="true"/>
+                                <strong t-out="this.report.unavailable ? '等待到账记录' : '当前范围暂无记录'"/>
+                                <span t-out="this.report.unavailable ? '接入流水后，这里可逐笔核对金额和分配。' : '可以切换客户、月份或报表。'"/>
+                            </div>
+                            <div t-elif="this.layout === 'table'" class="nd-crm-table-scroll">
+                                <table class="nd-crm-grid" t-att-data-key="this.table.key"><thead><tr><th t-foreach="this.table.heads" t-as="head" t-key="head" t-out="head"/></tr></thead>
+                                    <tbody><tr t-foreach="this.visibleRows" t-as="row" t-key="row.key" t-att-class="{picked: row.key === this.selected?.key}" t-on-click="() => this.chooseRow(row.key)">
+                                        <td><button type="button" t-out="row.title" t-on-click.stop="() => this.chooseRow(row.key)"/><small t-out="row.sub"/></td>
+                                        <td t-foreach="row.cells" t-as="cell" t-key="cell_index">
+                                            <span t-att-class="{ 'nd-crm-state': cell === row.status }" t-att-data-status="cell === row.status ? row.status : undefined" t-out="cell"/>
+                                        </td>
+                                    </tr></tbody></table>
+                            </div>
+                            <div t-elif="this.layout === 'graph'" class="nd-crm-plot">
+                                <div class="nd-crm-legend"><span t-foreach="this.table.series" t-as="s" t-key="s" t-att-data-series="s_index" t-out="s"/><small t-out="this.table.value_unit"/></div>
+                                <button t-foreach="this.visibleRows" t-as="row" t-key="row.key" type="button" class="nd-crm-plotrow" t-att-class="{picked: row.key === this.selected?.key}" t-on-click="() => this.chooseRow(row.key)">
+                                    <span class="nd-crm-plotlabel"><b t-out="row.title"/><small t-out="row.sub"/></span>
+                                    <span class="nd-crm-barseries"><span t-foreach="row.values" t-as="v" t-key="v_index" class="nd-crm-barline">
+                                        <span class="nd-crm-track"><em t-att-style="{left: (-100 * this.bars.min / this.bars.range) + '%'}"/>
+                                            <i t-if="v !== null" t-att-data-series="v_index" t-att-style="this.barStyle(v)"/></span>
+                                        <b t-out="v === null ? '待核对' : this.display(v, this.table.value_unit)"/>
+                                    </span></span>
+                                </button>
+                            </div>
+                            <div t-else="" class="nd-crm-trend">
+                                <div class="nd-crm-legend"><span data-series="0" t-out="this.table.series[0]"/><small t-out="this.table.value_unit"/></div>
+                                <div class="nd-crm-months">
+                                    <button t-foreach="this.visibleRows" t-as="row" t-key="row.key" type="button" t-att-class="{picked: row.key === this.selected?.key}" t-on-click="() => this.chooseRow(row.key)">
+                                        <b t-out="this.display(row.values[0], this.table.value_unit)"/><span class="nd-crm-column"><em t-att-style="{bottom: (-100 * this.bars.min / this.bars.range) + '%'}"/>
+                                            <i t-if="row.values[0] !== null" t-att-style="this.trendStyle(row.values[0])"/></span>
+                                        <small t-out="row.title"/>
+                                    </button>
+                                </div>
+                            </div>
+                            <div t-if="this.pageCount > 1" class="nd-crm-paging"><button type="button" t-att-disabled="!this.page" t-on-click="() => this.updatePref({page: this.page - 1, row: '', reference: 0})">上一页</button>
+                                <span><t t-out="this.page + 1"/> / <t t-out="this.pageCount"/></span>
+                                <button type="button" t-att-disabled="this.page + 1 === this.pageCount" t-on-click="() => this.updatePref({page: this.page + 1, row: '', reference: 0})">下一页</button></div>
+                        </section>
+                        <aside class="nd-crm-panel nd-crm-insight"><div class="nd-crm-sectionhead"><h2><i class="oi" data-icon="fact_check" aria-hidden="true"/> 参考与应对</h2></div>
+                            <t t-if="this.selected and this.reference">
+                                <div class="nd-crm-refinner"><h3 t-out="this.selected.title"/><p class="nd-crm-caption" t-out="this.selected.sub"/>
+                                    <div class="nd-crm-reftabs" role="group" aria-label="参考依据">
+                                        <button t-foreach="this.selected.refs" t-as="r" t-key="r.name" type="button" t-att-aria-pressed="this.reference.name === r.name ? 'true' : 'false'"
+                                                t-on-click="() => this.chooseReference(r_index)" t-out="r.name"/>
+                                    </div>
+                                    <dl class="nd-crm-pair"><div t-foreach="this.referencePairs" t-as="pair" t-key="pair_index"><dt t-out="pair.label"/><dd>
+                                        <button t-if="pair.file?.available" type="button" t-on-click="() => this.showDrawing(pair)"
+                                                t-att-title="'打开 ' + pair.label + ' 同版原图'"><t t-out="pair.value"/> <i class="oi" data-icon="open_in_new" aria-hidden="true"/></button>
+                                        <t t-else="" t-out="pair.value"/>
+                                    </dd></div></dl>
+                                    <strong class="nd-crm-finding" t-out="this.drawingChange?.detail || this.reference.finding"/>
+                                    <small class="nd-crm-source">依据 · <t t-out="this.reference.basis"/></small>
+                                    <p t-if="this.state.drawingBusy" class="nd-crm-caption">读取同版图纸…</p>
+                                    <p t-if="this.state.drawingError" class="nd-crm-caption" t-out="this.state.drawingError"/>
+                                    <div t-foreach="this.state.drawing || []" t-as="d" t-key="d.key" class="nd-crm-drawing">
+                                        <b t-out="d.label"/> <span t-if="d.before" t-out="d.before"/><t t-if="d.before"> → </t><span t-out="d.after"/><small t-if="d.key !== this.drawingChange?.key" t-out="d.detail"/>
+                                    </div>
+                                    <div class="nd-crm-advice"><b>建议先核对</b><p t-out="this.reference.advice"/></div>
+                                    <details t-if="this.selected.history?.length" class="nd-crm-history" t-key="this.selected.key">
+                                        <summary t-out="this.report.demo ? '演算明细' : '流转记录'"/><div t-foreach="this.selected.history" t-as="item" t-key="item_index"><span t-out="item[0]"/><b t-out="item[1]"/></div>
+                                    </details>
+                                    <div class="nd-crm-links">
+                                        <button t-if="this.selected.version_ids?.length and this.selected.docs.length" type="button" t-on-click="() => this.openDoc(this.selected.docs[0], {versions: this.selected.version_ids})"
+                                                t-out="this.selected.version_ids.length > 1 ? '对比两版报价与原图' : '查看已发报价与原图'"/>
+                                        <button t-if="this.selected.agreement_id and this.selected.docs.length and ['已签订','已转单','已确认'].includes(this.selected.status)" type="button"
+                                                t-on-click="() => this.openDoc(this.selected.docs[0], {agreement: this.selected.agreement_id})">预览签订件</button>
+                                        <button t-if="this.selected.docs.length" type="button" t-on-click="() => this.openSources(this.selected)">查看业务原单 <i class="oi" data-icon="chevron_right" aria-hidden="true"/></button>
+                                        <button t-if="this.selected.month and !this.report.demo" type="button" t-on-click="this.openMonth">查看当月明细</button>
+                                    </div>
+                                </div>
+                            </t>
+                            <p t-else="" class="nd-crm-aside-empty" t-out="this.report.unavailable ? '实际流水接入后，可查看到账、分配和到期依据。' : '选中一条业务记录，即可核对依据和原单。'"/>
+                        </aside>
+                    </div>
+                    <small t-if="!this.report.demo" class="nd-crm-context">报表币种 CNY · 公司统计时区 <t t-out="this.report.timezone"/></small>
+                </t>
+            </div>
+        </main>
+    </t>
+</templates>

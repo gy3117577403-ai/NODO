@@ -3,12 +3,13 @@ from decimal import Decimal
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from odoo.addons.nodo_contract.models.quote_deletion import deleting_quote
 from odoo.addons.nodo_contract.models.workflow import APPROVAL, COSTING, COST_GROUPS, has_role, require_role
 from odoo.addons.nodo_contract.services.quote_price import checked_number
 from odoo.addons.nodo_draw_cost.models.accessory_quote import price_key
 from odoo.addons.nodo_draw_cost.models.auxiliary_cost import money
 
-from .cost_trial import PRICING_RATES, calculate_trial, trial_fingerprint, trial_options
+from .cost_trial import PRICING_RATES, calculate_trial, saved_legacy_labor, trial_fingerprint, trial_options
 
 
 class DesignCostVersion(models.Model):
@@ -31,7 +32,8 @@ class DesignCostVersion(models.Model):
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_uninstall(self):
-        raise UserError('已保存的核算版本须保留。')
+        if not deleting_quote():
+            raise UserError('已保存的核算版本须保留。')
 
     def _header(self):
         self.ensure_one()
@@ -126,17 +128,16 @@ class DrawDesign(models.Model):
             '含参考价' if selected['reference'] else '' if accessories else '未选配'))
         costs = self._cabinet_cost_rollup(sheet, auxiliary, accessory, self._quote_design_coating(model),
                                           selected['missing'])
-        spec = self._auxiliary_spec(None)
-        eligible = (self.source == 'AE-202' and spec['kind'] == 'double' and spec['material'] == 'cold_rolled'
-                    and (spec['width'], spec['depth']) == (1000, 300) and spec['height'] in (700, 801))
-        values = calculate_trial(self, model, info, costs, options, quantity, accessories, use_je_labor=eligible)
+        legacy = saved_legacy_labor(previous, self, model, info, quantity) if draft is None else None
+        values = calculate_trial(self, model, info, costs, options, quantity, accessories, legacy_labor=legacy)
         basis = self._quote_basis_snapshot(costs, accessories, usage)
         fingerprint = trial_fingerprint(values)
         editable = has_role(self.env, COSTING)
         trial = dict(values=values, fingerprint=fingerprint,
                      versions=[version._header() for version in versions],
                      current=latest._header() if latest and latest.fingerprint == fingerprint else None,
-                     editable=editable, can_save=bool(model and editable and not values.get('pricing', {}).get('error')))
+                     editable=editable, can_save=bool(editable and values['labor'].get('key')
+                                                      and not values.get('pricing', {}).get('error')))
         return self._quote_summary_view(trial, basis, latest)
 
     def _quote_summary_view(self, trial, basis, latest, *, sale=None):
@@ -162,12 +163,28 @@ class DrawDesign(models.Model):
         line = self._quote_sale_line()
         order = line.order_id
         result = order.get_nodo_draw_assembly(line.id, draft)
-        if not result['trial']:
+        if not result['costs']:
             raise UserError(result['status'])
         basis = self._quote_basis_snapshot(result['costs'], result['rows'], self.sale_sheet_usage_id)
         latest = line.nodo_draw_cost_version_id
-        return self._quote_summary_view(result['trial'], basis, latest,
-                                        sale=dict(id=order.id, name=order.name, stage=order.nodo_quote_stage))
+        local = result['local_pricing']
+        result = self._quote_summary_view(result['trial'], basis, latest,
+                                          sale=dict(id=order.id, name=order.name, stage=order.nodo_quote_stage))
+        if not local:
+            result['return_issue'] = '先生成报价图与核算，再将完整核算回填原报价。'
+        elif result['editable'] and draft is None:
+            _job, _usage, mesh_ready, output = self.sudo()._sale_quote_output()
+            issue = ''
+            if not mesh_ready or output.get('state') != 'done':
+                issue = '待生成当前柜体的三维和展开图。'
+            else:
+                try:
+                    line.sudo()._nodo_ae_price_result()
+                except UserError as error:
+                    issue = error.args[0]
+            result['return_issue'] = issue
+            result['can_post'] = not issue and bool(result['current'])
+        return result
 
     @api.readonly
     def read_workbench_quote_version(self, version_id):

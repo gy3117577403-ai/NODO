@@ -1,37 +1,23 @@
 import hashlib
 import json
-import re
 from decimal import Decimal
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from odoo.addons.nodo_contract.models.workflow import APPROVAL, COSTING, COST_GROUPS, has_role
+from odoo.addons.nodo_contract.models.quote_deletion import deleting_quote
+from odoo.addons.nodo_contract.models.workflow import COSTING, COST_GROUPS, has_role, require_role
 from odoo.addons.nodo_contract.services.quote_price import checked_number
-from odoo.addons.nodo_draw.models.workbench import read_json
 from odoo.addons.nodo_draw_cost.models.auxiliary_cost import money, rounded_money
 
+from .labor_measurement import measurement_labor
 
-JE_BASE = Decimal('160.7556')
-JE_WEIGHT_RATE = Decimal('1.685943')
-JE_ADJUSTMENT = Decimal('1.0')
-JE_REFERENCE = dict(width=1000, height=1000, depth=300, weight=62.4, source='人工公式表xlsx.xlsx · JE 第 7 行')
-STEEL_KG_PER_MM3 = Decimal('0.00000785')
 AUTO_FREIGHT_RATE = Decimal('1')
 MANUFACTURING_RATE = Decimal('0.04')
 MANAGEMENT_RATE = Decimal('0.05')
 TAX_RATE = Decimal('0.15')
 PRICING_RATES = dict(manufacturing=int(MANUFACTURING_RATE * 100), management=int(MANAGEMENT_RATE * 100),
                      tax=int(TAX_RATE * 100))
-AE_PLATES = {
-    'wrap': ('围板', ['wrap']),
-    'top': ('顶板', ['top']),
-    'bottom': ('底板', ['bottom']),
-    'door': ('左门板', ['door']),
-    'door_right': ('右门板', ['door_right']),
-    'mount': ('安装板', ['mount']),
-    'brace': ('门内加强件', ['brace_left', 'brace_right', 'brace_left_right', 'brace_right_right']),
-}
 
 
 def trial_fingerprint(payload):
@@ -40,7 +26,8 @@ def trial_fingerprint(payload):
 
 
 def trial_options(values):
-    if (not isinstance(values, dict) or set(values) not in ({'mode', 'manual'}, {'mode', 'manual', 'quote'})
+    if (not isinstance(values, dict) or not {'mode', 'manual'} <= values.keys()
+            or set(values) - {'mode', 'manual', 'quote', 'labor_estimate'}
             or values['mode'] not in ('auto', 'manual')):
         raise ValidationError('请选择自动或手填成本运费。')
     manual = values['manual'] if values['mode'] == 'manual' else None
@@ -52,6 +39,17 @@ def trial_options(values):
         if type(quote) not in (int, float) or not 0.01 <= quote < 10**14:
             raise ValidationError('请填写大于零的每台试算报价，最小金额为 0.01 元。')
         options['quote'] = money(Decimal(str(quote)))
+    estimate = values.get('labor_estimate')
+    if estimate is not None:
+        if not isinstance(estimate, dict) or set(estimate) != {'amount', 'reason', 'key', 'quantity'}:
+            raise ValidationError('人工估算需要金额、依据、台数和对应的三维配置。')
+        amount, reason, key, quantity = (estimate[field] for field in ('amount', 'reason', 'key', 'quantity'))
+        if (not checked_number(amount) or not 0.01 <= amount < 10**14
+                or not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 500
+                or not isinstance(key, str) or len(key) != 64 or type(quantity) is not int or quantity < 1):
+            raise ValidationError('请核对每台人工估算金额、依据和适用台数。')
+        options['labor_estimate'] = dict(amount=money(Decimal(str(amount))), reason=reason.strip(),
+                                         key=key, quantity=quantity)
     return options
 
 
@@ -82,32 +80,13 @@ def trial_pricing(quote, four_costs, freight, base_cost):
     return money(total), pricing
 
 
-def je_labor(job, info, eligible):
-    reference = JE_REFERENCE
-    empty = dict(amount=None, net_weight=None, parts=[], reference=reference)
-    if not eligible:
-        return dict(empty, label='待核对人工规则')
-    if not job or info.get('state') != 'done' or info.get('issues') or 'mesh' not in info.get('files', ()):
-        return dict(empty, label='待同版三维净重')
-    folder = job._folder()
-    status = read_json(folder / 'status.json')
-    run = status.get('run') or ''
-    if not re.fullmatch(r'run-[a-f0-9]{32}', run) or status.get('files', {}).get('mesh') != 'mesh.json':
-        return dict(empty, label='待读取同版实体')
-    model = read_json(folder / run / 'mesh.json')
-    members = {part['id']: part for part in model.get('parts', []) if not part.get('accessoryId')}
-    net, measured = Decimal(0), []
-    for label, identities in AE_PLATES.values():
-        volumes = [members.get(identity, {}).get('volume') for identity in identities]
-        if not all(checked_number(volume) and volume > 0 for volume in volumes):
-            return dict(empty, label=f'{label}净重待核对')
-        kg = sum(Decimal(str(volume)) for volume in volumes) * STEEL_KG_PER_MM3
-        net += kg
-        measured.append(dict(name=label, quantity=len(identities), weight=float(kg)))
-    amount = (JE_BASE + JE_WEIGHT_RATE * net) * JE_ADJUSTMENT
-    return dict(amount=money(amount), net_weight=float(net), parts=measured, label='旧 JE 公式试算',
-                base=float(JE_BASE), rate=float(JE_WEIGHT_RATE), adjustment=float(JE_ADJUSTMENT),
-                reference={**reference, 'difference': float(net - Decimal(str(reference['weight'])))})
+def saved_legacy_labor(previous, design, job, info, quantity):
+    labor = previous.get('labor') or {}
+    if (job and info.get('state') == 'done' and not info.get('issues') and 'mesh' in info.get('files', ())
+            and (previous.get('design'), previous.get('model'), previous.get('quantity')) == (design.id, job.id, quantity)
+            and labor.get('base') is not None and labor.get('amount') is not None):
+        return labor.copy()
+    return None
 
 
 def trial_freight(company, cabinet_weight, rows, options, quantity):
@@ -137,8 +116,8 @@ def trial_freight(company, cabinet_weight, rows, options, quantity):
                 pending=pending, rows=attachments)
 
 
-def calculate_trial(design, job, info, costs, options, quantity, freight_rows, *, use_je_labor):
-    labor = je_labor(job, info, use_je_labor)
+def calculate_trial(design, job, info, costs, options, quantity, freight_rows, *, legacy_labor=None):
+    labor = legacy_labor if legacy_labor is not None else measurement_labor(design, job, info, options, quantity)
     if labor['amount'] is not None and quantity:
         labor['line'] = money(Decimal(str(labor['amount'])) * quantity)
     freight = trial_freight(design.company_id, costs['sheet'].get('billable'), freight_rows, options, quantity)
@@ -192,7 +171,8 @@ class CostTrial(models.Model):
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_uninstall(self):
-        raise UserError('已保存的成本试算版本须保留。')
+        if not deleting_quote():
+            raise UserError('已保存的成本试算版本须保留。')
 
     def _header(self):
         self.ensure_one()
@@ -208,19 +188,24 @@ class SaleOrderLine(models.Model):
         readonly=True, copy=False, ondelete='set null',
     )
 
-    def _nodo_cost_trial(self, design, job, info, costs, draft):
+    def _nodo_cost_trial(self, design, job, info, costs, draft, preview_quantity=None):
         self.ensure_one()
+        if draft is not None or preview_quantity is not None:
+            require_role(self.env, COSTING)
         line = self.sudo()
         latest = line.nodo_draw_cost_version_id
         options = (latest.payload['options'] if latest and latest.payload['design'] == design.id else
                    dict(mode='auto', manual=None)) if draft is None else trial_options(draft)
-        quantity = line.product_uom_qty
+        quantity = line.product_uom_qty if preview_quantity is None else preview_quantity
         quantity = int(quantity) if checked_number(quantity) and quantity >= 1 and quantity == int(quantity) else None
-        values = calculate_trial(design, job, info, costs, options, quantity, design.sale_assembly_rows or [],
-                                 use_je_labor=line.product_id.nodo_cabinet_series == 'JE' and line.nodo_material == 'SECC')
+        previous = latest.payload or {}
+        legacy = saved_legacy_labor(previous, design, job, info, quantity) if draft is None else None
+        values = calculate_trial(design, job, info, costs, options, quantity, design.sale_assembly_rows or [], legacy_labor=legacy)
         fingerprint = trial_fingerprint(values)
         versions = self.env['nodo.contract.cost.trial'].search([('line_id', '=', self.id)])
         editable = has_role(self.env, COSTING) and line.order_id.nodo_quote_stage == 'costing'
+        can_save = bool(quantity and editable and values['labor'].get('key') and preview_quantity is None
+                        and not values.get('pricing', {}).get('error'))
         return dict(values=values, fingerprint=fingerprint, versions=[record._header() for record in versions],
                     current=latest._header() if latest and latest.fingerprint == fingerprint else None,
-                    editable=editable, can_save=bool(quantity and job and editable and not values.get('pricing', {}).get('error')))
+                    editable=editable, can_save=can_save)

@@ -1,0 +1,469 @@
+.o_nodo_product_archive {
+    color: $nodo-text;
+    font-size: 13px;
+    line-height: 1.5;
+
+    button, input, select { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+        outline: 2px solid $nodo-primary;
+        outline-offset: 2px;
+    }
+    button:disabled { opacity: .48; cursor: default; }
+    small { color: $nodo-label-text; font-size: 12px; }
+    h1, h2, h3, h4, p, dl, dd { margin: 0; }
+    .npa-page-heading, .npa-detail-heading, .npa-panel-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+    }
+    .npa-page-heading {
+        margin-bottom: 14px;
+        h1 { color: $nodo-text; font-size: 24px; font-weight: 750; line-height: 1.25; }
+        p { color: $nodo-text-muted; margin-top: 4px; font-size: 12px; }
+    }
+    .npa-board {
+        border: 1px solid $nodo-border;
+        border-radius: 10px;
+        background: $nodo-card;
+        box-shadow: 0 2px 6px rgba(20, 45, 40, .04);
+        overflow: hidden;
+    }
+    .npa-filters, .npa-status-filters {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 12px 15px;
+        flex-wrap: wrap;
+    }
+    .npa-filters { border-bottom: 1px solid $nodo-border; }
+    .npa-search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 340px;
+        max-width: 490px;
+        min-width: 0;
+        padding: 3px 4px 3px 10px;
+        border: 1px solid $nodo-input-outline;
+        border-radius: 6px;
+        background: $nodo-card;
+        color: $nodo-label-text;
+        &:focus-within { outline: 2px solid $nodo-primary; outline-offset: 1px; }
+        input { width: 100%; min-width: 0; border: 0; outline: none; color: $nodo-text; }
+    }
+    select {
+        max-width: 278px;
+        min-height: 34px;
+        padding: 4px 26px 4px 9px;
+        border: 1px solid $nodo-input-outline;
+        border-radius: 6px;
+        background-color: $nodo-card;
+        color: $nodo-text;
+    }
+    .npa-switch {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 3px;
+        padding: 3px;
+        border: 1px solid $nodo-border;
+        border-radius: 7px;
+        background: $nodo-label-bg;
+        button {
+            border: 1px solid transparent;
+            border-radius: 5px;
+            background: transparent;
+            padding: 4px 10px;
+            color: $nodo-label-text;
+            white-space: nowrap;
+        }
+        button[aria-pressed="true"] {
+            border-color: $nodo-border;
+            background: $nodo-card;
+            color: $nodo-primary;
+            font-weight: 700;
+        }
+    }
+    .npa-status-filters {
+        background: $nodo-panel;
+        border-bottom: 1px solid $nodo-border;
+        button {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 5px 9px;
+            background: $nodo-label-bg;
+            color: $nodo-label-text;
+            white-space: nowrap;
+            strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+        }
+        button[data-tone="all"] { color: $nodo-business-amount; background: $nodo-business-amount-soft; }
+        button[data-tone="reusable"] { color: $nodo-positive-text; background: $nodo-positive-bg; }
+        button[data-tone="review"] { color: $nodo-pending-text; background: $nodo-pending-bg; }
+        button[data-tone="missing"] { color: $nodo-priority-text; background: $nodo-priority-bg; }
+        button[aria-pressed="true"] { border-color: currentColor; }
+    }
+    .npa-list-caption { margin-inline-start: auto; color: $nodo-label-text; font-size: 12px; }
+    .npa-link, .npa-outline {
+        background: transparent;
+        border: 1px solid transparent;
+        color: $nodo-primary;
+        padding: 4px 7px;
+        border-radius: 5px;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+    .npa-link:hover, .npa-outline:hover { background: $nodo-positive-bg; }
+    .npa-outline { border-color: $nodo-border; padding-inline: 9px; background: $nodo-card; }
+    .npa-measure, .npa-amount, .npa-part-qty, .npa-version-fact { font-variant-numeric: tabular-nums; }
+    .npa-amount, .npa-measure { color: $nodo-business-amount; }
+    .npa-model-code {
+        padding: 0;
+        color: $nodo-business-amount;
+        font-size: 16px;
+        font-weight: 750;
+        font-variant-numeric: tabular-nums;
+    }
+    .npa-badge {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: $nodo-label-bg;
+        color: $nodo-label-text;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.65;
+        white-space: nowrap;
+    }
+    .npa-badge[data-tone="ready"] { background: $nodo-positive-bg; color: $nodo-positive-text; }
+    .npa-badge[data-tone="pending"] { background: $nodo-pending-bg; color: $nodo-pending-text; }
+    .npa-alert-text { color: $nodo-pending-text; }
+    .npa-table-wrap { overflow-x: auto; }
+    .npa-table {
+        width: 100%;
+        margin: 0;
+        border-collapse: separate;
+        border-spacing: 0;
+        th, td {
+            vertical-align: middle;
+            text-align: start;
+            padding: 10px 13px;
+            border-bottom: 1px solid $nodo-border;
+        }
+        th {
+            background: $nodo-label-bg;
+            color: $nodo-label-text;
+            font-size: 12px;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+        td {
+            small { display: block; margin-top: 2px; }
+            strong { font-size: 13px; overflow-wrap: anywhere; }
+        }
+        .npa-number { text-align: end; white-space: nowrap; }
+        .npa-number .npa-link { padding: 0; }
+        .npa-series th {
+            background: $nodo-business-amount-soft;
+            color: $nodo-business-amount;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            border-inline-start: 3px solid $nodo-business-amount;
+        }
+        .npa-series button {
+            padding: 2px 4px;
+            background: transparent;
+            border: 0;
+            color: inherit;
+            i { margin-inline-end: 4px; }
+        }
+        tr[data-current="true"] td { background: $nodo-positive-bg; }
+    }
+    .npa-catalog-table {
+        min-width: 850px;
+        th:first-child, td:first-child { padding-inline-start: 15px; }
+        td:nth-child(3) { min-width: 160px; }
+        td:nth-child(7) { white-space: nowrap; }
+        .npa-model-row:hover td { background: $nodo-panel; }
+    }
+    .npa-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 96px;
+        padding: 16px;
+        color: $nodo-label-text;
+        text-align: center;
+    }
+    .npa-card-list { padding: 12px 15px 15px; }
+    .npa-card-list h2 { color: $nodo-business-amount; font-size: 14px; margin-bottom: 8px; }
+    .npa-card-list > section + section { margin-top: 14px; }
+    .npa-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .npa-product-card {
+        display: grid;
+        gap: 6px;
+        padding: 12px;
+        border: 1px solid $nodo-border;
+        border-radius: 8px;
+        background: $nodo-panel;
+        header, footer, .npa-card-revision { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        footer { border-top: 1px solid $nodo-border; padding-top: 8px; }
+        .npa-card-revision { color: $nodo-label-text; font-size: 12px; }
+    }
+    .npa-pagination {
+        display: flex;
+        justify-content: end;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 12px;
+        color: $nodo-label-text;
+        font-size: 12px;
+        span { margin-inline-end: 6px; }
+    }
+    .npa-detail-heading {
+        padding: 13px 15px 9px;
+        background: $nodo-card;
+        h2 { color: $nodo-text; font-size: 21px; line-height: 1.3; font-weight: 750; }
+        p { color: $nodo-label-text; margin-top: 3px; font-size: 12px; }
+    }
+    .npa-detail-title { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .npa-version-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px 12px;
+        flex-wrap: wrap;
+        padding: 0 15px 9px;
+        border-bottom: 1px solid $nodo-border;
+        background: $nodo-card;
+    }
+    .npa-version-source { color: $nodo-business-amount; font-weight: 700; }
+    .npa-version-fact small { margin-inline-end: 3px; }
+    .npa-tabs {
+        display: flex;
+        align-items: end;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding-inline: 12px;
+        border-bottom: 1px solid $nodo-border;
+        background: $nodo-card;
+        button {
+            padding: 8px 10px 6px;
+            background: transparent;
+            border: 0;
+            border-bottom: 2px solid transparent;
+            color: $nodo-label-text;
+            white-space: nowrap;
+        }
+        button[aria-pressed="true"] {
+            background: $nodo-positive-bg;
+            border-bottom-color: $nodo-primary;
+            color: $nodo-primary;
+            font-weight: 700;
+        }
+    }
+    .npa-detail-body { padding: 12px; background: $nodo-panel; }
+    .npa-configuration, .npa-pricing {
+        display: grid;
+        grid-template-columns: minmax(0, 1.95fr) minmax(250px, 1fr);
+        align-items: start;
+        gap: 10px;
+    }
+    .npa-pricing { grid-template-columns: minmax(0, 1.05fr) minmax(290px, 1fr); }
+    .npa-config-side, .npa-compare { display: grid; gap: 8px; }
+    .npa-section, .npa-view-panel { border: 1px solid $nodo-border; border-radius: 7px; background: $nodo-card; min-width: 0; }
+    .npa-panel-head {
+        min-height: 37px;
+        padding: 5px 10px;
+        border-bottom: 1px solid $nodo-border;
+        h3 { font-size: 14px; font-weight: 700; }
+    }
+    .npa-view-panel .o_nodo_archived_model {
+        padding: 0 7px 7px;
+        .o_nodo_qa-model { border: 0; }
+        .o_nodo_qa-model-viewport { height: clamp(295px, 48vh, 510px); }
+        .o_nodo_archive_badge { color: $nodo-positive-text; font-size: 12px; font-weight: 700; }
+        .o_nodo_archive_link { padding: 3px 6px; color: $nodo-primary; border: 0; background: transparent; }
+    }
+    .npa-no-model {
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 6px;
+        min-height: 268px;
+        margin: 8px;
+        padding: 12px;
+        border: 1px dashed #D7BD83;
+        border-radius: 6px;
+        background: $nodo-pending-bg;
+        color: $nodo-pending-text;
+        text-align: center;
+        i { font-size: 22px; }
+        strong { font-size: 16px; }
+    }
+    .npa-facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+        padding: 7px;
+        div {
+            min-width: 0;
+            padding: 4px 6px;
+            border: 1px solid $nodo-border;
+            border-radius: 4px;
+            background: $nodo-panel;
+        }
+        dt { color: $nodo-label-text; font-size: 11px; font-weight: 500; }
+        dd { margin-top: 1px; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+    }
+    .npa-part-group {
+        h4 { padding: 3px 8px; color: $nodo-primary; font-size: 12px; font-weight: 700; background: $nodo-label-bg; }
+        .npa-part:last-child { border-bottom: 0; }
+    }
+    .npa-part {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: baseline;
+        gap: 1px 7px;
+        padding: 4px 8px;
+        border-bottom: 1px solid $nodo-border;
+        button { padding: 0; text-align: start; white-space: normal; font-size: 13px; }
+        button, strong, small { grid-column: 1; }
+        strong { font-size: 12px; }
+        small { font-size: 11px; overflow-wrap: anywhere; }
+        .npa-part-qty { grid-area: 1 / 2; font-size: 12px; font-weight: 650; }
+        .npa-badge { grid-area: 1 / 3; }
+        &[data-selected="true"] { background: $nodo-business-amount-soft; box-shadow: inset 3px 0 $nodo-business-amount; }
+    }
+    .npa-price-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px;
+        background: $nodo-business-amount-soft;
+        span { display: block; color: $nodo-label-text; font-size: 12px; }
+        strong { color: $nodo-business-amount; font-size: 22px; font-variant-numeric: tabular-nums; }
+        div + div { text-align: end; }
+        div + div strong { font-size: 14px; }
+    }
+    .npa-quote-remark { padding: 8px 10px; color: $nodo-label-text; font-size: 12px; }
+    .npa-quote-lines { min-width: 350px; }
+    .npa-cost-source {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        padding: 7px 10px;
+        border-bottom: 1px solid $nodo-border;
+        background: $nodo-panel;
+        span { color: $nodo-label-text; margin-inline-end: 6px; font-size: 12px; }
+    }
+    .npa-cost-table {
+        th, td { padding: 4px 9px; }
+        tbody th { background: $nodo-card; color: $nodo-text; white-space: normal; }
+        .npa-link { padding: 0; }
+        th:last-child, td:last-child { width: 83px; }
+        td:last-child { white-space: nowrap; }
+        strong { color: $nodo-business-amount; font-variant-numeric: tabular-nums; }
+        i { margin-inline-start: 3px; }
+    }
+    .npa-cost-totals {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        dd > span { color: $nodo-pending-text; font-size: 11px; }
+        button { padding: 0; }
+    }
+    .npa-other-costs {
+        border-top: 1px solid $nodo-border;
+        summary { padding: 6px 9px; color: $nodo-primary; cursor: pointer; }
+    }
+    .npa-drawing-page { display: grid; gap: 10px; }
+    .npa-drawing-stages {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+        padding: 9px;
+        article {
+            display: grid;
+            align-content: start;
+            justify-items: start;
+            gap: 4px;
+            min-width: 0;
+            padding: 9px;
+            border: 1px solid $nodo-border;
+            border-radius: 5px;
+            background: $nodo-panel;
+        }
+        h4 { color: $nodo-label-text; font-size: 12px; font-weight: 550; }
+        strong { color: $nodo-business-amount; font-size: 14px; overflow-wrap: anywhere; }
+        small { overflow-wrap: anywhere; }
+    }
+    .npa-evidence-note { padding: 11px; color: $nodo-label-text; }
+    .npa-release {
+        > header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 5px 12px;
+            padding: 8px 10px;
+            background: $nodo-panel;
+            border-bottom: 1px solid $nodo-border;
+        }
+        > header div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+        > header strong { color: $nodo-business-amount; font-size: 14px; }
+        .npa-table td, .npa-table th { padding: 6px 10px; }
+    }
+    .npa-compare-picker { display: flex; align-items: center; gap: 6px; color: $nodo-label-text; }
+    .npa-comparison-table {
+        min-width: 430px;
+        th:nth-child(3), td:nth-child(3) { background: $nodo-positive-bg; color: $nodo-primary; }
+    }
+    .npa-drawing-buttons, .npa-file {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px;
+    }
+    .npa-file { justify-content: space-between; p { color: $nodo-label-text; font-size: 12px; } }
+}
+
+.o_nodo_product_catalog {
+    height: 100%;
+    overflow: auto;
+    padding: clamp(12px, 2vw, 22px);
+    background: $nodo-page;
+}
+
+.npa-pdf-dialog {
+    overflow: hidden;
+    iframe { display: block; width: 100%; height: 73vh; max-height: 870px; border: 0; }
+}
+
+.o_nodo_product_source {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+    margin: 0 0 9px;
+    padding: 6px 8px;
+    background: $nodo-business-amount-soft;
+    color: $nodo-business-amount;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 650;
+    .o_field_widget { margin: 0; }
+}
+
+@media (max-width: 760px) {
+    .o_nodo_product_archive {
+        .npa-configuration, .npa-pricing { grid-template-columns: minmax(0, 1fr); }
+        .npa-drawing-stages { grid-template-columns: minmax(0, 1fr); }
+        .npa-detail-heading { flex-wrap: wrap; }
+        .npa-filters > select { max-width: 100%; }
+        .npa-list-caption { display: none; }
+    }
+}
+
+@media (max-width: 320px) {
+    .o_nodo_product_archive .npa-cards { grid-template-columns: minmax(0, 1fr); }
+}

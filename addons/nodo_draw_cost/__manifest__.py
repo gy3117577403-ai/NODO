@@ -1,6 +1,6 @@
 {
     'name': 'NODO 技术工作台成本核算',
-    'version': '20.0.17.1.0',
+    'version': '20.0.17.1.1',
     'author': 'NODO',
     'category': 'Hidden',
     'summary': '连接技术工作台的板料、辅材、附件和喷涂原料核算',
@@ -18,6 +18,7 @@
         'nodo_draw_cost/static/src/auxiliary_review.xml',
         'nodo_draw_cost/static/src/auxiliary_review.scss',
         'nodo_draw_cost/static/src/auxiliary_picker.js',
+        'nodo_draw_cost/static/src/coating_version_save.js',
         'nodo_draw_cost/static/src/coating.js',
         'nodo_draw_cost/static/src/coating.xml',
         'nodo_draw_cost/static/src/coating.scss',
@@ -40,6 +41,8 @@
         'nodo_draw_cost/static/src/accessory_price_library.js',
         'nodo_draw_cost/static/src/accessory_price_library.xml',
         'nodo_draw_cost/static/src/accessory_price_library.scss',
+    ], 'web.assets_unit_tests': [
+        'nodo_draw_cost/static/tests/coating_version_save.test.js',
     ]},
     'auto_install': True,
     'installable': True,

@@ -12,7 +12,8 @@ from PIL import Image
 
 from odoo.exceptions import UserError, ValidationError
 
-from .quote_price import CABINET_SERIES, COATINGS, MATERIALS, checked_number
+from .drawing_field_capture import MATERIAL, field_suggestions
+from .quote_price import CABINET_SERIES, MATERIALS, checked_number
 
 
 ENDPOINT = 'https://api.openai.com/v1/responses'
@@ -21,8 +22,8 @@ IMAGE_LIMIT = 3 * 1024 * 1024
 FIELD_LABELS = {
     'width_mm': '宽度', 'depth_mm': '深度', 'height_mm': '高度（口径待核）',
     'cabinet_height_mm': '箱体净高', 'overall_height_mm': '外形总高', 'base_height_mm': '底座高度',
-    'thickness_mm': '箱体料厚', 'door_thickness_mm': '门板板厚', 'mounting_thickness_mm': '安装板板厚',
-    'material': '材质', 'display_color': '颜色', 'coating': '表面处理',
+    'thickness_mm': '箱体板厚', 'door_thickness_mm': '门板板厚', 'mounting_thickness_mm': '安装板板厚',
+    'material': '箱体材质', 'display_color': '色号', 'coating': '表面处理',
     'accessory': '附件', 'requirement': '技术要求', 'weight': '图示重量',
     'product_series': '柜体系列', 'door_type': '图示门型', 'quantity': '整柜数量',
 }
@@ -63,7 +64,7 @@ INSTRUCTIONS = (
 
 def vision_config(path):
     if not path:
-        raise UserError('当前公司尚未配置智能补读，可继续本地读取或手工填写。')
+        raise UserError('当前公司尚未配置 OpenAI 识图，请联系管理员。')
     try:
         config = json.loads(Path(path).read_text(encoding='utf-8-sig'))
         key = config.get('openai_api_key')
@@ -74,7 +75,7 @@ def vision_config(path):
                 or not isinstance(model, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,80}', model)):
             raise ValueError('invalid vision configuration')
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
-        raise UserError('智能补读配置不可用，请联系管理员核对。') from error
+        raise UserError('OpenAI 识图配置不可用，请联系管理员核对。') from error
     return key, model
 
 
@@ -131,16 +132,24 @@ def _field_value(field, value, unit, text):
         return number if 0 < number <= 100_000 and number == round(number, places) and any(
             float(match.group()) == number for match in NUMERAL.finditer(text)
         ) else None
+    if target == 'material':
+        reported, printed = ({re.sub(r'\s+', '', literal).upper() for literal in re.findall(MATERIAL, source, re.I)
+                              if literal.isascii()} for source in (value, text))
+        if len(reported) == 1 and reported == printed:
+            grade, = reported
+            return grade if grade in dict(MATERIALS) else None
+        return None
+    if target == 'coating_type':
+        reported, printed = (field_suggestions(source, target)[target]['value'] for source in (value, text))
+        if re.search(r'(?:不|不得|禁止)(?:采用|使用|选用)?\s*(?:平光|[橘桔]纹)', text):
+            return None
+        return reported if reported == printed else None
     if value.casefold() not in text.casefold():
         return None
-    if target == 'material':
-        return value.upper() if value.upper() in dict(MATERIALS) else None
     if target == 'product_series':
         return value.upper() if value.upper() in dict(CABINET_SERIES) else None
     if target == 'quantity':
         return int(value) if unit == '台' and re.fullmatch(r'[1-9][0-9]{0,5}', value) else None
-    if target == 'coating_type':
-        return {**{label: code for code, label in COATINGS}, '桔纹': 'orange'}.get(value)
     return value if len(value) <= 80 else None
 
 

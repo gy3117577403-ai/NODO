@@ -189,6 +189,282 @@
     .o_field_widget { display: block; width: 100%; margin: 0; }
 }
 
+.o_nodo_drawing_specs .o_nodo_technical_header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 1.95rem;
+    padding-block: .05rem;
+
+    h3 { margin: 0; font: inherit; font-weight: 650; }
+}
+
+.o_nodo_technical_body {
+    padding: .35rem .5rem;
+    font-size: .78rem;
+}
+
+.o_nodo_technical_note {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: start;
+    gap: .35rem;
+    padding: .25rem .35rem;
+    margin-block-end: .3rem;
+    border: 1px solid $nodo-border;
+    border-radius: $border-radius;
+
+    &.is-focused { border-color: $nodo-primary; background: rgba($nodo-primary, .055); }
+}
+
+.o_nodo_technical_text,
+.o_nodo_technical_history,
+.o_nodo_technical_action {
+    border: 0;
+    background: transparent;
+    color: $nodo-primary;
+
+    &:hover:not(:disabled) { background: rgba($nodo-primary, .08); }
+    &:focus-visible { outline: 2px solid $nodo-primary; outline-offset: 1px; }
+}
+
+.o_nodo_technical_text {
+    display: grid;
+    gap: .15rem;
+    width: 100%;
+    min-width: 0;
+    padding: .2rem .25rem;
+    border-radius: $border-radius;
+    text-align: start;
+
+    span { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
+    small { color: $nodo-text-muted; font-size: .72rem; }
+}
+
+.o_nodo_technical_action {
+    min-width: 1.6rem;
+    min-height: 1.6rem;
+    padding: 0;
+    border-radius: $border-radius;
+    font-size: 1rem;
+    line-height: 1;
+
+    &:disabled { opacity: .5; }
+}
+
+.o_nodo_technical_state {
+    margin-block-start: .25rem;
+    padding: .04rem .3rem;
+    border-radius: .2rem;
+    background: rgba($nodo-primary, .09);
+    color: $nodo-primary;
+    font-size: .7rem;
+    white-space: nowrap;
+
+    &.is-pending { background: rgba($nodo-warning-text, .11); color: $nodo-warning-text; }
+}
+
+.o_nodo_technical_empty,
+.o_nodo_technical_notice {
+    margin: .2rem 0;
+    padding: .25rem;
+    color: $nodo-text-muted;
+}
+
+.o_nodo_technical_notice { color: $nodo-warning-text; }
+
+.o_nodo_technical_delete { color: $nodo-danger-text !important; }
+.o_nodo_technical_note .o_nodo_technical_delete { padding-inline: .26rem; font-size: .72rem; white-space: nowrap; }
+
+.o_nodo_technical_undo,
+.o_nodo_technical_deleted_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    padding: .18rem .3rem;
+    overflow-wrap: anywhere;
+}
+
+.o_nodo_technical_deleted { margin: .2rem .25rem; color: $nodo-text-muted; }
+
+.o_nodo_spec_label_cell {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    background: $nodo-panel;
+
+    .o_nodo_spec_label { flex: 1; min-width: 0; }
+}
+
+.o_nodo_spec_frame_menu {
+    align-self: center;
+    min-width: 1.05rem;
+    padding: 0 .12rem;
+    border: 0;
+    border-radius: $border-radius;
+    background: transparent;
+    color: $nodo-text-muted;
+    line-height: 1.25;
+
+    &:hover, &:focus-visible { background: rgba($nodo-primary, .12); color: $nodo-primary; }
+}
+
+.o_nodo_field_source_caption {
+    display: block;
+    padding: 0 .4rem .16rem;
+    color: $nodo-text-muted;
+    font-size: .69rem;
+    line-height: 1.3;
+
+    &.is-linked { color: $nodo-primary; }
+    &.is-pending { color: $nodo-warning-text; }
+}
+
+.o_nodo_field_capture,
+.o_nodo_field_accessories {
+    display: grid;
+    gap: .35rem;
+    padding: .45rem .55rem;
+    background: $nodo-card;
+    border-block-start: 1px solid $nodo-border;
+    font-size: .78rem;
+}
+
+.o_nodo_field_capture {
+    box-shadow: inset 2px 0 $nodo-primary;
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: .45rem; }
+    header strong { color: $nodo-primary; }
+    .btn-close { font-size: .67rem; }
+}
+
+.o_nodo_field_raw {
+    display: grid;
+    gap: .18rem;
+    padding: .35rem .45rem;
+    border: 1px solid $nodo-border;
+    border-radius: $border-radius;
+    background: $nodo-page;
+    color: $nodo-primary;
+    text-align: start;
+
+    small { color: $nodo-text-muted; }
+    span { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+.o_nodo_field_candidate {
+    display: grid;
+    gap: .4rem;
+    padding: .4rem;
+    border: 1px solid $nodo-border;
+    border-radius: $border-radius;
+
+    label { display: grid; gap: .15rem; min-width: 0; margin: 0; color: $nodo-text-muted; }
+    .form-control, .form-select { border-color: $nodo-border; color: $nodo-primary; }
+    .o_nodo_field_part { grid-template-columns: minmax(4.6rem, 1fr) minmax(0, 2fr); align-items: center; }
+}
+
+.o_nodo_field_comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .38rem; }
+.o_nodo_field_current { display: grid; align-content: start; gap: .25rem; overflow-wrap: anywhere; }
+.o_nodo_field_current small, .o_nodo_field_existing { color: $nodo-text-muted; }
+.o_nodo_field_existing { margin: 0; }
+.o_nodo_field_actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+
+.o_nodo_field_accessory {
+    display: grid;
+    gap: .2rem;
+    padding: .3rem;
+    border: 1px solid $nodo-border;
+    border-radius: $border-radius;
+}
+
+.o_nodo_field_accessory_head { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
+.o_nodo_field_accessory_head .o_nodo_technical_state { margin: 0; }
+.o_nodo_field_accessory_parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .22rem; }
+
+.o_nodo_field_anchor {
+    display: grid;
+    gap: .1rem;
+    padding: .15rem .3rem;
+    border: 0;
+    border-radius: $border-radius;
+    background: $nodo-page;
+    color: $nodo-primary;
+    text-align: start;
+    overflow-wrap: anywhere;
+
+    &:hover, &:focus-visible { background: rgba($nodo-primary, .10); }
+    small { color: $nodo-text-muted; }
+}
+
+.o_nodo_field_accessory_head .o_nodo_field_anchor { display: inline-block; background: transparent; }
+
+.o_nodo_auto_accessory .o_nodo_field_anchor { width: 100%; }
+.o_nodo_automatic_link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: start;
+    text-decoration: underline;
+    color: $nodo-primary;
+}
+
+.o_nodo_technical_history {
+    padding: .2rem .3rem;
+    border-radius: $border-radius;
+    font-weight: 600;
+}
+
+.o_nodo_technical_history_list {
+    margin-block-start: .2rem;
+    border-block-start: 1px solid $nodo-border;
+}
+
+.o_nodo_technical_history_source {
+    display: grid;
+    gap: .2rem;
+    padding: .4rem .25rem;
+
+    strong { overflow-wrap: anywhere; }
+}
+
+.o_nodo_technical_menu {
+    display: grid;
+    min-width: 9rem;
+    padding: .25rem;
+
+    button {
+        border: 0;
+        border-radius: $border-radius;
+        padding: .4rem .7rem;
+        background: $nodo-card;
+        color: $nodo-primary;
+        text-align: start;
+        &:hover, &:focus-visible { background: $nodo-page; }
+    }
+}
+
+.o_nodo_technical_edit,
+.o_nodo_technical_original {
+    display: grid;
+    gap: .65rem;
+
+    label { display: grid; gap: .3rem; font-weight: 600; }
+    iframe { width: 100%; height: 63vh; max-height: 44rem; border: 1px solid $nodo-border; border-radius: $border-radius; }
+}
+
+.o_nodo_technical_raw {
+    border: 1px solid $nodo-border;
+    border-radius: $border-radius;
+    padding: .5rem .65rem;
+    background: $nodo-page;
+    color: $nodo-text-muted;
+
+    strong { font-size: .76rem; }
+    p { margin: .15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
 .o_nodo_drawing_specs {
     --nodo-spec-line: #{mix($nodo-text-muted, $nodo-border, 24%)};
     border: 1px solid var(--nodo-spec-line);
@@ -237,14 +513,11 @@
     }
     .o_nodo_spec_value {
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: .2rem;
+        flex-direction: column;
+        align-items: stretch;
         width: 100%;
         min-width: 0;
         min-height: 2.15rem;
-        padding: .32rem .42rem;
-        border: 0;
         border-inline-start: 1px solid var(--nodo-spec-line);
         color: $nodo-text;
         background: $nodo-card;
@@ -253,8 +526,40 @@
         &[data-state="pending"] { background: mix($nodo-warning-text, $nodo-card, 10%); }
         &[data-state="missing"] { background: mix($nodo-danger-text, $nodo-card, 9%); }
         &[data-state="unread"] { background: #eaf1fa; }
-        &:hover { box-shadow: inset 0 0 0 1px $nodo-border; }
-        &[aria-pressed="true"], &:focus-visible { box-shadow: inset 0 0 0 2px $nodo-primary; outline: none; }
+    }
+    .o_nodo_spec_trigger, .o_nodo_spec_locate {
+        border: 0;
+        &:enabled:hover { box-shadow: inset 0 0 0 1px $nodo-border; }
+        &[aria-expanded="true"], &[aria-pressed="true"], &:focus-visible {
+            box-shadow: inset 0 0 0 2px $nodo-primary;
+            outline: none;
+        }
+    }
+    .o_nodo_spec_trigger {
+        display: flex;
+        flex: 1 1 auto;
+        background: transparent;
+        justify-content: space-between;
+        align-items: center;
+        gap: .2rem;
+        min-width: 0;
+        padding: .32rem .42rem;
+        color: inherit;
+        text-align: start;
+    }
+    .o_nodo_spec_edit_icon {
+        flex: 0 0 auto;
+        margin-inline-start: auto;
+        color: $nodo-text-muted;
+        font-size: .74rem;
+    }
+    .o_nodo_spec_locate {
+        width: 100%;
+        gap: .3rem;
+        color: $nodo-primary;
+        text-align: start;
+        &:hover { text-decoration: underline; }
+        .fa { font-size: .7rem; }
     }
     .o_nodo_spec_size .o_nodo_spec_value {
         min-height: 2.85rem;
@@ -280,10 +585,19 @@
         font-size: .82rem;
         letter-spacing: -.015em;
     }
-    [data-field="accessory_details"] .o_nodo_spec_number {
-        white-space: normal;
+    [data-field="accessory"] .o_nodo_spec_number,
+    [data-field="accessory_details"] .o_nodo_spec_number,
+    [data-field="requirement"] .o_nodo_spec_number {
+        white-space: pre-line;
         overflow-wrap: anywhere;
         font-size: .83rem;
+    }
+    .o_nodo_spec_evidence_text {
+        flex-basis: 100%;
+        margin: .15rem 0;
+        font-size: .78rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
     .o_nodo_spec_empty, .o_nodo_spec_status, .o_nodo_spec_source {
         font-size: .72rem;
@@ -306,6 +620,479 @@
         &:not(:last-child) { border-block-end: 1px solid var(--nodo-spec-line); }
         .btn { font-size: .73rem; padding: .2rem .4rem; }
         [aria-pressed="true"] { color: $nodo-primary; border-color: $nodo-primary; }
+    }
+}
+
+.o_nodo_ae_spec {
+    display: grid;
+    gap: .5rem;
+    background: transparent;
+    border: 0;
+    padding: .25rem;
+
+    .o_nodo_ae_block {
+        min-width: 0;
+        overflow: hidden;
+        background: $nodo-card;
+        border: 1px solid $nodo-border;
+        border-radius: .46rem;
+    }
+    .o_nodo_spec_heading { margin: 0; color: $nodo-text; font-size: .84rem; font-weight: 680; }
+    .o_nodo_spec_label { background: transparent; }
+    .o_nodo_spec_trigger { border-radius: .25rem; }
+    .o_nodo_spec_number small { margin-inline-start: .22rem; }
+    .o_nodo_spec_value { border: 0; background: transparent; }
+    .o_nodo_spec_value[data-state="pending"] { color: $nodo-warning-text; background: transparent; }
+    .o_nodo_spec_value[data-state="confirmed"] { color: $nodo-primary; }
+    .o_nodo_spec_value[data-state="conflict"] { color: $nodo-danger-text; }
+    .o_nodo_spec_value[data-state="empty"] { color: $nodo-text-muted; }
+    .o_nodo_spec_sizes { border: 0; margin: .38rem .5rem .28rem; gap: .35rem; }
+    .o_nodo_spec_size {
+        border: 1px solid $nodo-border;
+        border-radius: .32rem;
+        padding: .05rem .16rem;
+
+        .o_nodo_spec_value { min-height: 2.55rem; border: 0; }
+        .o_nodo_spec_number { font-size: 1.48rem; letter-spacing: -.025em; }
+    }
+    .o_nodo_spec_frame_menu { opacity: .45; }
+    .o_nodo_spec_label_cell:hover .o_nodo_spec_frame_menu,
+    .o_nodo_spec_frame_menu:focus-visible { opacity: 1; }
+    .o_nodo_ae_door_row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.35rem, 20%); gap: .5rem; padding: .05rem .5rem .46rem; }
+    .o_nodo_ae_door_controls { min-width: 0; }
+    .o_nodo_ae_doors {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .25rem;
+
+        button {
+            padding: .31rem .25rem;
+            border: 1px solid $nodo-border;
+            border-radius: .3rem;
+            background: $nodo-card;
+            color: $nodo-text;
+            font-size: .8rem;
+            font-weight: 590;
+            &:hover { border-color: $nodo-primary; }
+            &[aria-pressed="true"] { color: $nodo-primary; border-color: $nodo-primary; background: mix($nodo-primary, $nodo-card, 8%); }
+        }
+    }
+    .o_nodo_ae_quantity .o_nodo_spec_value, .o_nodo_ae_finish_field .o_nodo_spec_value {
+        border: 1px solid $nodo-border;
+        border-radius: .28rem;
+    }
+    .o_nodo_ae_finish_row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; padding: .1rem .5rem .35rem; }
+    .o_nodo_ae_source_line { flex: 1 0 100%; display: flex; align-items: center; gap: .45rem; }
+    .o_nodo_ae_source_line .btn-close { margin-inline-start: auto; }
+    .o_nodo_spec_action { margin: .25rem .5rem; border-radius: .25rem; font-size: .8rem; }
+    .o_nodo_ae_addons[data-addon-type="accessory"] .o_nodo_ae_addon_heading {
+        border-inline-start: 3px solid $nodo-business-amount;
+        background: $nodo-business-amount-soft;
+        color: $nodo-business-amount;
+    }
+    .o_nodo_ae_addons[data-addon-type="auxiliary"] .o_nodo_ae_addon_heading {
+        border-inline-start: 3px solid $nodo-primary;
+        background: $nodo-label-bg;
+        color: $nodo-primary;
+    }
+    .o_nodo_ae_addon_heading { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
+    .o_nodo_ae_addon_identity { display: flex; align-items: baseline; gap: .45rem; flex-wrap: wrap; }
+    .o_nodo_ae_addon_identity small { font-size: .72rem; font-weight: 500; color: $nodo-text-muted; }
+    .o_nodo_ae_addon_heading h3, .o_nodo_technical_header h3 { font: inherit; margin: 0; }
+    .o_nodo_ae_addon_heading .btn, .o_nodo_technical_header .btn { --bs-btn-font-size: .74rem; --bs-btn-padding-y: .12rem; }
+    .o_nodo_ae_list {
+        padding: 0 .5rem .35rem;
+        h4 { margin: .44rem 0 .12rem; font-size: .77rem; font-weight: 680; color: $nodo-text-muted; }
+    }
+    .o_nodo_ae_list_header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .4rem;
+        min-height: 1.65rem;
+        margin-block: .25rem .12rem;
+        h4 { margin: 0; }
+        .o_nodo_ae_row_issue { color: $nodo-warning-text; }
+    }
+    .o_nodo_ae_material_action {
+        padding: .13rem .42rem;
+        border: 1px solid mix($nodo-warning-text, $nodo-card, 36%);
+        border-radius: .3rem;
+        background: mix($nodo-warning-text, $nodo-card, 6%);
+        color: $nodo-warning-text;
+        font-size: .76rem;
+        font-weight: 610;
+        &:hover, &[aria-expanded="true"] { background: mix($nodo-warning-text, $nodo-card, 12%); }
+        &:focus-visible { outline: 2px solid $nodo-warning-text; outline-offset: 2px; }
+    }
+    .o_nodo_ae_addon_row {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        gap: .35rem;
+        min-height: 2.15rem;
+        padding-block: .18rem;
+        border-block-end: 1px solid $nodo-border;
+        font-size: .77rem;
+        > :first-child { min-width: 0; }
+        strong { display: block; font-weight: 640; overflow-wrap: anywhere; }
+        small { display: block; font-size: .67rem; color: $nodo-text-muted; overflow-wrap: anywhere; }
+        .o_nodo_ae_row_issue { color: $nodo-warning-text; max-width: 7rem; }
+    }
+    .o_nodo_ae_unit { margin-inline-start: auto; flex-shrink: 0; color: $nodo-primary; white-space: nowrap; }
+    .o_nodo_ae_unit .o_nodo_ae_model_note {
+        display: inline;
+        margin-inline-start: .35rem;
+        &[data-present="yes"] { color: $nodo-primary; }
+    }
+    .o_nodo_ae_row_button {
+        background: transparent;
+        border: 0;
+        border-radius: .25rem;
+        color: $nodo-text-muted;
+        padding: .14rem .25rem;
+        &:hover, &:focus-visible { color: $nodo-primary; background: $nodo-panel; }
+    }
+    .o_nodo_ae_standard_remove {
+        flex: 0 0 auto;
+        min-inline-size: 1.35rem;
+        min-block-size: 1.35rem;
+        font-size: 1rem;
+        line-height: 1;
+    }
+    .o_nodo_ae_removed {
+        margin: .1rem .5rem .4rem;
+        border: 1px solid $nodo-border;
+        border-radius: .3rem;
+        padding-inline: .35rem;
+        background: $nodo-panel;
+        color: $nodo-text-muted;
+        .btn-link { padding: .18rem .25rem; font-size: inherit; }
+    }
+    .o_nodo_ae_removed_header, .o_nodo_ae_removed_row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .35rem;
+        font-size: .71rem;
+    }
+    .o_nodo_ae_removed_row { padding-inline-start: .25rem; border-top: 1px solid $nodo-border; }
+    .o_nodo_ae_notes { margin: .35rem .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+.o_nodo_ae_empty, .o_nodo_ae_alert { margin: .3rem .5rem; font-size: .76rem; color: $nodo-text-muted; }
+.o_nodo_ae_alert { color: $nodo-warning-text; }
+
+.modal-dialog:has(> .o_nodo_ae_picker_dialog) {
+    width: calc(100% - 2rem);
+    max-width: 92rem;
+    height: calc(100% - 2rem);
+    min-height: 0;
+    margin: 1rem auto;
+}
+
+.modal-dialog > .o_nodo_ae_picker_dialog {
+    height: 100%;
+    max-height: 50rem;
+    min-height: 0;
+
+    > .modal-header { padding: .65rem 1rem; }
+    > .modal-body { display: flex; min-height: 0; padding: 0; overflow: hidden; }
+    > .modal-footer { padding: .55rem 1rem; }
+}
+
+.o_nodo_ae_picker {
+    --nodo-picker-columns: 4;
+    --nodo-picker-gap: .55rem;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+
+    .o_nodo_ae_picker_filters {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: .5rem;
+        padding: .6rem 1rem;
+        border-bottom: 1px solid $nodo-border;
+
+        .form-control, .form-select { min-width: 0; }
+    }
+    .o_nodo_ae_picker_count { color: $nodo-text-muted; font-size: .8rem; white-space: nowrap; }
+    .o_nodo_ae_picker_density {
+        display: none;
+        align-items: center;
+        gap: .15rem;
+        padding: .15rem;
+        border: 1px solid $nodo-border;
+        border-radius: .4rem;
+        background: $nodo-panel;
+
+        button {
+            padding: .25rem .6rem;
+            border: 1px solid transparent;
+            border-radius: .28rem;
+            color: $nodo-text-muted;
+            background: transparent;
+            white-space: nowrap;
+            &[aria-pressed="true"] {
+                border-color: $nodo-border;
+                color: $nodo-primary;
+                background: $nodo-card;
+                font-weight: 650;
+            }
+        }
+    }
+    .o_nodo_ae_picker_results { position: relative; flex: 1; min-height: 0; background: $nodo-panel; }
+    .o_nodo_ae_picker_list {
+        display: grid;
+        grid-template-columns: repeat(var(--nodo-picker-columns), minmax(0, 1fr));
+        grid-auto-rows: 8.25rem;
+        align-content: start;
+        gap: var(--nodo-picker-gap);
+        height: 100%;
+        padding: .6rem 1rem;
+        overflow: auto;
+        scrollbar-gutter: stable;
+        overscroll-behavior: contain;
+    }
+    .o_nodo_ae_picker_row {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: .32rem;
+        min-width: 0;
+        padding: .4rem .55rem;
+        border: 1px solid $nodo-border;
+        border-radius: .45rem;
+        background: $nodo-card;
+        &:hover { border-color: $nodo-primary; }
+        &.is-selected {
+            border-color: $nodo-business-amount;
+            box-shadow: inset 2px 0 $nodo-business-amount;
+            background: $nodo-business-amount-soft;
+        }
+    }
+    .o_nodo_ae_picker_choice {
+        display: grid;
+        flex: none;
+        gap: .08rem;
+        width: 100%;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        line-height: 1.24;
+        background: transparent;
+        text-align: start;
+        color: $nodo-text;
+
+        > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        &::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+        &:focus-visible::after { outline: 2px solid $nodo-business-amount; outline-offset: -2px; }
+        .o_nodo_ae_picker_name { font-size: .9rem; font-weight: 650; }
+    }
+    .o_nodo_ae_picker_preview_line { display: flex; flex: 1; align-items: center; gap: .4rem; min-width: 0; min-height: 0; }
+    .o_nodo_ae_picker_thumbnail {
+        display: grid;
+        flex: 0 1 7.5rem;
+        place-items: center;
+        position: relative;
+        min-width: 0;
+        height: 100%;
+        max-height: 4.5rem;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid $nodo-border;
+        border-radius: .38rem;
+        background: $nodo-label-bg;
+        color: $nodo-text-muted;
+
+        img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+        &[aria-expanded="true"], &:is(button):hover { border-color: $nodo-business-amount; }
+    }
+    button.o_nodo_ae_picker_thumbnail { z-index: 1; }
+    .o_nodo_ae_picker_thumbnail:focus-visible {
+        outline: 2px solid $nodo-business-amount;
+        outline-offset: 2px;
+    }
+    .o_nodo_ae_picker_preview_blank { padding: .25rem; text-align: center; font-size: .76rem; }
+    .o_nodo_ae_picker_preview_icon {
+        position: absolute;
+        inset-inline-end: .2rem;
+        inset-block-end: .2rem;
+        padding: .04rem .24rem;
+        border-radius: .24rem;
+        background: $nodo-card;
+        color: $nodo-business-amount;
+        font-size: .75rem;
+    }
+    .o_nodo_ae_picker_model_info {
+        display: grid;
+        min-width: 0;
+        justify-items: start;
+        gap: .15rem;
+        color: $nodo-text-muted;
+        overflow-wrap: anywhere;
+    }
+    .o_nodo_ae_picker_model_pending {
+        color: $nodo-pending-text;
+        background: $nodo-pending-bg;
+        padding: .06rem .26rem;
+        border-radius: .24rem;
+    }
+    .o_nodo_ae_picker_list > .o_nodo_ae_picker_empty { grid-column: 1 / -1; margin: .45rem 0; }
+    .o_nodo_ae_picker_preview_layer {
+        position: absolute;
+        z-index: 2;
+        inset-block: .55rem;
+        inset-inline-end: .9rem;
+        width: 23rem;
+        max-width: calc(100% - 1.8rem);
+        display: flex;
+        flex-direction: column;
+        gap: .6rem;
+        padding: .8rem;
+        overflow: auto;
+        overscroll-behavior: contain;
+        background: $nodo-card;
+        border: 1px solid $nodo-border;
+        border-radius: .55rem;
+        box-shadow: 0 .45rem 1.8rem rgba(23, 43, 40, .19);
+    }
+    .o_nodo_ae_picker_preview_header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .5rem;
+        color: $nodo-text;
+
+        h5 { margin: 0 0 .14rem; font-size: 1.05rem; font-weight: 650; }
+        .o_nodo_ae_picker_specification { display: block; }
+        .btn-close { flex: none; }
+    }
+    .o_nodo_ae_picker_preview_metadata, .o_nodo_ae_picker_preview_navigation {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .4rem;
+        color: $nodo-text-muted;
+    }
+    .o_nodo_ae_picker_viewer {
+        flex: 1 0 9rem;
+        width: 100%;
+        min-height: 9rem;
+        overflow: hidden;
+        border-radius: .42rem;
+    }
+    .o_nodo_ae_picker_preview_empty { padding: 1.25rem .25rem; color: $nodo-text-muted; text-align: center; }
+    .o_nodo_ae_picker_model_help { color: $nodo-text-muted; font-size: .72rem; }
+}
+
+.o_nodo_ae_picker_code { color: $nodo-business-amount; font-size: .76rem; font-variant-numeric: tabular-nums; }
+.o_nodo_ae_picker_specification { color: $nodo-primary; font-size: .8rem; font-weight: 650; }
+.o_nodo_ae_picker_empty { color: $nodo-text-muted; font-size: .85rem; }
+
+.o_nodo_ae_picker_footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45rem .8rem;
+    width: 100%;
+    min-height: 2.25rem;
+
+    .o_nodo_ae_picker_selected {
+        flex: 1 1 12rem;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        color: $nodo-text;
+        line-height: 1.25;
+        small { display: block; color: $nodo-text-muted; }
+        .o_nodo_ae_alert { margin: .2rem 0 0; }
+    }
+    .o_nodo_ae_picker_actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .4rem;
+    }
+    .o_nodo_ae_picker_quantity {
+        display: grid;
+        grid-template-columns: auto 4.5rem auto;
+        align-items: center;
+        gap: .35rem;
+        margin: 0 .25rem 0 0;
+        color: $nodo-text;
+        font-size: .85rem;
+    }
+}
+
+@media (min-height: 700px) {
+    .o_nodo_ae_picker .o_nodo_ae_picker_list { grid-auto-rows: calc((100% - 3 * var(--nodo-picker-gap)) / 4); }
+}
+
+@media (min-width: 1440px) {
+    .o_nodo_ae_picker.is-compact { --nodo-picker-columns: 5; }
+    .o_nodo_ae_picker .o_nodo_ae_picker_density { display: flex; }
+}
+
+@media (max-width: 1100px) {
+    .o_nodo_ae_picker { --nodo-picker-columns: 3; }
+}
+
+@media (max-width: 840px) {
+    .o_nodo_ae_picker { --nodo-picker-columns: 2; }
+    .o_nodo_ae_picker .o_nodo_ae_picker_filters { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+}
+
+.o_nodo_spec_editor {
+    width: 17rem;
+    max-width: calc(100vw - 1.5rem);
+    padding: .65rem;
+    color: $nodo-text;
+
+    .o_nodo_spec_editor_head, .o_nodo_spec_editor_input {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+    }
+    .o_nodo_spec_editor_head {
+        justify-content: space-between;
+        margin-block-end: .45rem;
+        font-size: .85rem;
+        .btn-close { padding: .35rem; }
+    }
+    .o_nodo_spec_choices {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .25rem;
+        max-block-size: 15rem;
+        overflow: auto;
+    }
+    .o_nodo_spec_choice {
+        padding: .32rem .4rem;
+        border: 1px solid $nodo-border;
+        border-radius: $border-radius-sm;
+        background: $nodo-card;
+        color: $nodo-text;
+        font-size: .81rem;
+        text-align: start;
+        &[aria-pressed="true"], &:hover {
+            border-color: $nodo-primary;
+            color: $nodo-primary;
+            background: $nodo-panel;
+        }
+    }
+    .o_input {
+        min-width: 0;
+        width: 100%;
+        padding: .32rem .42rem;
+        border: 1px solid $nodo-border;
+        border-radius: $border-radius-sm;
+        background: $nodo-card;
+        &:focus { border-color: $nodo-primary; }
     }
 }
 
@@ -475,6 +1262,11 @@
     .btn-link { padding-block: 0; }
 }
 
+.o_nodo_drawing_vision_feedback:not(.o_nodo_drawing_notice) {
+    color: $nodo-text-muted;
+    font-size: .8rem;
+}
+
 .o_nodo_drawing_notice {
     background: rgba($nodo-warning-text, .07);
     color: $nodo-warning-text;
@@ -631,7 +1423,7 @@
     textarea { min-height: 5rem; }
 }
 
-.o_nodo_drawing_sidebar .o_quote_cabinet_allocations {
+@mixin quote-allocation-compact {
     table { display: block; min-width: 0; }
     thead { display: none; }
     tbody { display: grid; }
@@ -650,6 +1442,10 @@
     input:not([type="checkbox"]) { width: 100%; }
 }
 
+.o_nodo_drawing_sidebar .o_quote_cabinet_allocations {
+    @include quote-allocation-compact;
+}
+
 @media (max-width: 500px) {
     .o_nodo_drawing_filebar { gap: .3rem; }
     .o_nodo_drawing_pane { padding-inline: .65rem; }
@@ -661,66 +1457,227 @@
     }
 }
 
+@mixin quote-entry {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.125rem;
+    padding: .35rem .5rem;
+    border: 1px solid $nodo-input-outline;
+    border-radius: 5px;
+    background-color: $nodo-card;
+    color: $nodo-text;
+    font-size: .875rem;
+    line-height: 1.3;
+
+    &::placeholder { color: $nodo-text-muted; opacity: 1; }
+    &[readonly], &:disabled {
+        border-color: $nodo-border;
+        background-color: $nodo-panel;
+        color: $nodo-text-muted;
+    }
+    &[aria-invalid="true"] { border-color: $nodo-danger-text; }
+    &:focus:not([readonly]) {
+        border-color: $nodo-primary;
+        outline: 1px solid $nodo-primary;
+        outline-offset: 0;
+        box-shadow: none;
+    }
+}
+
+.o_quote_table_unit {
+    margin-inline-start: .25rem;
+    color: $nodo-text-muted;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+.o_field_widget.o_field_nodo_contract_quote_selection { display: block; }
+
 .o_quote_selection_table {
+    --nodo-quote-axis-label-height: 1.25rem;
     display: block;
     width: 100%;
-    .o_quote_table_scroll { overflow-x: auto; }
+    container: quote-selection / inline-size;
+
+    .o_quote_selection_toolbar:not(:has(> *)) { display: none !important; }
+    .o_quote_product_list {
+        border: 1px solid $nodo-border;
+        border-radius: $border-radius;
+        background-color: $nodo-card;
+    }
     .o_quote_products {
         table-layout: fixed;
-        min-width: 42rem;
-        th { background: $nodo-panel; color: $nodo-text-muted; vertical-align: middle; font-weight: 600; }
-        th, td { padding: .55rem .65rem; }
-        td { vertical-align: top; overflow-wrap: anywhere; }
-        .o_quote_product_name { width: 25%; }
-        .o_quote_parameters { width: 34%; }
-        .o_quote_quantity { width: 9%; }
-        .o_quote_operations { width: 20%; }
-        .o_quote_product_row:focus-within { background: $nodo-panel; }
+        --table-bg: #{$nodo-card};
+        --table-border-color: #{$nodo-border};
+        > thead > tr > th {
+            padding: .55rem .65rem;
+            background-color: $nodo-label-bg;
+            color: $nodo-primary;
+            font-size: .8125rem;
+            font-weight: 650;
+            vertical-align: middle;
+        }
+        > tbody > tr > td {
+            padding: .65rem;
+            vertical-align: top;
+            overflow-wrap: anywhere;
+        }
+        > tbody > tr:last-child > td { border-bottom: 0; }
+        .o_quote_product_name, .o_quote_operations { width: 23%; }
+        .o_quote_quantity { width: 5.75rem; }
+        .o_quote_stage { width: 5.7rem; }
     }
-    .o_nodo_quote_product { display: block; color: $nodo-text; font-weight: 600; }
+    input.o_input { @include quote-entry; }
+    .o_quote_product_picker {
+        .o_input_dropdown, .o-autocomplete { width: 100%; min-width: 0; }
+        input.o_input {
+            padding-inline-end: 1.4rem !important;
+            color: $nodo-primary;
+            font-weight: 650;
+            &[readonly] {
+                border-color: $nodo-input-outline;
+                background-color: $nodo-card;
+                color: $nodo-primary;
+                cursor: pointer;
+                &:focus-visible { outline: 1px solid $nodo-primary; outline-offset: 0; }
+            }
+        }
+    }
+    :is(input.o_input, .o_quote_spec_value).o_quote_numeric {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+    .o_quote_spec_value, input.o_input.o_quote_numeric:not([readonly]) { color: $nodo-business-amount; }
+    input[type="number"].o_quote_numeric {
+        appearance: textfield;
+        &::-webkit-inner-spin-button,
+        &::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    }
+    .o_nodo_quote_product {
+        display: block;
+        padding-block: .35rem;
+        color: $nodo-text;
+        font-size: .875rem;
+        font-weight: 650;
+    }
     .o_nodo_quote_source { display: block; margin-top: .22rem; color: $nodo-text-muted; }
     .o_nodo_quote_state {
         display: inline-flex;
         align-items: center;
         gap: .36rem;
-        font-size: .8rem;
+        padding: .24rem .46rem;
+        border-radius: 4px;
+        font-size: .75rem;
+        font-weight: 600;
         white-space: nowrap;
-        color: $nodo-warning-text;
+        color: $nodo-pending-text;
+        background-color: $nodo-pending-bg;
         &::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
-        &[data-state="confirmed"] { color: $nodo-success-text; }
+        &[data-state="confirmed"] { color: $nodo-positive-text; background-color: $nodo-positive-bg; }
     }
     .o_nodo_quote_empty { color: $nodo-text-muted; padding-block: 1.1rem !important; }
+    .o_quote_compact_label { display: none; }
     .o_quote_dimensions {
         display: grid;
-        grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
-        gap: map-get($spacers, 2);
+        grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+        gap: .5rem;
         label { min-width: 0; }
-        input { width: 100%; }
-        .d-block, input { font-variant-numeric: tabular-nums; }
+        .o_quote_axis_label {
+            display: block;
+            min-height: var(--nodo-quote-axis-label-height);
+            color: $nodo-text-muted;
+            font-size: .75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
     }
-    .o_quote_row_actions .btn { padding: .22rem .48rem; white-space: nowrap; }
+    .o_quote_spec_value {
+        display: block;
+        min-height: 2.125rem;
+        padding: .35rem .5rem;
+        border: 1px solid $nodo-border;
+        border-radius: 5px;
+        background-color: $nodo-panel;
+    }
+    .o_quote_quantity_control {
+        display: flex;
+        align-items: center;
+        gap: .35rem;
+        input { flex: 1 1 0; }
+        small { flex: none; color: $nodo-text-muted; }
+    }
+    .o_quote_row_actions .btn {
+        min-height: 2.125rem;
+        padding: .3rem .5rem;
+        white-space: nowrap;
+    }
     .o_nodo_row_open { color: $nodo-primary; font-weight: 600; }
     .o_nodo_row_more { color: $nodo-text-muted; }
     .o_quote_parameter_summary {
-        position: relative;
-        padding-inline-end: 1.75rem;
-        min-height: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        margin-top: .36rem;
+        color: $nodo-text-muted;
+        small { min-width: 0; font-size: .75rem; }
         .o_quote_parameter_edit {
-            position: absolute;
-            inset-inline-end: 0;
-            inset-block-start: 0;
-            min-width: 1.5rem;
-            min-height: 1.5rem;
+            flex: none;
+            min-width: 1.625rem;
+            min-height: 1.625rem;
+            padding: 0 .22rem;
+            border-color: $nodo-border;
+            color: $nodo-primary;
+            &:hover:not(:disabled) { background-color: $nodo-positive-bg; border-color: $nodo-input-outline; }
         }
     }
-    .o_quote_inline_config {
-        background: $o-gray-100;
-        .o_quote_config_fields {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: map-get($spacers, 3);
-            label { display: flex; flex-direction: column; margin: 0; }
-            .o_quote_config_notes { grid-column: 1 / -1; }
+    .o_quote_inline_config > td { background-color: $nodo-panel; }
+    .o_quote_accessories_header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .5rem;
+        margin-bottom: .6rem;
+        color: $nodo-primary;
+        strong { font-size: .875rem; font-weight: 650; }
+    }
+    .o_quote_accessory_count {
+        padding: .15rem .42rem;
+        border-radius: 4px;
+        background-color: $nodo-positive-bg;
+        color: $nodo-positive-text;
+        font-size: .75rem;
+        font-weight: 600;
+    }
+    .o_quote_config_accessories .o_quote_cabinet_allocations {
+        .o_quote_allocation_hint { display: none; }
+        .table-responsive { overflow: visible; }
+        table {
+            min-width: 0;
+            table-layout: fixed;
+            border: 1px solid $nodo-border;
+            --table-bg: #{$nodo-card};
+            --table-border-color: #{$nodo-border};
+        }
+        th {
+            background-color: $nodo-label-bg;
+            color: $nodo-primary;
+            font-size: .75rem;
+            font-weight: 650;
+        }
+        th, td { padding: .45rem .6rem; }
+        th:first-child { width: 27%; }
+        th:nth-child(2) { width: 6.5rem; }
+        th:nth-child(4) { width: 26%; }
+        th:last-child { width: 4.85rem; }
+        th:last-child, td:last-child { text-align: center; }
+        .form-check-input {
+            width: 1.075rem;
+            height: 1.075rem;
+            margin: 0;
+            vertical-align: middle;
+            &:not(:checked) { border-color: $nodo-input-outline; }
+            &:focus-visible { outline: 1px solid $nodo-primary; outline-offset: 2px; }
         }
     }
     .o_quote_attachment {
@@ -733,9 +1690,58 @@
         .o_image { width: 2.5rem; height: 2.5rem; background-size: contain; }
         > .btn { min-width: 0; }
     }
-    @include media-breakpoint-down(md) {
-        .o_quote_products { min-width: 36rem; }
-        .o_quote_inline_config .o_quote_config_fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @container quote-selection (width > 44rem) {
+        .o_quote_products > tbody > .o_quote_line:has(.o_quote_dimensions) > td:not(.o_quote_spec_cell) {
+            padding-top: calc(.65rem + var(--nodo-quote-axis-label-height));
+        }
+    }
+    @container quote-selection (max-width: 44rem) {
+        .o_quote_products {
+            display: block;
+            > :is(thead, tbody), > tbody > tr > td { display: block; }
+            > thead > tr {
+                display: flex;
+                align-items: center;
+                background-color: $nodo-label-bg;
+                border-bottom: 1px solid $nodo-border;
+                > th { display: none; border: 0; }
+                > .o_quote_product_name, > .o_quote_operations:has(button) { display: block; width: auto; }
+                > .o_quote_operations { margin-inline-start: auto; }
+                .o_quote_operations > div > span { display: none; }
+            }
+            > tbody > tr {
+                display: flex;
+                border-bottom: 1px solid $nodo-border;
+                > td { min-width: 0; border: 0; }
+                &:not(.o_quote_line) > td:first-child { flex: 1 1 auto; }
+                &:last-child { border-bottom: 0; }
+            }
+            > tbody > .o_quote_line {
+                display: grid;
+                grid-template-columns: 6rem minmax(0, 1fr);
+                align-items: end;
+                gap: .55rem .75rem;
+                padding: .65rem;
+                > td { padding: 0; }
+                > td:first-child, > .o_quote_spec_cell { grid-column: 1 / -1; }
+                &:has(.o_quote_stage_cell) > .o_quote_actions_cell { grid-column: 1 / -1; }
+            }
+        }
+        .o_quote_compact_label {
+            display: block;
+            margin-bottom: .2rem;
+            color: $nodo-primary;
+            font-size: .75rem;
+            font-weight: 600;
+        }
+    }
+    @container quote-selection (max-width: 34rem) {
+        .o_quote_config_accessories .o_quote_cabinet_allocations {
+            @include quote-allocation-compact;
+            tr { padding-inline: .6rem; }
+            tr:last-child { border-bottom: 0; }
+            td:last-child { text-align: start; }
+        }
     }
 }
 
@@ -748,9 +1754,22 @@
     border-bottom: 1px solid $o-gray-200;
 }
 .o_quote_cabinet_allocations {
-    .o_quote_accessory_quantity { min-width: 4rem; max-width: 6rem; }
     td { vertical-align: middle; }
-    select { min-width: 7rem; }
+    .o_quote_accessory_identity {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 .55rem;
+        color: $nodo-text;
+        font-weight: 600;
+    }
+    .o_quote_accessory_remove {
+        padding: .1rem 0;
+        color: $nodo-text-muted;
+        font-size: .75rem;
+        white-space: nowrap;
+        &:hover { color: $nodo-danger-text; }
+    }
 }
 .o_quote_order_cabinets {
     white-space: normal;
@@ -763,11 +1782,21 @@
 .o_quote_parameter_editor {
     width: 23rem;
     max-width: calc(100vw - 2rem);
+    :is(input, select).o_input { @include quote-entry; }
     .o_quote_parameter_fields {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: map-get($spacers, 3);
-        label { display: flex; flex-direction: column; gap: map-get($spacers, 1); margin: 0; min-width: 0; }
+        label {
+            display: flex;
+            flex-direction: column;
+            gap: map-get($spacers, 1);
+            margin: 0;
+            min-width: 0;
+            color: $nodo-text-muted;
+            font-size: .8125rem;
+            font-weight: 600;
+        }
         .o_quote_parameter_wide { grid-column: 1 / -1; }
     }
 }

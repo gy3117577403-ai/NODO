@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.SalesWorkbench">
+        <main class="o_action nd-sales-workbench" t-att-class="this.props.className" t-ref="this.root">
+            <div class="o_content nd-sw-scroll">
+                <div class="nd-sw-inner">
+                    <header class="nd-sw-heading">
+                        <h1>销售工作台</h1>
+                        <div class="nd-sw-tools">
+                            <form class="nd-sw-search" role="search" t-on-submit.prevent="this.search">
+                                <i class="oi" data-icon="search" aria-hidden="true"/>
+                                <input type="search" placeholder="搜索单号、客户、型号" aria-label="搜索单号、客户、型号" maxlength="80"
+                                       t-att-value="this.state.search" t-on-input="(ev) => this.state.search = ev.target.value"/>
+                                <button type="submit" aria-label="搜索业务单据" t-att-disabled="this.state.searching or !this.state.search.trim()">搜索</button>
+                            </form>
+                            <select t-if="this.board?.can_team" class="nd-sw-input" aria-label="业务范围"
+                                    t-on-change="(ev) => this.changeScope(ev.target.value)">
+                                <option value="mine" t-att-selected="this.filters.scope === 'mine'">我的业务</option>
+                                <option value="team" t-att-selected="this.filters.scope === 'team'">团队业务</option>
+                            </select>
+                            <span t-elif="this.board" class="nd-sw-scope">我的业务</span>
+                            <button t-if="this.board?.can_create" type="button" class="btn btn-primary nd-sw-new"
+                                    t-att-disabled="this.state.opening" t-on-click="() => this.openLink('new')">
+                                <i class="oi" data-icon="add" aria-hidden="true"/> 新建报价
+                            </button>
+                        </div>
+                    </header>
+
+                    <div class="nd-sw-grid">
+                        <section class="nd-sw-card" aria-labelledby="nodo-sw-task-title" t-att-aria-busy="this.state.taskLoading ? 'true' : 'false'">
+                            <header class="nd-sw-card-head">
+                                <div class="nd-sw-title">
+                                    <h2 id="nodo-sw-task-title">待办事项</h2>
+                                    <small aria-live="polite" t-out="this.tasksReady ? this.board.total + ' 项' : ''"/>
+                                </div>
+                                <div class="nd-sw-alerts" role="group" aria-label="重点待办"
+                                     t-if="this.board?.alerts.overdue || this.board?.alerts.supplement || this.overdueFocus || this.filters.supplementOnly">
+                                    <button t-if="this.board?.alerts.overdue || this.overdueFocus" type="button" data-tone="overdue"
+                                            t-att-aria-pressed="this.overdueFocus ? 'true' : 'false'" t-on-click="this.toggleOverdue">
+                                        <i class="oi" data-icon="error" aria-hidden="true"/>
+                                        <span>逾期</span><b t-out="this.tasksReady ? this.board.alerts.overdue : '—'"/>
+                                    </button>
+                                    <button t-if="this.board?.alerts.supplement || this.filters.supplementOnly" type="button" data-tone="supplement"
+                                            t-att-aria-pressed="this.filters.supplementOnly ? 'true' : 'false'" t-on-click="this.toggleSupplement">
+                                        <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
+                                        <span>待补件</span><b t-out="this.tasksReady ? this.board.alerts.supplement : '—'"/>
+                                    </button>
+                                </div>
+                            </header>
+                            <div class="nd-sw-filters">
+                                <nav class="nd-sw-categories" aria-label="待办分类">
+                                    <button t-foreach="this.groups" t-as="group" t-key="group.key" type="button" class="nd-sw-category"
+                                            t-att-data-group="group.key" t-att-aria-pressed="this.filters.group === group.key and !this.filters.supplementOnly ? 'true' : 'false'"
+                                            t-on-click="() => this.chooseTasks({ group: group.key, deadline: 'all', supplementOnly: false })">
+                                        <span t-out="group.label"/>
+                                        <b t-out="this.tasksReady ? this.board.counts[group.key] : '—'"/>
+                                    </button>
+                                </nav>
+                                <select class="nd-sw-input nd-sw-deadlines" aria-label="待办时间"
+                                        t-on-change="(ev) => this.chooseTasks({ deadline: ev.target.value, supplementOnly: false })">
+                                    <option t-foreach="this.deadlines" t-as="filter" t-key="filter.key"
+                                            t-att-value="filter.key" t-att-selected="filter.key === this.filters.deadline">
+                                        <t t-out="filter.label"/>
+                                        <t t-if="this.tasksReady and this.board.deadlines[filter.key]"> · <t t-out="this.board.deadlines[filter.key]"/></t>
+                                    </option>
+                                </select>
+                            </div>
+                            <p t-if="this.state.taskLoading" role="status" class="nd-sw-empty">正在读取待办…</p>
+                            <p t-elif="this.state.taskError" role="alert" class="nd-sw-empty">
+                                <span t-out="this.state.taskError"/> <button type="button" class="nd-sw-link" t-on-click="this.loadTasks">重试</button>
+                            </p>
+                            <div t-elif="this.board?.tasks.length" class="nd-sw-task-board">
+                                <div class="nd-sw-task-columns" aria-hidden="true">
+                                    <span>单号</span><span>客户</span><span>待处理</span><span>时间</span><span>操作</span>
+                                </div>
+                                <ul class="nd-sw-task-list" aria-label="待办清单">
+                                    <li t-foreach="this.board.tasks" t-as="row" t-key="row.id" class="nd-sw-task" t-att-data-task="row.number"
+                                        t-att-data-tone="row.deadline === 'overdue' ? 'overdue' : (row.needs_supplement ? 'supplement' : undefined)">
+                                        <div class="nd-sw-task-doc">
+                                            <button type="button" class="nd-sw-link nd-sw-number" t-on-click="() => this.openDoc(row)" t-out="row.number"/>
+                                            <span t-if="row.version" class="nd-sw-version" t-out="row.version"/>
+                                        </div>
+                                        <span class="nd-sw-task-customer" t-out="row.customer"/>
+                                        <button type="button" class="nd-sw-badge nd-sw-status" t-att-data-group="row.group" t-att-data-tone="row.status_tone"
+                                                t-att-aria-expanded="this.state.expandedTaskId === row.id ? 'true' : 'false'"
+                                                t-att-aria-controls="'nd-sw-task-detail-' + row.id"
+                                                t-att-title="this.state.expandedTaskId === row.id ? '收起待办详情' : '展开待办详情'"
+                                                t-on-click="() => this.toggleTaskDetail(row.id)">
+                                            <span t-out="row.status"/><i class="oi" data-icon="expand_more" aria-hidden="true"/>
+                                        </button>
+                                        <div class="nd-sw-task-time">
+                                            <t t-if="row.group === 'handoff'">
+                                                <span t-if="row.commitment" class="nd-sw-promise">
+                                                    承诺交期 <time t-att-datetime="row.commitment" t-att-title="row.commitment" t-out="this.shortDate(row.commitment)"/>
+                                                </span>
+                                                <span t-else="">待补交期</span>
+                                            </t>
+                                            <span t-elif="row.deadline === 'overdue'" class="nd-sw-time-urgent" data-tone="overdue"
+                                                  t-att-title="row.due" t-out="this.overdueLabel(row)"/>
+                                            <time t-elif="row.due" class="nd-sw-due" t-att-data-tone="row.due_tone"
+                                                  t-att-datetime="row.due.replace(' ', 'T')" t-att-title="'跟进时间 ' + row.due"
+                                                  t-out="this.shortDate(row.due)"/>
+                                            <span t-else="" aria-label="未安排待办时间">—</span>
+                                        </div>
+                                        <div class="nd-sw-task-actions">
+                                            <button type="button" class="nd-sw-row-action" t-att-disabled="this.state.opening"
+                                                    t-on-click="() => this.openAction(row)" t-out="row.action_label"/>
+                                        </div>
+                                        <p t-if="row.show_reason and this.state.expandedTaskId !== row.id" class="nd-sw-reason" t-out="row.reason"/>
+                                        <div class="nd-sw-task-detail" t-att-id="'nd-sw-task-detail-' + row.id"
+                                             t-att-hidden="this.state.expandedTaskId !== row.id">
+                                            <p t-out="row.reason"/>
+                                            <dl>
+                                                <div><dt>当前负责</dt><dd t-out="row.role"/></div>
+                                                <div t-if="row.role !== row.owner"><dt>销售负责人</dt><dd t-out="row.owner"/></div>
+                                                <div t-if="row.ref"><dt>客户编号</dt><dd t-out="row.ref"/></div>
+                                                <div t-if="row.reference"><dt>客户参考</dt><dd t-out="row.reference"/></div>
+                                                <div t-if="row.group !== 'handoff'"><dt>跟进时间</dt><dd t-out="row.due || '未排期'"/></div>
+                                            </dl>
+                                            <button t-if="row.action === 'followup'" type="button" class="nd-sw-link nd-sw-detail-link"
+                                                    t-att-disabled="this.state.opening"
+                                                    t-on-click="() => this.openAction(row, 'order')">打开报价</button>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </div>
+                            <p t-else="" class="nd-sw-empty">
+                                <i class="oi" data-icon="task_alt" aria-hidden="true"/> 当前筛选下暂无待办
+                            </p>
+                            <footer class="nd-sw-pagination" t-if="this.pages &gt; 1 and !this.state.taskLoading and !this.state.taskError">
+                                <span t-out="(this.filters.page + 1) + ' / ' + this.pages + ' 页'"/>
+                                <button type="button" t-att-disabled="this.filters.page === 0"
+                                        t-on-click="() => this.chooseTasks({ page: this.filters.page - 1 })">上一页</button>
+                                <button type="button" t-att-disabled="this.filters.page + 1 &gt;= this.pages"
+                                        t-on-click="() => this.chooseTasks({ page: this.filters.page + 1 })">下一页</button>
+                            </footer>
+                        </section>
+
+                        <aside class="nd-sw-stack" aria-label="销售统计与导航">
+                            <section class="nd-sw-card" aria-labelledby="nodo-sw-business-title">
+                                <header class="nd-sw-card-head">
+                                    <h2 id="nodo-sw-business-title">经营快照</h2>
+                                    <input class="nd-sw-input" type="month" aria-label="经营统计月份"
+                                           t-att-max="this.report?.today?.slice(0, 7)" t-att-value="this.period"
+                                           t-on-change="(ev) => this.changePeriod(ev.target.value)"/>
+                                </header>
+                                <div t-if="!this.state.reportLoading and !this.state.reportError and this.report" class="nd-sw-metrics">
+                                    <button t-foreach="this.report.metrics" t-as="metric" t-key="metric.label" type="button" class="nd-sw-metric"
+                                            t-att-data-unit="metric.unit" t-on-click="() => this.showMetric(metric)">
+                                        <span t-out="metric.label"/>
+                                        <b t-out="this.metricValue(metric)"/>
+                                    </button>
+                                </div>
+                                <p t-elif="this.state.reportError" role="alert" class="nd-sw-empty">
+                                    <span t-out="this.state.reportError"/> <button type="button" class="nd-sw-link" t-on-click="this.loadMetrics">重试</button>
+                                </p>
+                                <p t-else="" role="status" class="nd-sw-empty">正在读取经营数据…</p>
+                                <footer class="nd-sw-card-foot"><button type="button" class="nd-sw-link" t-on-click="() => this.openLink('overview')">销售总览 <span aria-hidden="true">›</span></button></footer>
+                            </section>
+                            <section class="nd-sw-card" aria-labelledby="nodo-sw-shortcuts-title">
+                                <header class="nd-sw-card-head"><h2 id="nodo-sw-shortcuts-title">快捷入口</h2></header>
+                                <div class="nd-sw-shortcuts">
+                                    <button t-foreach="this.shortcuts" t-as="item" t-key="item.key" type="button" t-att-disabled="this.state.opening"
+                                            t-on-click="() => this.openLink(item.key)">
+                                        <i class="oi" t-att-data-icon="item.icon" aria-hidden="true"/><span t-out="item.label"/>
+                                    </button>
+                                </div>
+                            </section>
+                        </aside>
+                    </div>
+
+                    <div class="nd-sw-grid nd-sw-history">
+                        <section class="nd-sw-card" aria-labelledby="nodo-sw-orders-title">
+                            <header class="nd-sw-card-head">
+                                <h2 id="nodo-sw-orders-title">近期订单</h2>
+                                <button class="nd-sw-link" type="button" t-on-click="() => this.openLink('orders')">订单列表 <span aria-hidden="true">›</span></button>
+                            </header>
+                            <div t-if="this.tasksReady and this.board.orders.length" class="nd-sw-table-wrap">
+                                <table class="nd-sw-table nd-sw-order-table">
+                                    <thead><tr><th scope="col">单号</th><th scope="col">客户</th><th scope="col">确认日</th><th scope="col">承诺交期</th>
+                                        <th scope="col" class="nd-sw-money">含税金额</th><th scope="col">当前节点</th></tr></thead>
+                                    <tbody>
+                                        <tr t-foreach="this.board.orders" t-as="order" t-key="order.id">
+                                            <th scope="row" class="nd-sw-order-doc">
+                                                <button type="button" class="nd-sw-link nd-sw-number" t-on-click="() => this.openDoc(order)" t-out="order.number"/>
+                                                <span t-if="order.version" class="nd-sw-version" t-out="order.version"/>
+                                            </th>
+                                            <td class="nd-sw-order-customer" t-out="order.customer"/>
+                                            <td class="nd-sw-order-date"><time t-out="order.date || '待核对'"/></td>
+                                            <td class="nd-sw-order-date"><time t-if="order.commitment" t-out="order.commitment"/><span t-else="">待补交期</span></td>
+                                            <td class="nd-sw-money"><strong t-out="this.amount(order.amount, order.currency)"/></td>
+                                            <td>
+                                                <button t-if="order.handoff" type="button" class="nd-sw-badge nd-sw-link"
+                                                        t-att-data-tone="order.attention ? 'supplement' : 'neutral'"
+                                                        t-on-click="() => this.openAction(order, 'handoff')" t-out="order.status"/>
+                                                <span t-else="" class="nd-sw-badge" data-tone="positive" t-out="order.status"/>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p t-else="" class="nd-sw-empty" t-out="this.state.taskLoading ? '正在读取订单…' : (this.state.taskError ? '订单读取失败' : '当前范围暂无确认订单')"/>
+                        </section>
+                        <section class="nd-sw-card" aria-labelledby="nodo-sw-chart-title">
+                            <header class="nd-sw-card-head"><h2 id="nodo-sw-chart-title">近 7 天首发报价</h2></header>
+                            <div t-if="this.report?.can_quotes and !this.state.reportLoading and !this.state.reportError" class="nd-sw-bars">
+                                <button t-foreach="this.report.days" t-as="day" t-key="day.date" type="button" class="nd-sw-bar"
+                                        t-att-data-current="day.date === this.report.today ? 'true' : undefined"
+                                        t-att-aria-label="day.date + ' 首发报价 ' + day.count + ' 份'"
+                                        t-att-style="'--bar-height:' + 100 * day.count / this.peak + '%'"
+                                        t-on-click="() => this.showDay(day)">
+                                    <span class="nd-sw-bar-track"><span class="nd-sw-bar-column"><b t-out="day.count"/></span></span>
+                                    <time t-out="day.date === this.report.today ? '今天' : day.date.slice(5)"/>
+                                </button>
+                            </div>
+                            <p t-elif="this.report and !this.report.can_quotes" class="nd-sw-empty">当前岗位无法读取报价版本。</p>
+                            <p t-else="" class="nd-sw-empty" t-out="this.state.reportError ? '报价趋势读取失败' : '正在读取报价趋势…'"/>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </t>
+</templates>

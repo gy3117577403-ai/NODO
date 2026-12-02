@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_product_archive" model="ir.actions.client">
+        <field name="name">产品档案</field>
+        <field name="tag">nodo_product_archive.catalog</field>
+        <field name="path">product-archive</field>
+    </record>
+    <menuitem id="menu_root" name="产品档案" sequence="35"
+              groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,nodo_base.group_role_engineering,base.group_system"/>
+    <record id="action_product_configuration" model="ir.actions.client">
+        <field name="name">产品模板库</field>
+        <field name="tag">nodo_product_archive.configuration</field>
+        <field name="path">product-configurations</field>
+    </record>
+    <menuitem id="menu_configuration" name="产品模板库" parent="menu_root" action="action_product_configuration" sequence="4"/>
+    <menuitem id="menu_archive" name="历史产品库" parent="menu_root" action="action_product_archive" sequence="5"
+              groups="nodo_base.group_role_sales,nodo_base.group_role_costing,nodo_base.group_role_approval,base.group_system"/>
+    <record id="action_base_models" model="ir.actions.client">
+        <field name="name">基础模型</field>
+        <field name="tag">nodo_product_archive.base_models</field>
+        <field name="path">base-cabinet-models</field>
+    </record>
+    <menuitem id="menu_base_models" name="基础模型" parent="menu_root" action="action_base_models" sequence="6"/>
+    <record id="sale.product_menu_catalog" model="ir.ui.menu">
+        <field name="parent_id" ref="menu_root"/>
+        <field name="name">基础产品</field>
+        <field name="active" eval="False"/>
+        <field name="group_ids" eval="[(6, 0, [ref('sales_team.group_sale_salesman'), ref('base.group_system')])]"/>
+    </record>
+    <function model="ir.ui.menu" name="update_field_translations"
+              eval="[[ref('sale.product_menu_catalog')], 'name',
+                     {'zh_CN': '基础产品'} if obj().env['res.lang']._lang_get('zh_CN') else {}]"/>
+    <record id="view_base_cabinet_catalog" model="ir.ui.view">
+        <field name="name">product.template.kanban.nodo.cabinet.price</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_kanban_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//kanban/templates" position="before"><field name="nodo_cabinet_series"/></xpath>
+            <xpath expr="//field[@name='list_price']" position="attributes">
+                <attribute name="invisible">nodo_cabinet_series</attribute>
+            </xpath>
+            <xpath expr="//field[@name='list_price']" position="after">
+                <span t-if="record.nodo_cabinet_series.raw_value" class="o_nodo_base_cabinet_rate">按规格核算</span>
+            </xpath>
+        </field>
+    </record>
+    <record id="sale_order_capture_source" model="ir.ui.view">
+        <field name="name">sale.order.form.nodo.product.archive.source</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="nodo_contract.nodo_sale_form_open_quote"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/div[hasclass('oe_title')]" position="after">
+                <div class="o_nodo_product_source" invisible="not nodo_product_source_id">
+                    <span>产品档案来源</span>
+                    <field name="nodo_product_source_id" readonly="1" options="{'no_open': True}"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

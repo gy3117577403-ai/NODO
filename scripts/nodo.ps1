@@ -10,6 +10,7 @@ NODO 开发环境脚本。只操作 Compose 项目 nodo-dev，不碰预览环境
   up              启动开发环境
   stop            停止开发环境（保留数据）
   logs            查看 Odoo 日志（最近 200 行）
+  clause-ocr-start [refresh] 启动或在空闲时重载本机 PaddleOCR
   init-db         创建开发库 nodo_dev 并安装标准应用（库已存在则拒绝）
   init-db -ColleagueTrial  首次安装完整试用版和脱敏样单
   check           只读核对开发库状态
@@ -17,6 +18,7 @@ NODO 开发环境脚本。只操作 Compose 项目 nodo-dev，不碰预览环境
   update <模块>   在 nodo_dev 中升级模块
   seed-users      为每个角色各建一个测试用户（只建缺少的），密码写入本地账号文件
   draw-start [refresh] 启动本机 CAD 计算进程；refresh 在空闲时重载工作进程
+  draw-stop       在队列空闲时停止本机 NODO 的 CAD 计算进程
   seed-draw       在开发库准备 AE 单门、双门基础柜
   seed-sheet-cost 在开发库登记 AE-202 三条板料测试价
   seed-auxiliary-cost 在开发库登记 AE 柜辅材参考价
@@ -34,6 +36,15 @@ NODO 开发环境脚本。只操作 Compose 项目 nodo-dev，不碰预览环境
   import-staff-pilot <HTML>  将架构图档案写入人员试点库
   test <模块>     在一次性测试库中安装模块并运行测试，结束后删除该测试库
   test nodo_mrp_draw -ColleagueTrial  从空库检查完整试用版安装和页面入口
+  test nodo_contract -CustomerQuoteBrowser  验收隔离客户档案、同名选客和报价双向跳转
+  test nodo_contract -CustomerSalesBrowser  验收客户筛选、成交、签约明细和撤单联动
+  test nodo_contract -CrmOverview  核对客户管理与销售入口、报表、客户档案和报价联动
+  test nodo_contract -QuoteIntake  核对商机报价归属、图纸上传和识图候选
+  test nodo_contract_draw -SalesWorkbench  核对销售首页、待办权限与技术退回
+  test nodo_contract_draw -SalesQuoteCost  核对报价核算清单、临时台数、权限和版本
+  test nodo_contract_draw -SalesOrderLedger  核对订单台账、交接、历史报价和同版三维归档
+  test nodo_contract -CustomerArchiveBrowser  验收客户档案、版本归并、签订件和筛选返回
+  test nodo_contract_draw -CustomerArchiveHistoryBrowser  验收客户档案同版原图、报价对比和签订件预览
   test nodo_draw -DrawBrowser  附加独立夹具公司的附件库浏览器和出图验收
   test nodo_draw -DrawLayout <before|after>  附加附件库界面截图与选型验收
   test nodo_draw_cost -CoatingBrowser  附加隔离 AE-202 喷涂同屏浏览器验收
@@ -57,6 +68,15 @@ NODO 开发环境脚本。只操作 Compose 项目 nodo-dev，不碰预览环境
 param(
     [Parameter(Position = 0)][string]$Command = 'help',
     [Parameter(Position = 1)][string]$Module,
+    [switch]$CustomerQuoteBrowser,
+    [switch]$CustomerSalesBrowser,
+    [switch]$CrmOverview,
+    [switch]$QuoteIntake,
+    [switch]$SalesWorkbench,
+    [switch]$SalesQuoteCost,
+    [switch]$SalesOrderLedger,
+    [switch]$CustomerArchiveBrowser,
+    [switch]$CustomerArchiveHistoryBrowser,
     [switch]$DrawBrowser,
     [ValidateSet('before', 'after')][string]$DrawLayout,
     [switch]$CoatingBrowser,
@@ -161,7 +181,7 @@ function Invoke-ModuleUpgrade([string]$Database, [string]$Name) {
     Assert-Initialized
     Invoke-Compose stop odoo
     try {
-        Invoke-Compose run --rm --no-deps odoo odoo module upgrade -c $OdooConf -d $Database $Name
+        Invoke-Compose run --rm --no-deps odoo odoo -c $OdooConf -d $Database -u $Name --stop-after-init
     }
     finally {
         Invoke-Compose up -d --wait --wait-timeout 120 odoo
@@ -281,26 +301,30 @@ switch ($Command) {
         Invoke-Compose run --rm --no-deps odoo odoo module install -c $OdooConf -d $DevDb $Module
         Invoke-Compose up -d --wait --wait-timeout 120 odoo
     }
-    'draw-start' {
+    { $_ -in @('draw-start', 'draw-stop') } {
         $worker = Join-Path $Root 'scripts\draw\worker.py'
         $cadRoot = Join-Path $Root '.nodo-draw'
-        if (-not (Test-Path -LiteralPath (Join-Path $cadRoot 'engine-manifest.json'))) {
+        if ($Command -eq 'draw-start' -and -not (Test-Path -LiteralPath (Join-Path $cadRoot 'engine-manifest.json'))) {
             throw '先用 scripts/draw/prepare.py 准备本机私有工程资源'
         }
         $heartbeat = Join-Path $cadRoot 'exchange\worker.json'
         $workerArg = '"' + $worker + '"'
         $running = @(Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.EndsWith($workerArg, [StringComparison]::OrdinalIgnoreCase) })
-        if ($Module -eq 'refresh' -and $running.Count) {
+        if (($Module -eq 'refresh' -or $Command -eq 'draw-stop') -and $running.Count) {
             $pending = Get-ChildItem -LiteralPath (Join-Path $cadRoot 'exchange') -Directory | Where-Object {
                 $request = Join-Path $_.FullName 'request.json'
                 $stateFile = Join-Path $_.FullName 'status.json'
                 (Test-Path -LiteralPath $request) -and ((-not (Test-Path -LiteralPath $stateFile)) -or
                     ((Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json).state -notin @('done','failed')))
             }
-            if ($pending) { throw '仍有 CAD 任务在排队或计算，请在队列空闲后重载。' }
+            if ($pending) { throw '仍有 CAD 任务在排队或计算，请等待队列空闲。' }
             $running | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
             $running | ForEach-Object { Wait-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
             $running = @()
+        }
+        if ($Command -eq 'draw-stop') {
+            Write-Host '本机 NODO CAD 进程已停止'
+            break
         }
         if ($running -and (Test-Path -LiteralPath $heartbeat) -and ((Get-Date).ToUniversalTime() - (Get-Item -LiteralPath $heartbeat).LastWriteTimeUtc).TotalSeconds -lt 20) {
             Write-Host 'CAD 服务已运行'
@@ -309,6 +333,39 @@ switch ($Command) {
         $python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
         Start-Process -FilePath $python -ArgumentList @('-u', ('"' + $worker + '"')) -WorkingDirectory $Root -WindowStyle Hidden -RedirectStandardError (Join-Path $cadRoot 'worker-error.log') -RedirectStandardOutput (Join-Path $cadRoot 'worker.log')
         Write-Host '已请求启动 CAD 服务'
+    }
+    'clause-ocr-start' {
+        $ocrRoot = Join-Path $Root '.nodo-draw\clause-ocr'
+        $python = Join-Path $ocrRoot 'venv\Scripts\python.exe'
+        $worker = Join-Path $Root 'scripts\draw\clause_ocr_worker.py'
+        foreach ($modelName in @('PP-OCRv5_mobile_det', 'PP-OCRv5_mobile_rec')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $ocrRoot "models\${modelName}_infer\inference.pdiparams"))) {
+                throw '本机 PaddleOCR 模型未准备好。请按图纸选型手册准备识别模型。'
+            }
+        }
+        if (-not (Test-Path -LiteralPath $python)) { throw '本机 PaddleOCR 环境未准备好。' }
+        $workerArg = '"' + $worker + '"'
+        $running = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" | Where-Object {
+            $_.CommandLine -and $_.CommandLine.EndsWith($workerArg, [StringComparison]::OrdinalIgnoreCase)
+        }
+        if ($running -and $Module -eq 'refresh') {
+            $exchange = Join-Path $Root '.nodo-draw\exchange\clause-ocr'
+            $pending = Get-ChildItem -LiteralPath $exchange -Directory -Filter 'request-*' | Where-Object {
+                $ready = Get-Item -LiteralPath (Join-Path $_.FullName 'ready') -ErrorAction SilentlyContinue
+                $ready -and $ready.LastWriteTimeUtc -gt [DateTime]::UtcNow.AddSeconds(-24) -and
+                    -not (Test-Path -LiteralPath (Join-Path $_.FullName 'result.json'))
+            }
+            if ($pending) { throw '图纸文字识别正在运行，请识别完成后再重载。' }
+            Stop-Process -Id @($running.ProcessId) -ErrorAction SilentlyContinue
+            $running = $null
+        }
+        if ($running) {
+            Write-Host '本机图纸文字识别进程已运行'
+            break
+        }
+        Start-Process -FilePath $python -ArgumentList @('-u', $workerArg) -WorkingDirectory $Root -WindowStyle Hidden `
+            -RedirectStandardOutput (Join-Path $ocrRoot 'worker.log') -RedirectStandardError (Join-Path $ocrRoot 'worker-error.log')
+        Write-Host '已请求启动本机图纸文字识别进程'
     }
     'seed-draw' { Assert-Initialized; Invoke-OdooShellScript 'seed_draw_boms.py' }
     'seed-sheet-cost' { Assert-Initialized; Invoke-OdooShellScript 'seed_sheet_cost.py' }
@@ -397,7 +454,18 @@ switch ($Command) {
     'test' {
         Assert-ModuleName $Module
         Assert-Initialized
+        if ($CrmOverview -and $Module -ne 'nodo_contract') { throw '客户与销售总览检查适用于 nodo_contract。' }
+        if ($QuoteIntake -and $Module -ne 'nodo_contract') { throw '商机报价与收图检查适用于 nodo_contract。' }
+        if ($SalesWorkbench -and $Module -ne 'nodo_contract_draw') { throw '销售工作台检查适用于 nodo_contract_draw。' }
+        if ($SalesQuoteCost -and $Module -ne 'nodo_contract_draw') { throw '报价核算清单检查适用于 nodo_contract_draw。' }
+        if ($SalesOrderLedger -and $Module -ne 'nodo_contract_draw') { throw '销售订单台账检查适用于 nodo_contract_draw。' }
         if (($DrawBrowser -or $DrawLayout) -and $Module -ne 'nodo_draw') { throw '附件库浏览器验收仅适用于 nodo_draw。' }
+        $customerModes = @($CustomerQuoteBrowser, $CustomerSalesBrowser, $CustomerArchiveBrowser,
+                           $CustomerArchiveHistoryBrowser).Where({ $_ }).Count
+        $customerBrowser = $customerModes -gt 0
+        $customerModule = if ($CustomerArchiveHistoryBrowser) { 'nodo_contract_draw' } else { 'nodo_contract' }
+        if ($customerBrowser -and $Module -ne $customerModule) { throw "当前客户管理浏览器验收适用于 $customerModule。" }
+        if ($customerModes -gt 1) { throw '请单独运行各项客户管理浏览器验收。' }
         $coatingCheck = $CoatingBrowser -or $CoatingTemplateBrowser
         $auxiliaryModes = @($AuxiliaryModelPriceBrowser, $AuxiliaryMaterialMenuBrowser, $AuxiliaryMountBrowser).Where({ $_ }).Count
         $auxiliaryCheck = $auxiliaryModes -gt 0
@@ -425,7 +493,71 @@ switch ($Command) {
         try {
             & docker compose --project-directory $Root -f $ComposeFile run --rm --no-deps odoo odoo db -c $OdooConf init $testDb --language zh_CN --country CN
             if ($LASTEXITCODE -ne 0) { throw "创建测试库 $testDb 失败" }
-            [string[]]$moduleCheck = if ($ColleagueTrial -or $AEOrderProductionBrowser) {
+            [string[]]$moduleCheck = if ($QuoteIntake) {
+                $intakeTags = @(
+                    'nodo/nodo_contract:TestQuoteOpportunity',
+                    'nodo/nodo_contract:TestDrawingSelection.test_pdf_without_series_is_uploaded_before_manual_selection',
+                    'nodo/nodo_contract:TestDrawingSelection.test_native_quote_pdf_frames_and_confirm_same_line',
+                    'nodo/nodo_contract:TestDrawingSelection.test_missing_original_ocr_keeps_image_available_for_manual_selection'
+                'nodo/nodo_contract:TestDrawingSelection.test_vision_page_uses_view_dimensions_and_reviewed_selection'
+                'nodo/nodo_contract:TestDrawingSelection.test_vision_page_timeout_in_reread_keeps_first_candidates'
+                'nodo/nodo_contract:TestDrawingSelection.test_openai_crop_recovers_height_and_preserves_plinth_review'
+                'nodo/nodo_contract:TestDrawingSelection.test_openai_timeout_preserves_older_history_and_allows_retry'
+                'nodo/nodo_contract:TestDrawingSelection.test_one_click_requires_openai_configuration'
+                'nodo/nodo_contract:TestDrawingSelection.test_openai_ae_appearance_suggestions_require_explicit_adoption'
+                'nodo/nodo_contract:TestDrawingSelection.test_openai_ae_appearance_keeps_uncertain_and_unsupported_options_as_evidence'
+                'nodo/nodo_contract:TestDrawingSelection.test_vision_page_keeps_partial_readings_and_retries_document_details'
+                'nodo/nodo_contract:TestDrawingSelection.test_drawing_technical_notes_keep_source_and_old_pdf'
+                'nodo/nodo_contract:TestDrawingSelection.test_drawing_technical_notes_retain_crop_when_ocr_unavailable'
+                'nodo/nodo_contract:TestDrawingSelection.test_drawing_field_capture_color_and_part_scope'
+                'nodo/nodo_contract:TestDrawingSelection.test_drawing_field_accessory_match_and_history'
+                'nodo/nodo_contract:TestDrawingSelection.test_drawing_technical_note_delete_and_restore'
+                'nodo/nodo_contract:TestDrawingSelection.test_archived_pdf_sources_and_deleted_clause_protection'
+                'nodo/nodo_contract:TestDrawingSelection.test_automatic_drawing_scan_preserves_part_scope_and_literal_quantity'
+                'nodo/nodo_contract:TestDrawingSelection.test_selection_form_keeps_review_panes_and_sales_actions'
+                )
+                '--test-tags', ($intakeTags -join ','), '--log-level=test'
+            } elseif ($SalesWorkbench) {
+                '--test-tags', 'nodo/nodo_contract:TestSalesWorkbench,nodo/nodo_contract:TestCrmOverview.test_customer_and_sales_menus,nodo/nodo_contract_draw:TestOrderHandoff.test_frozen_v2_handoff_rejects_wrong_drawing_and_recovers', '--log-level=test'
+            } elseif ($SalesQuoteCost) {
+                $saleCostTags = @(
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_sales_quote_cost_access_and_unselected_rows',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_sales_quote_cost_previews_quantity_and_keeps_saved_versions',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_independent_design_saves_internal_versions_by_cabinet',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_workbench_uses_the_same_sale_version_and_freezes_review_basis',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_labor_estimate_and_reference_keep_sale_and_workbench_in_sync',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_legacy_labor_snapshot_remains_readable_for_existing_trial',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_existing_calculate_accepts_ae_local_costs_and_freezes_approved_quote',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_quote_workbench_prepares_single_drawing_once_with_missing_ja_price_source',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_quote_workbench_scope_and_revision_keeps_jobs_separate',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_quote_engineering_same_batch_flats_review_return_and_revision',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_quote_engineering_pins_approved_auxiliary_revision_and_mounts',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_ae_drawing_selection_preserves_optional_rows_and_body_height',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_ae_standard_removal_reopens_and_follows_matched_lock_and_material',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_ae_standard_group_removal_keeps_cost_mounts_and_bom_in_sync',
+                    'nodo/nodo_contract_draw:TestSaleAssembly.test_ae_picker_previews_match_purchase_spec_and_auxiliary_variant'
+                )
+                '--test-tags', ($saleCostTags -join ','), '--log-level=test'
+            } elseif ($SalesOrderLedger) {
+                $ledgerTags = @(
+                    'nodo/nodo_contract:TestOrderLedger',
+                    'nodo/nodo_contract:TestSalesWorkbench.test_quote_management_preserves_scope_and_standard_order_entry',
+                    'nodo/nodo_contract_draw:TestOrderHandoff.test_order_ledger_counts_handoff_blockers_and_keeps_archive_source',
+                    'nodo/nodo_contract_draw:TestCustomerArchiveHistory'
+                    'nodo/nodo_contract_draw:TestQuoteModelArchive'
+                )
+                '--test-tags', ($ledgerTags -join ','), '--log-level=test'
+            } elseif ($CustomerArchiveHistoryBrowser) {
+                '--test-tags', '/nodo_contract:TestCustomerArchive,/nodo_contract:TestCustomerQuoteLink,/nodo_contract_draw:TestCustomerArchiveHistory', '--log-level=test'
+            } elseif ($CrmOverview) {
+                '--test-tags', '/nodo_contract:TestCrmOverview,/nodo_contract:TestCustomerSales,/nodo_contract:TestCustomerArchive,/nodo_contract:TestCustomerQuoteLink', '--log-level=test'
+            } elseif ($CustomerArchiveBrowser) {
+                '--test-tags', '/nodo_contract:TestCustomerArchive,/nodo_contract:TestCustomerSales,/nodo_contract:TestCustomerQuoteLink', '--log-level=test'
+            } elseif ($CustomerSalesBrowser) {
+                '--test-tags', '/nodo_contract:TestCustomerSales,/nodo_contract:TestCustomerQuoteLink', '--log-level=test'
+            } elseif ($CustomerQuoteBrowser) {
+                '--test-tags', '/nodo_contract:TestCustomerQuoteLink,/nodo_contract:TestContract', '--log-level=test'
+            } elseif ($ColleagueTrial -or $AEOrderProductionBrowser) {
                 '--test-tags', '/nodo_mrp_draw:TestProductionHandoff', '--log-level=test'
             } elseif ($AEOrderProcurementBrowser) {
                 '--test-tags', '/nodo_supply_draw:TestEngineeringPurchase', '--log-level=test'
@@ -434,9 +566,47 @@ switch ($Command) {
             } elseif ($AEQuoteFollowupBrowser -or $AEQuoteAgreementBrowser) {
                 '--test-tags', '/nodo_contract:TestContract', '--log-level=test'
             } elseif ($aeQuoteCheck) { '--log-level=warn' } else { '--test-tags', "/$Module", '--log-level=test' }
-            $moduleInstall = if ($ColleagueTrial) { ($StandardApps + $ColleagueModules) -join ',' } else { $Module }
+            $moduleInstall = if ($SalesWorkbench) { "$Module,nodo_navigation" }
+                elseif ($customerBrowser) { "$customerModule,nodo_navigation" }
+                elseif ($ColleagueTrial) { ($StandardApps + $ColleagueModules) -join ',' } else { $Module }
             & docker compose --project-directory $Root -f $ComposeFile run --rm --no-deps odoo odoo -c $OdooConf -d $testDb -i $moduleInstall --stop-after-init @moduleCheck
             $code = $LASTEXITCODE
+            if ($customerBrowser -and $code -eq 0) {
+                $customerPassword = New-Secret
+                $seedFile = if ($CustomerQuoteBrowser) { 'seed_customer_browser.py' } else { 'seed_customer_sales_browser.py' }
+                $verifyFile = if ($CustomerArchiveHistoryBrowser) { 'verify_customer_archive_history.cjs' }
+                    elseif ($CustomerArchiveBrowser) { 'verify_customer_archive.cjs' }
+                    elseif ($CustomerSalesBrowser) { 'verify_customer_sales.cjs' } else { 'verify_customer_quote.cjs' }
+                $seedValues = @{ NODO_CUSTOMER_BROWSER_PASSWORD = $customerPassword }
+                if ($CustomerArchiveBrowser -or $CustomerArchiveHistoryBrowser) { $seedValues.NODO_CUSTOMER_BROWSER_ARCHIVE = '1' }
+                if ($CustomerArchiveHistoryBrowser) { $seedValues.NODO_CUSTOMER_BROWSER_HISTORY = '1' }
+                Invoke-OdooShellScript $seedFile $seedValues $testDb
+                $customerTestServer = "$testDb-customer"
+                Invoke-Compose run --detach --rm --no-deps --name $customerTestServer --publish '127.0.0.1::8069' `
+                    odoo odoo -c $OdooConf -d $testDb --db-filter "^$testDb`$" --log-level=warn
+                try {
+                    $customerAddress = (& docker port $customerTestServer '8069/tcp' | Out-String).Trim()
+                    if ($LASTEXITCODE -ne 0 -or $customerAddress -notmatch '^127\.0\.0\.1:\d+$') {
+                        throw '隔离客户验收服务未分配本机端口。'
+                    }
+                    $env:NODO_CUSTOMER_BROWSER_DB = $testDb
+                    $env:NODO_CUSTOMER_BROWSER_PASSWORD = $customerPassword
+                    $env:NODO_CUSTOMER_BROWSER_URL = "http://$customerAddress"
+                    & node (Join-Path $Root "scripts/draw/$verifyFile")
+                    $code = $LASTEXITCODE
+                    if ($CustomerSalesBrowser -and $code -eq 0) {
+                        Invoke-OdooShellScript $seedFile @{ NODO_CUSTOMER_BROWSER_CANCEL = '1' } $testDb
+                        & node (Join-Path $Root "scripts/draw/$verifyFile") --cancelled
+                        $code = $LASTEXITCODE
+                    }
+                    if ($code -ne 0) { & docker logs --tail 20 $customerTestServer }
+                } finally {
+                    foreach ($key in @('NODO_CUSTOMER_BROWSER_DB', 'NODO_CUSTOMER_BROWSER_PASSWORD', 'NODO_CUSTOMER_BROWSER_URL')) {
+                        [Environment]::SetEnvironmentVariable($key, $null)
+                    }
+                    & docker stop $customerTestServer | Out-Null
+                }
+            }
             if ($ColleagueTrial -and $code -eq 0) {
                 $adminPassword = New-Secret
                 Invoke-OdooShellScript 'setup_dev_db.py' @{ NODO_ADMIN_PASSWORD = $adminPassword } $testDb

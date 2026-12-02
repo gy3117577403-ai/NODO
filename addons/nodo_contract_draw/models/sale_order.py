@@ -6,17 +6,20 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from odoo.addons.nodo_contract.models.workflow import APPROVAL, COSTING, has_role, internal_change, require_role, workflow_change
+from odoo.addons.nodo_cost.models.accessory_price import DEFAULT_SPECIFICATION
 from odoo.addons.nodo_draw.models import sheet_settings, specification
 from odoo.addons.nodo_draw.models.workbench import online
 from odoo.addons.nodo_draw_cost import auxiliary_rules
 from odoo.addons.nodo_draw_cost.models.auxiliary_cost import money
 
+from .ae_selection import BODY_MATERIAL, CABINET_SOURCE
 from .cost_trial import trial_fingerprint
 
 
 ENGINEERING = 'nodo_base.group_role_engineering'
 AE_LOCAL_SOURCE = 'ae_202'
-INTERNAL_DRAW_FIELDS = {'nodo_draw_design_id', 'nodo_draw_cost_version_id'}
+AE_202_TRIAL_HEIGHTS = (700, 801)
+INTERNAL_DRAW_FIELDS = {'nodo_draw_design_id', 'nodo_draw_cost_version_id', 'nodo_ae_stock_snapshot'}
 A3_CODE = 'JN-ATT-010'
 A3_SPEC = 'A3 · 碳钢'
 A3_ASSET = '463081a78537e88c74bf93fbe20cd7d462ce1793738217518d081560c7990731'
@@ -70,10 +73,14 @@ class SaleOrder(models.Model):
     def _nodo_calculate(self, rows, overrides):
         lines = self.sudo().with_company(self.company_id).order_line.filtered(lambda line: not line.display_type)
         local = lines.filtered(lambda line: line._nodo_uses_local_ae_price())
+        for line in lines - local:
+            stock = line.nodo_ae_stock_snapshot or {}
+            if stock.get('auxiliary') or stock.get('accessories') or stock.get('excluded_auxiliary'):
+                raise UserError('当前规格的加配待纳入核算，请从报价与成本核对选配和适用的核算版本。')
         if not local:
             return super()._nodo_calculate(rows, overrides)
         if self.document_tax_mode != 'tax_included':
-            raise UserError('AE-202 使用含税折后价。请撤回到选型，将对客金额口径设为含税。')
+            raise UserError('本地核算使用含税折后价。请撤回到选型，将对客金额口径设为含税。')
         self._nodo_check_cost_edit()
         local.invalidate_recordset(['nodo_draw_cost_version_id'])
         results = {line.id: line._nodo_ae_price_result() for line in local}
@@ -96,22 +103,28 @@ class SaleOrder(models.Model):
                 if result.get('source') != AE_LOCAL_SOURCE:
                     continue
                 try:
-                    current = line._nodo_ae_price_result()
+                    current = line._nodo_ae_price_result(allow_legacy=True)
                 except UserError:
-                    raise UserError('AE-202 成本依据已变化，请退回核算并重新计算报价。') from None
+                    raise UserError('同版成本依据已变化，请退回核算并重新计算报价。') from None
                 if current['cost_fingerprint'] != result['cost_fingerprint']:
-                    raise UserError('AE-202 成本依据已变化，请退回核算并重新计算报价。')
+                    raise UserError('同版成本依据已变化，请退回核算并重新计算报价。')
         return version
 
-    def _nodo_apply_cabinet(self, line, product, values, drawing=None, candidate=None):
+    def _nodo_apply_cabinet(self, line, product, values, drawing=None, candidate=None, *, stock=None, prepare=True):
+        if drawing:
+            stock = drawing._ae_stock_snapshot(values)
         line = super()._nodo_apply_cabinet(line, product, values, drawing, candidate)
-        line._nodo_sync_draw_assembly()
+        if stock is not None and (stock or line.nodo_ae_stock_snapshot):
+            with workflow_change():
+                line.sudo().write({'nodo_ae_stock_snapshot': stock or False})
+        if prepare:
+            line._nodo_sync_draw_assembly()
         return line
 
     @api.readonly
     def get_selection_table(self):
         data = super().get_selection_table()
-        assembly_lines = self.order_line.sudo().filtered(lambda line: line.product_id.product_tmpl_id.nodo_draw_profile).ids
+        assembly_lines = self.order_line.sudo().filtered(lambda line: line._nodo_sale_assembly_kind()).ids
         for row in data['rows']:
             row['draw_assembly'] = row.get('line_id') in assembly_lines and row.get('state') == 'confirmed'
         return data
@@ -129,8 +142,8 @@ class SaleOrder(models.Model):
             raise AccessError('试算版本不属于当前报价行。')
         return dict(header=version._header(), values=version.payload, basis=version.basis_snapshot)
 
-    def save_nodo_cost_trial(self, line_id, draft, fingerprint):
-        return self._save_nodo_cost_trial(line_id, draft, fingerprint)
+    def save_nodo_cost_trial(self, line_id, draft, fingerprint, basis_fingerprint=None):
+        return self._save_nodo_cost_trial(line_id, draft, fingerprint, basis_fingerprint=basis_fingerprint)
 
     def _save_nodo_cost_trial(self, line_id, draft, fingerprint, *, basis_fingerprint=None):
         require_role(self.env, COSTING)
@@ -192,20 +205,25 @@ class SaleOrderLine(models.Model):
 
     nodo_draw_design_id = fields.Many2one('nodo.draw.design', string='当前装配核对版', readonly=True,
                                          check_company=True, copy=False, ondelete='restrict')
+    nodo_ae_stock_snapshot = fields.Json(string='AE 选配规则快照', readonly=True, copy=False)
 
     def _nodo_uses_local_ae_price(self):
+        if self._nodo_sale_assembly_kind() and self.sudo().nodo_draw_design_id.sale_quote_requested:
+            return True
         return (self.product_id.product_tmpl_id.nodo_draw_profile == AE_LOCAL_SOURCE
                 and self.product_id.nodo_cabinet_series == 'JE'
                 and (self.nodo_width, self.nodo_depth, self.nodo_height) == (1000, 300, 801)
                 and self.nodo_material == 'SECC' and not self.nodo_base_height
                 and self._nodo_effective_door() == 'double_panel')
 
-    def _nodo_ae_price_result(self):
-        status = self._nodo_draw_assembly_status()
+    def _nodo_ae_price_result(self, status=None, *, allow_legacy=False):
+        status = status if status is not None else self._nodo_draw_assembly_status()
         trial = status['trial']
         if not self._nodo_uses_local_ae_price() or not trial:
-            raise UserError('请核对 AE-202 选型及同版装配成本。')
+            raise UserError('请核对柜体选型及同版装配成本。')
         values = trial['values']
+        if values['labor'].get('base') is not None and not allow_legacy:
+            raise UserError('请按当前柜体重新核对人工实测或估算，并保存新版成本。')
         pricing = values.get('pricing')
         if not pricing:
             raise UserError('请在装配状态填写每台含税折后价，并保存成本试算。')
@@ -221,7 +239,7 @@ class SaleOrderLine(models.Model):
                 pending.append('人工')
             if values['freight']['amount'] is None:
                 pending.append('成本运费')
-            raise UserError('请核对 AE-202 缺失成本：' + '、'.join(pending) + '。')
+            raise UserError('请核对缺失成本：' + '、'.join(pending) + '。')
 
         sheet = costs['sheet']
         provisional = [label for required, label in (
@@ -230,11 +248,12 @@ class SaleOrderLine(models.Model):
             (costs['auxiliary']['reference_count'], '辅材含参考价'),
             (any(row['basis'] == 'reference' for row in status['rows']), '附件含参考价'),
             (costs['coating']['reference_count'], '喷涂原料含参考价'),
+            (values['labor'].get('kind') == 'reference', '人工含试算参考'),
         ) if required]
         if provisional:
             raise UserError('请先核准正式成本：' + '；'.join(provisional) + '。')
         if not trial['current']:
-            raise UserError('AE-202 成本、数量或模型已变化。请重开装配状态核对并重新保存成本试算。')
+            raise UserError('成本、数量或模型已变化。请重开核算，核对并重新保存成本试算。')
 
         design = self.nodo_draw_design_id
         quote = values['options']['quote']
@@ -242,13 +261,14 @@ class SaleOrderLine(models.Model):
                         sheet_usage=design.sale_sheet_usage_id.id, version_id=trial['current']['id'])
         remark = '、'.join(f"{row['name']} × {row['quantity']:g}" for row in status['rows'])
         summary = {
-            '计价来源': 'AE-202 本地核算', '成本试算版本': trial['current']['name'],
+            '计价来源': f"{design.source.split('/', 1)[0]} 本地核算", '成本试算版本': trial['current']['name'],
             '含税折后价（元/台，含运费）': f'{quote:.2f}',
             '板料（元/台）': f"{values['components']['sheet']:.2f}",
             '辅材（元/台）': f"{values['components']['auxiliary']:.2f}",
             '附件（元/台）': f"{values['components']['accessory']:.2f}",
             '喷涂原料（元/台）': f"{values['components']['coating']:.2f}",
             '人工（元/台）': f"{values['labor']['amount']:.2f}",
+            '人工依据': values['labor']['label'],
             '制造成本（元/台）': f"{pricing['manufacturing']:.2f}",
             '管理费（元/台）': f"{pricing['management']:.2f}",
             '税费（元/台）': f"{pricing['tax']:.2f}",
@@ -290,25 +310,59 @@ class SaleOrderLine(models.Model):
 
     def _nodo_selection_values(self):
         values = super()._nodo_selection_values()
-        values['draw_assembly'] = bool(self.sudo().product_id.product_tmpl_id.nodo_draw_profile)
+        values['draw_assembly'] = bool(self._nodo_sale_assembly_kind())
         return values
+
+    def _nodo_sale_assembly_kind(self):
+        line = self.sudo()
+        if line.display_type:
+            return ''
+        if line.product_id.product_tmpl_id.nodo_draw_profile == AE_LOCAL_SOURCE:
+            return 'double'
+        if line.nodo_cabinet_series == 'JA' and (line.nodo_ae_stock_snapshot or {}).get('kind') == 'single':
+            return 'single'
+        return ''
 
     def _nodo_draw_basis(self):
         self.ensure_one()
         line = self.sudo()
-        if line.product_id.product_tmpl_id.nodo_draw_profile != 'ae_202' or line.display_type:
-            return self.env['nodo.draw.design'], ''
-        base = self.env['nodo.draw.design'].sudo().search([
-            ('company_id', '=', line.company_id.id), ('source', '=', 'AE-202'),
+        designs = self.env['nodo.draw.design'].sudo().with_company(line.company_id)
+        kind = line._nodo_sale_assembly_kind()
+        if not kind:
+            return designs.browse(), '当前选型待匹配建模模板'
+        source = CABINET_SOURCE[kind]
+        base = designs.search([
+            ('company_id', '=', line.company_id.id), ('source', '=', source),
         ], order='id desc', limit=1)
-        if not base:
-            return base, '待准备 AE-202 基础柜'
+        if not base or base.bom.get('kind') != kind:
+            return designs.browse(), f'待准备 {source} 基础柜'
+        if kind == 'single':
+            if line._nodo_effective_door() != 'single_panel' or line.nodo_base_height:
+                return designs.browse(), '当前门板结构或底座待匹配 AE-101 模板'
+            if line.nodo_material not in BODY_MATERIAL or not all(1 <= size <= 10000 for size in (
+                    line.nodo_width, line.nodo_depth, line.nodo_height)):
+                return designs.browse(), '当前尺寸或材质待核对'
+            try:
+                sheet_settings.edit(line._nodo_sale_sheets(base, kind))
+            except ValueError as error:
+                return designs.browse(), str(error)
+            return base, ''
         if (line._nodo_effective_door() != 'double_panel' or line.nodo_width != 1000 or line.nodo_depth != 300
-                or line.nodo_height not in (700, 801) or line.nodo_base_height or line.nodo_material != 'SECC'
+                or line.nodo_height not in AE_202_TRIAL_HEIGHTS or line.nodo_base_height or line.nodo_material != 'SECC'
                 or line.nodo_thickness != sheet_settings.panel_thickness(base.settings, 'wrap')
                 or sheet_settings.panel_thickness(base.settings, 'door') != 2):
             return base.browse(), '当前规格待工程确认，AE-202 试装规则适用于 1000 × 300 × 700 或 801 mm 普钢双门柜'
         return base, ''
+
+    def _nodo_sale_sheets(self, base, kind):
+        sheets = sheet_settings.for_design(base.settings)
+        if kind == 'single':
+            # Apply the selected cabinet body stock and keep the AE-101 template's other panels.
+            sheets['materials']['body'] = {'category': BODY_MATERIAL[self.nodo_material], 'grade': self.nodo_material}
+            sheets['thickness']['body'] = self.nodo_thickness
+            sheets['materials'].get('parts', {}).pop('wrap', None)
+            sheets['thickness'].get('parts', {}).pop('wrap', None)
+        return sheets
 
     def _nodo_draw_selected_rows(self):
         line = self.sudo()
@@ -329,21 +383,61 @@ class SaleOrderLine(models.Model):
                              name=item.product_id.nodo_quote_accessory_name, specification=rate.specification if valid_rate else '',
                              quantity=None if item.quantity_pending else units, rate_id=rate.id if valid_rate else False,
                              requested_model=item.model_code or '', issue=issue, candidate=False))
+        for index, pick in enumerate((line.nodo_ae_stock_snapshot or {}).get('accessories', [])):
+            rows.append(dict(attachment=f'ae-{index}', code=pick['code'], name=pick['name'],
+                             specification=pick['specification'], quantity=pick['quantity'], rate_id=pick['rate_id'],
+                             requested_model=pick['code'], issue='', candidate=False,
+                             model_id=pick['model_id'], unit=pick['measure']))
         return rows
 
     def _nodo_set_draw_design(self, design):
         with workflow_change():
             self.sudo().write({'nodo_draw_design_id': design.id or False})
 
+    def _nodo_quote_auxiliary_picks(self, base, dimensions, sheets, selected, library, *, excluded=()):
+        materials = sheets['materials']
+        wrap = materials.get('parts', {}).get('wrap') or materials.get('body', {})
+        category = wrap.get('category', sheet_settings.MATERIALS['groups']['body'])
+        report = base._auxiliary_calculation(dict(dimensions, material=category), {'items': selected, 'lock': None},
+                                             excluded_auxiliary=excluded)
+        partial_lock = auxiliary_rules.LOCKS[report['selected_lock']] if report['lock_partial'] else ()
+        picks = []
+        for row in report['standard'] + report['optional']:
+            rate = self.env['nodo.cost.auxiliary.price'].browse(row['rate_id'])
+            model = rate.cad_model_id
+            definition = model.definition or {}
+            eligible = (model.state == 'available' and model.company_id == self.company_id
+                        and row['code'] not in partial_lock
+                        and definition.get('auxiliary') == [row['code'], row['variant']]
+                        and definition.get('kind') != 'mesh' and definition.get('placement')
+                        and row['unit'] == 'piece' and int(row['quantity']) == row['quantity'])
+            if eligible:
+                library[model.code] = definition
+            picks.append(dict(code=model.code if model else row['code'], specification=row['variant_label'],
+                              unit=row['unit'], quantity=row['quantity'] if row['unit'] != 'piece' else int(row['quantity']),
+                              source_index=None, model_id=model.id or 0, version=model.version or 0, name=row['name'],
+                              model_state='available' if eligible else 'pending' if model else 'unlinked'))
+        return picks
+
+    def _nodo_quote_lock(self):
+        self.ensure_one()
+        lock = auxiliary_rules.default_lock(self.nodo_height)
+        stock = self.sudo().nodo_ae_stock_snapshot or {}
+        if stock.get('excluded_auxiliary') and not any(row['code'] in auxiliary_rules.LOCKS.get(lock, ())
+                                                      for row in stock['standard'] if row['type'] == 'auxiliary'):
+            return ''
+        return lock
+
     def _nodo_sync_draw_assembly(self):
         self.ensure_one()
         line = self.sudo()
         base, _pending = self._nodo_draw_basis()
-        rows = line._nodo_draw_selected_rows() if base else []
-        if not base:
+        kind = line._nodo_sale_assembly_kind()
+        if not base or (kind == 'single' and line.order_id.nodo_quote_stage != 'costing'):
             if line.nodo_draw_design_id:
                 line._nodo_set_draw_design(base.browse())
             return
+        rows = line._nodo_draw_selected_rows()
         company = line.company_id
         designs = self.env['nodo.draw.design'].sudo().with_company(company)
         catalog = self.env['nodo.cost.accessory.price'].sudo().with_company(company)._company_models([
@@ -352,28 +446,73 @@ class SaleOrderLine(models.Model):
         models_by_code = {}
         for model in catalog:
             models_by_code.setdefault(model.code, model)
-        library, picks = dict(base.library), []
+        library, picks, picked_rows = dict(base.library), [], []
         a3_count = sum(row['quantity'] or 0 for row in rows if row['code'] == A3_CODE)
         for row in rows:
-            model = models_by_code.get(row['code'])
+            if row.get('model_id'):
+                model = catalog.browse(row['model_id']).exists().filtered(
+                    lambda item: item.company_id == company and item.code == row['code'] and item.state != 'retired')
+            else:
+                model = models_by_code.get(row['code'])
             if row['issue']:
                 continue
-            signed_a3 = (row['code'] == A3_CODE and row['specification'] == A3_SPEC and a3_count == 1
+            signed_a3 = (kind == 'double' and row['code'] == A3_CODE and row['specification'] == A3_SPEC and a3_count == 1
                          and model and model.version == 1 and model.definition.get('assetHash') == A3_ASSET)
-            row['candidate'] = bool(signed_a3)
-            row['issue'] = '' if signed_a3 else '待工程核对' if model else '待关联三维模型'
+            unit = row.get('unit', 'piece')
+            definition = model.definition if model else {}
+            model_spec = definition.get('catalogSpecification') or DEFAULT_SPECIFICATION
+            approved = (model and model.state == 'available' and definition.get('placement') and unit == 'piece'
+                        and row['quantity'] == int(row['quantity']) and model_spec.casefold() == row['specification'].casefold())
+            available = bool(signed_a3 or approved)
+            row['candidate'] = available
+            row['issue'] = '' if available else '待工程核对' if model else '待关联三维模型'
             if signed_a3:
                 library[A3_CODE] = A3_TRIAL_RULE
-            picks.append(dict(code=row['code'], specification=row['specification'], unit='piece',
-                              quantity=int(row['quantity']), source_index=None,
+            elif approved:
+                library[model.code] = definition
+            quantity = row['quantity'] if unit == 'metre' else int(row['quantity'])
+            picks.append(dict(code=row['code'], specification=row['specification'], unit=unit,
+                              quantity=quantity, source_index=None,
                               model_id=model.id if model else 0, version=model.version if model else 0,
                               name=model.name if model else row['name'],
-                              model_state='available' if signed_a3 else 'pending' if model else 'unlinked'))
+                              model_state='available' if available else 'pending' if model else 'unlinked'))
+            picked_rows.append(row)
         dimensions = dict(width=line.nodo_width, depth=line.nodo_depth, height=line.nodo_height)
-        sheets = sheet_settings.for_design(base.settings)
-        signature = json.dumps([dimensions, sheets, library, picks, rows], ensure_ascii=False, sort_keys=True)
+        sheets = line._nodo_sale_sheets(base, kind)
+        stock = line.nodo_ae_stock_snapshot or {}
+        auxiliary = stock.get('auxiliary', [])
+        excluded = stock.get('excluded_auxiliary', [])
+        cabinet = CABINET_SOURCE[kind]
+        source = f'{cabinet}/报价行/{line.id}'
+        auxiliary_picks = line._nodo_quote_auxiliary_picks(base, dimensions, sheets, auxiliary, library, excluded=excluded)
+        settings = dict(specification.initial(dict(dimensions, kind=kind)), **sheets, accessory_picks=picks,
+                        auxiliary_picks=auxiliary_picks)
+        ready, slots = [], []
+        for index, pick in enumerate(picks + auxiliary_picks):
+            if pick['model_state'] != 'available':
+                continue
+            mount = dict(code=pick['code'], face=library[pick['code']]['face'], quantity=pick['quantity'])
+            if issues := specification.assemble(settings, ready + [mount], library):
+                pick['model_state'] = 'pending'
+                if index < len(picked_rows):
+                    picked_rows[index].update(candidate=False, issue='；'.join(issues))
+            else:
+                ready.append(mount)
+                slots.append(index)
+        for instance in settings['instances']:
+            old_row = instance['row']
+            row = slots[old_row]
+            instance.update(row=row, id=instance['id'].replace(f'a{old_row + 1}n', f'a{row + 1}n', 1))
+        identity = [dimensions, sheets, library, picks, rows, *([auxiliary] if auxiliary else [])]
+        choices = dict(items=auxiliary, lock=None)
+        if excluded:
+            choices['excluded_auxiliary'] = excluded
+            identity.append(dict(excluded_auxiliary=excluded))
+        # Preserve the identity of existing configurations unless the physical assembly expands.
+        if any(pick['model_state'] == 'available' for pick in auxiliary_picks):
+            identity.append(auxiliary_picks)
+        signature = json.dumps(identity, ensure_ascii=False, sort_keys=True)
         version = hashlib.sha256(signature.encode()).hexdigest()[:30]
-        source = f'AE-202/报价行/{line.id}'
         existing = designs.search([('company_id', '=', company.id), ('source', '=', source),
                                    ('source_version', '=', version)], limit=1)
         if existing:
@@ -381,41 +520,28 @@ class SaleOrderLine(models.Model):
                 line._nodo_set_draw_design(existing)
             return
         # An engineering preview represents one cabinet. Sales quantity stays on the quotation.
-        bom = specification.intake(dict(source=source, source_version=version, title=f'AE-202 · {line.order_id.name}',
-                                        kind='double', quantity=1, lines=[], **dimensions))
-        settings = dict(specification.initial(bom), **sheets, accessory_picks=picks)
-        for idx, pick in enumerate(picks):
-            if pick['model_state'] != 'available':
-                continue
-            ready = dict(code=pick['code'], face=library[pick['code']]['face'], quantity=pick['quantity'])
-            if issue := specification.assemble(settings, [ready], library):
-                row = next(row for row in rows if row['candidate'])
-                row.update(candidate=False, issue='；'.join(issue))
-                pick['model_state'] = 'pending'
-                continue
-            for instance in settings['instances']:
-                instance.update(row=idx, id=f'a{idx + 1}n1')
+        bom = specification.intake(dict(source=source, source_version=version, title=f'{cabinet} · {line.order_id.name}',
+                                        kind=kind, quantity=1, lines=[], **dimensions))
         design = designs.create(dict(company_id=company.id, name=bom['title'], source=source, source_version=version,
                                      bom=bom, library=library, settings=settings,
-                                     sale_assembly_preview=True, sale_assembly_rows=rows))
+                                     sale_assembly_preview=True, sale_assembly_rows=rows,
+                                     auxiliary_choices=choices if auxiliary or excluded else False))
         # Persist the request in the same transaction as the saved selection. The cron
         # hands it to the worker after commit, including when the worker is offline.
-        self.env['nodo.draw.job'].sudo().create(dict(
-            design_id=design.id, company_id=company.id, operation='preview', edit_number=design.edit_number,
-            version=0, payload=design._job_payload(settings, 'preview', 0),
-        ))
-        self.env.ref('nodo_draw.cron_dispatch').sudo()._trigger()
         line._nodo_set_draw_design(design)
+        design._create_sale_model_job()
 
     def _nodo_current_draw_design(self):
         self.ensure_one()
         design = self.nodo_draw_design_id
-        if design and (design.company_id != self.company_id or design.source != f'AE-202/报价行/{self.id}'
-                       or not design.sale_assembly_preview):
-            raise AccessError('装配版本不属于当前报价行。')
+        if design:
+            source = CABINET_SOURCE.get(design.bom.get('kind'))
+            if (not source or design.company_id != self.company_id or design.source != f'{source}/报价行/{self.id}'
+                    or not design.sale_assembly_preview):
+                raise AccessError('装配版本不属于当前报价行。')
         return design
 
-    def _nodo_draw_assembly_status(self, trial_draft=None):
+    def _nodo_draw_assembly_status(self, trial_draft=None, preview_quantity=None):
         self.ensure_one()
         line = self.sudo().with_company(self.company_id)
         base, pending = line._nodo_draw_basis()
@@ -446,16 +572,18 @@ class SaleOrderLine(models.Model):
             else:
                 row_status = saved['issue']
             row = {key: saved[key] for key in ('attachment', 'name', 'code', 'specification', 'quantity')}
-            row.update(status=row_status, price_state='待补价' if amount is None else '参考价' if rate.basis == 'reference' else '已取价')
+            row.update(unit=saved.get('unit', 'piece'), status=row_status,
+                       price_state='待补价' if amount is None else '参考价' if rate.basis == 'reference' else '已取价')
             if show_cost:
                 row.update(price=money(unit_price) if unit_price is not None else None,
                            amount=money(amount) if amount is not None else None, rate_id=rate.id if valid_price else None,
                            basis=rate.basis if valid_price else '', source=rate.source_note or '' if valid_price else '')
             rows.append(row)
-        lock = auxiliary_rules.default_lock(design.settings['height']) if base and design else ''
+        lock = line._nodo_quote_lock() if base and design else ''
         unlock_item = 'MS821 · 孔型、锁杆和扣座待核对' if lock == 'MS821' else ''
-        costs = design._sale_cost_report(job, info, rows, money(total), missing) if show_cost and base and design else None
-        trial = self._nodo_cost_trial(design, job, info, costs, trial_draft) if costs else None
+        saved_auxiliary = (line.nodo_ae_stock_snapshot or {}).get('auxiliary', [])
+        costs = design._sale_cost_report(job, info, rows, money(total), missing, saved_auxiliary) if show_cost and base and design else None
+        trial = self._nodo_cost_trial(design, job, info, costs, trial_draft, preview_quantity) if costs else None
         return dict(status=status, state=state, rows=rows, missing=missing, show_cost=show_cost,
                     subtotal=money(total) if show_cost else None, costs=costs, trial=trial, lock=unlock_item,
                     local_pricing=bool(trial and line._nodo_uses_local_ae_price()),

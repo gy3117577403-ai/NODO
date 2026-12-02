@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.QuoteManagement">
+        <main class="o_action nd-quote-management" t-att-class="this.props.className" t-ref="this.root">
+            <div class="o_content nd-qm-scroll">
+                <div class="nd-qm-inner">
+                    <header class="nd-qm-page-head">
+                        <h1>报价管理</h1>
+                        <div class="nd-qm-tools">
+                            <form role="search" class="nd-qm-search" t-on-submit.prevent="this.search">
+                                <i class="oi" data-icon="search" aria-hidden="true"/>
+                                <input type="search" placeholder="搜索报价号、客户、型号" aria-label="搜索报价号、客户、型号"
+                                       maxlength="80" t-att-value="this.state.input" t-on-input="(ev) => this.state.input = ev.target.value"/>
+                                <button t-if="this.state.input or this.filters.query" type="button" class="nd-qm-clear"
+                                        aria-label="清除报价搜索" t-on-click="this.clearSearch"><i class="oi" data-icon="close" aria-hidden="true"/></button>
+                                <button type="submit">搜索</button>
+                            </form>
+                            <select t-if="this.board?.can_team" aria-label="报价范围" class="nd-qm-scope"
+                                    t-on-change="(ev) => this.choose({ scope: ev.target.value })">
+                                <option value="mine" t-att-selected="this.filters.scope === 'mine'">我的报价</option>
+                                <option value="team" t-att-selected="this.filters.scope === 'team'">团队报价</option>
+                            </select>
+                            <span t-elif="this.board" class="nd-qm-scope">我的报价</span>
+                            <button t-if="this.board?.can_create" type="button" class="btn btn-primary nd-qm-create"
+                                    t-att-disabled="this.state.opening" t-on-click="this.newQuote">
+                                <i class="oi" data-icon="add" aria-hidden="true"/> 新建报价
+                            </button>
+                        </div>
+                    </header>
+
+                    <section class="nd-qm-card" aria-label="报价清单" t-att-aria-busy="this.state.loading ? 'true' : 'false'">
+                        <nav class="nd-qm-tabs" aria-label="报价视图">
+                            <button t-foreach="this.tabs" t-as="tab" t-key="tab.key" type="button"
+                                    t-att-aria-pressed="this.filters.tab === tab.key ? 'true' : 'false'"
+                                    t-on-click="() => this.choose({ tab: tab.key, stage: 'all' })">
+                                <span t-out="tab.label"/><b t-if="this.board" t-out="this.board.tab_counts[tab.key]"/>
+                            </button>
+                        </nav>
+                        <nav t-if="this.board" class="nd-qm-filters" aria-label="报价阶段筛选">
+                            <button t-foreach="this.board.categories" t-as="category" t-key="category.key"
+                                    type="button" t-att-data-tone="category.tone" t-att-disabled="this.state.loading"
+                                    t-att-aria-pressed="this.filters.stage === category.key ? 'true' : 'false'"
+                                    t-on-click="() => this.choose({ stage: category.key })">
+                                <span t-out="category.label"/><b t-out="category.count"/>
+                            </button>
+                        </nav>
+                        <p t-if="this.state.loading" class="nd-qm-empty" role="status">正在读取报价…</p>
+                        <p t-elif="this.state.error" class="nd-qm-empty" role="alert">
+                            <span t-out="this.state.error"/> <button type="button" class="nd-qm-link" t-on-click="this.load">重试</button>
+                        </p>
+                        <div t-elif="this.board.rows.length" class="nd-qm-table-wrap">
+                            <table class="nd-qm-table">
+                                <colgroup><col class="nd-qm-doc-col"/><col/><col class="nd-qm-stage-col"/><col class="nd-qm-feedback-col"/>
+                                    <col class="nd-qm-money-col"/><col class="nd-qm-owner-col"/><col class="nd-qm-action-col"/></colgroup>
+                                <thead>
+                                    <tr><th scope="col">报价号／版本</th><th scope="col">客户／项目</th><th scope="col">报价阶段</th>
+                                        <th scope="col" class="nd-qm-feedback">客户反馈／下次跟进</th><th scope="col" class="nd-qm-money">对客金额</th>
+                                        <th scope="col" class="nd-qm-owner">负责人</th><th scope="col" class="nd-qm-action">操作</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="this.board.rows" t-as="row" t-key="row.id" t-att-data-quote="row.number">
+                                        <th scope="row">
+                                            <button type="button" class="nd-qm-link nd-qm-number" t-on-click="() => this.openDetails(row)" t-out="row.number"/>
+                                            <span t-if="row.version" class="nd-qm-version" t-out="row.version"/>
+                                            <small t-att-title="'建单日期 ' + row.date" t-out="row.date"/>
+                                        </th>
+                                        <td>
+                                            <strong class="nd-qm-customer" t-att-title="row.ref ? row.customer + ' · ' + row.ref : row.customer" t-out="row.customer"/>
+                                            <small t-if="row.reference" t-att-title="row.reference" t-out="row.reference"/>
+                                        </td>
+                                        <td><span class="nd-qm-badge" t-att-data-tone="row.tone" t-out="row.stage"/></td>
+                                        <td class="nd-qm-feedback">
+                                            <span t-if="row.feedback" class="nd-qm-feedback-text" t-out="row.feedback"/>
+                                            <span t-else="" class="nd-qm-muted">—</span>
+                                            <small t-if="row.last_sent and row.last_sent !== row.version" t-out="'对应 ' + row.last_sent"/>
+                                            <small t-if="row.followup_at" t-att-data-tone="row.overdue ? 'overdue' : undefined"
+                                                   t-out="(row.overdue ? '逾期 · ' : '') + row.followup_at"/>
+                                        </td>
+                                        <td class="nd-qm-money">
+                                            <t t-if="row.amount !== null">
+                                                <strong t-out="this.formatSalesAmount(row.amount, row.currency)"/>
+                                                <small t-out="row.price_note"/>
+                                            </t>
+                                            <span t-else="" class="nd-qm-badge" data-tone="pending" t-out="row.price_note"/>
+                                        </td>
+                                        <td class="nd-qm-owner"><span t-out="row.owner || '—'"/></td>
+                                        <td class="nd-qm-action">
+                                            <div class="nd-qm-row-actions">
+                                                <button type="button" class="nd-qm-row-button" t-att-disabled="this.state.opening"
+                                                        t-on-click="() => this.openRow(row)" t-out="row.action_label"/>
+                                                <button t-if="row.can_delete" type="button" class="nd-qm-delete" t-att-disabled="this.state.opening"
+                                                        t-att-aria-label="'永久删除报价 ' + row.number" title="永久删除报价"
+                                                        t-on-click="() => this.confirmDelete(row)">删除</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p t-else="" class="nd-qm-empty">
+                            <i class="oi" data-icon="description" aria-hidden="true"/> 当前筛选下暂无报价
+                        </p>
+                        <footer t-if="this.board and !this.state.loading and !this.state.error" class="nd-qm-footer">
+                            <span t-out="'共 ' + this.board.total + ' 笔'"/>
+                            <div t-if="this.pages &gt; 1" class="nd-qm-pager">
+                                <button type="button" t-att-disabled="this.filters.page === 0"
+                                        t-on-click="() => this.choose({ page: this.filters.page - 1 })">上一页</button>
+                                <span t-out="(this.filters.page + 1) + ' / ' + this.pages"/>
+                                <button type="button" t-att-disabled="this.filters.page + 1 &gt;= this.pages"
+                                        t-on-click="() => this.choose({ page: this.filters.page + 1 })">下一页</button>
+                            </div>
+                        </footer>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </t>
+
+    <t t-name="nodo_contract.QuoteDeleteDialog">
+        <Dialog size="'md'" title="this.props.title" modalRef="this.modalRef">
+            <p t-out="this.props.body" class="text-prewrap"/>
+            <p class="fw-semibold mb-0">删除后无法恢复。</p>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-on-click="this._cancel">取消</button>
+                <button type="button" class="btn btn-danger" t-on-click="this._confirm">永久删除</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

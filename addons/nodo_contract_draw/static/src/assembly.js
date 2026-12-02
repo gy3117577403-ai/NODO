@@ -1,5 +1,6 @@
-import { Component, onMounted, onWillUnmount, signal, t, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, signal, t, useEffect, useProps } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
@@ -123,6 +124,89 @@ patch(QuoteSelectionTable.prototype, {
 });
 
 patch(Workbench.prototype, {
+    setup() {
+        super.setup(...arguments);
+        this.quoteDialog = useService("dialog");
+        useEffect(() => {
+            const doc = this.doc();
+            if (!doc?.sale_quote && !this.engineeringRoute) return;
+            const page = doc?.sale_quote && this.quoteOpen() ? this.quotePage() : undefined;
+            this.props.updateActionState?.({
+                design: doc?.sale_quote ? doc.id : undefined,
+                tab: page === "summary" ? "quote" : page,
+            });
+            this.engineeringRoute = Boolean(doc?.sale_quote);
+        });
+    },
+    designLabel(design) {
+        if (!design.source.includes("/报价行/")) return super.designLabel(design);
+        const revisions = this.docs().filter(item => item.source === design.source);
+        return design.name + (revisions.length > 1 ? ` · ${design.source_version.slice(0, 7)}` : "");
+    },
+    async apply(operation) {
+        if (this.doc()?.sale_quote && ["save", "generate"].includes(operation)) {
+            return this.generateSaleQuote(operation === "generate");
+        }
+        return super.apply(...arguments);
+    },
+    async generateSaleQuote(openFlats) {
+        if (this.busy() || this.focusPendingHole() || !this.doc()?.sale_quote?.active) return;
+        const id = this.doc().id;
+        const epoch = this.epoch;
+        this.busy.set(true);
+        this.issue.set("");
+        try {
+            await this.orm.call("nodo.draw.design", "action_nodo_generate_quote_drawings",
+                [[id], this.localEdit, this.form().holes]);
+            if (epoch !== this.epoch) return;
+            this.resetDraftPreview();
+            if (this.dirty()) {
+                this.aborter?.abort();
+                this.meshRequest = null;
+                this.mesh.set(null);
+                this.modelJob.set(null);
+                this.resetParts();
+            }
+            await this.refresh(id, epoch, true);
+            if (epoch === this.epoch && openFlats) this.openQuote("parts");
+        } catch (error) {
+            if (epoch === this.epoch) this.issue.set(error.data?.message || error.message);
+        } finally {
+            if (epoch === this.epoch) this.busy.set(false);
+        }
+    },
+    confirmSaleQuoteFlats() {
+        const doc = this.doc();
+        const epoch = this.epoch;
+        this.quoteDialog.add(ConfirmationDialog, {
+            title: "确认报价展开面积",
+            body: "请逐件核对当前展开的尺寸、板厚和取量范围。确认结果将作为本版报价的板料成本依据。",
+            confirmLabel: "确认本版面积",
+            cancelLabel: "继续核对",
+            confirm: async () => {
+                try {
+                    await this.orm.call("nodo.draw.design", "action_nodo_confirm_quote_flats",
+                        [[doc.id], doc.edit_number, doc.sale_quote.usage]);
+                    if (this.epoch === epoch) await this.refresh(doc.id, epoch);
+                } catch (error) {
+                    if (this.epoch === epoch) this.issue.set(error.data?.message || error.message);
+                }
+            },
+        });
+    },
+    saleQuoteDrawingCaption(quote) {
+        if (this.dirty()) return "展开图待更新";
+        if (quote.drawing_ready) return "展开图已生成";
+        return { queued: "展开排队中", running: "正在生成展开图", failed: "展开生成失败" }[quote.draw_state]
+            || "待生成展开图";
+    },
+    locateSaleMount(positions) {
+        const ids = new Set(positions.map(item => item.id));
+        const mount = this.displayMesh()?.parts.find(part => ids.has(part.accessoryId));
+        if (!mount) return;
+        if (positions.some(item => ["door", "door_right"].includes(item.face))) this.opened.set(true);
+        this.inspectPart(mount.id, null);
+    },
     async openOrderRelease() {
         const handoff = this.doc()?.order_handoff;
         if (!handoff) return;
@@ -135,13 +219,13 @@ patch(Workbench.prototype, {
         return loaded;
     },
     lockMountViewport() {
-        return !this.doc()?.order_handoff && super.lockMountViewport();
+        return !this.doc()?.order_handoff && !this.doc()?.sale_assembly_preview && super.lockMountViewport();
     },
     ensureDraftPreview() {
         if (!this.doc()?.sale_assembly_preview) return super.ensureDraftPreview(...arguments);
     },
     previewScope() {
-        if (this.doc()?.sale_assembly_preview && this.quoteOpen()) return "design";
+        if (this.doc()?.sale_assembly_preview) return "design";
         return super.previewScope(...arguments);
     },
     rowInfo(index) {

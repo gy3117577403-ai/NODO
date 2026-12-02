@@ -22,7 +22,9 @@ import { usePopover } from "@web/core/popover/popover_hook";
 import { saleOrderFormView } from "@sale/views/sale_order_form_view/sale_order_form_view";
 import { DrawingVisionSession } from "./vision";
 import { bindDrawingOverview } from "./drawing_overview";
-import { drawingSpecifications, specificationGroups, specificationValue } from "./drawing_results";
+import { aeDoors, drawingFieldSources, drawingSpecifications, sameDrawingFieldValue, specificationValue } from "./drawing_results";
+import { AeAddonPicker } from "./ae_addon_picker";
+import { DrawingTechnicalNoteMenu, DrawingTechnicalNotes } from "./drawing_technical_notes";
 
 class ChineseRecognitionMessage extends Component {
     static template="nodo_contract.ChineseRecognitionMessage";
@@ -44,6 +46,10 @@ function trackCabinetField(field){
 }
 
 const parameterMaterials = [["SECC", "碳钢 SECC"], ["SUS304", "不锈钢 SUS304"], ["SUS316", "不锈钢 SUS316"]];
+function materialOptions(current) {
+    return parameterMaterials.some(([value]) => value === current) || !current
+        ? parameterMaterials : [...parameterMaterials, [current, current]];
+}
 const parameterDoors = ["前单开门后背板", "前双开门后背板", "前后单开门",
     "前单开门后双开门", "前双开门后单开门", "前后双开门"];
 const cabinetClone = value => JSON.parse(JSON.stringify(value));
@@ -69,15 +75,19 @@ function cabinetValues(values, expression = values.width_expression ?? String(va
 }
 const cabinetRows = values => values.cabinet_configuration?.cabinets || [];
 
+function chooseCabinetDoor(configuration, index, door) {
+    const config = cabinetClone(configuration);
+    config.cabinets[index] = { ...config.cabinets[index], door_type: door, door_manual: true };
+    return config;
+}
+
 class CabinetDoors extends Component {
     static template="nodo_contract.CabinetDoors";
     props=useProps({values:t.object(),readonly:t.boolean().optional(false),change:t.function()});
     get rows(){return cabinetRows(this.props.values);}
     get options(){return cabinetDoorOptions(this.props.values.product_series);}
     change(index,event){
-        const config=cabinetClone(this.props.values.cabinet_configuration);
-        config.cabinets[index]={...config.cabinets[index],door_type:event.target.value,door_manual:true};
-        return this.props.change(config);
+        return this.props.change(chooseCabinetDoor(this.props.values.cabinet_configuration, index, event.target.value));
     }
 }
 
@@ -218,9 +228,7 @@ class QuoteParameterEditor extends Component {
         onMounted(() => this.rootRef()?.querySelector("select")?.focus());
     }
     get materials() {
-        const current = this.props.values.material;
-        return parameterMaterials.some(([value]) => value === current) || !current
-            ? parameterMaterials : [...parameterMaterials, [current, current]];
+        return materialOptions(this.props.values.material);
     }
     get doors() {
         return cabinetDoorOptions(this.state.values.product_series);
@@ -930,7 +938,8 @@ function drawingDimensionSession(record, orm) {
         saving: Promise.resolve(), orientationLoads: new Map(), orientationAngles: new Map(),
         state: proxy({ boxes: {}, values: {}, chosen: {}, busy: false, error: "", applied: false,
             heightReviewed: false, focus: null, focusToken: null, orienting: false,
-            pane: "results", tool: null, viewerReady: false, pendingSelection: null }),
+            pane: "results", tool: null, viewerReady: false, pendingSelection: null, noteNotice: "",
+            fieldTask: null, fieldReview: null, fieldNotice: "" }),
         get editable() { return Boolean(record.data.can_edit_selection); },
         get candidate() { return record.data.active_recognition_id?.id || 0; },
         get canView() { return this.state.viewerReady && !this.state.orienting; },
@@ -950,6 +959,8 @@ function drawingDimensionSession(record, orm) {
         get hint() {
             if (!this.state.viewerReady || this.state.orienting) return "正在准备原图…";
             if (this.state.busy) return `正在读取${drawingViewLabels[this.state.pendingSelection?.role] || "选区"}…`;
+            if (this.state.tool === "technical") return "在原图拖动框取技术要求，按 Esc 取消";
+            if (this.state.tool === "field") return `在原图拖动框取${this.state.fieldTask.label}，按 Esc 取消`;
             if (this.state.tool) return `拖动框选${drawingViewLabels[this.state.tool]}，包含尺寸标注`;
             return "";
         },
@@ -1073,8 +1084,65 @@ function drawingDimensionSession(record, orm) {
             }
         },
         select(role, page, rect, rotation, orientation = 0) {
-            this.reading = this.selectRect(role, page, rect, rotation, orientation);
+            this.reading = role === "technical" ? this.captureNote(page, rect, rotation)
+                : role === "field" ? this.captureField(page, rect, rotation) : this.selectRect(role, page, rect, rotation, orientation);
             return this.reading;
+        },
+        updateSourceDraft(changes) {
+            const update = this.saving.then(() => record.update(changes()));
+            this.saving = update.catch(() => {});
+            return update;
+        },
+        startField(task) {
+            if (!this.canFrame) return;
+            this.state.fieldTask = task;
+            this.state.fieldNotice = "";
+            if (this.activeTool !== "field") this.chooseTool("field");
+            this.emit();
+        },
+        async captureField(page, rect, rotation) {
+            if (!this.canFrame) return;
+            const task = this.state.fieldTask;
+            this.state.tool = null;
+            this.state.busy = true;
+            this.state.pendingSelection = { role: "field", page, rotation, regions: [rect] };
+            this.emit();
+            try {
+                const result = await orm.call(record.resModel, "capture_drawing_field",
+                    [[record.resId], task.key, page, rect, rotation, task.part || ""]);
+                this.state.fieldReview = { ...result, task, fields: { [task.key]: result.fields[task.key] } };
+                this.state.fieldNotice = "";
+                this.focusNote(result.note);
+            } catch (error) {
+                this.state.fieldNotice = error.data?.message || error.message || "框取未完成，请重试。";
+            } finally {
+                this.state.busy = false;
+                this.state.pendingSelection = null;
+                this.emit();
+            }
+        },
+        async captureNote(page, rect, rotation) {
+            if (!this.canFrame) return;
+            this.state.tool = null;
+            this.state.busy = true;
+            this.state.noteNotice = "";
+            this.state.pendingSelection = { role: "technical", page, rotation, regions: [rect] };
+            this.emit();
+            try {
+                const result = await orm.call(record.resModel, "capture_technical_note", [[record.resId], page, rect, rotation]);
+                await this.updateSourceDraft(() => ({ technical_notes: [...(record.data.technical_notes || []), result.note] }));
+                this.state.noteNotice = result.notice;
+                this.focusNote(result.note);
+            } catch (error) {
+                this.state.noteNotice = error.data?.message || error.message || "框取未完成，请重试。";
+            } finally {
+                this.state.busy = false;
+                this.state.pendingSelection = null;
+                this.emit();
+            }
+        },
+        focusNote(note) {
+            this.vision.focus({ id: "technical", page: note.page, rotation: 0 }, note);
         },
         async selectRect(role, page, rect, rotation, orientation = 0) {
             if (!this.canFrame || !drawingViewLabels[role]) return;
@@ -1240,66 +1308,339 @@ class DrawingSectionsField extends Component {
         this.assist = drawingDimensionSession(this.props.record, useService("orm"));
     }
     get panes() {
-        const panes = [{ key: "parameters", label: "参数" }];
+        const panes = [];
         if (this.props.record.data.file_kind === "pdf") {
             panes.push({ key: "vision", label: "识图记录" });
         }
-        panes.push({ key: "accessories", label: "附件与要求" });
+        panes.push({ key: "parameters", label: "项目记录" });
         return panes;
+    }
+}
+
+class DrawingSpecificationEditor extends Component {
+    static template = "nodo_contract.DrawingSpecificationEditor";
+    props = useProps({ field: t.object(), value: t.string(), choices: t.array(t.array(t.string())),
+        apply: t.function(), close: t.function() });
+    rootRef = signal.ref();
+    draft = signal("");
+
+    setup() {
+        this.draft.set(this.props.value);
+        this.state = proxy({ saving: false, error: "" });
+        onMounted(() => {
+            const root = this.rootRef();
+            (root?.querySelector('input, textarea, [aria-pressed="true"]') ||
+                root?.querySelector(".o_nodo_spec_choice"))?.focus({ preventScroll: true });
+        });
+    }
+
+    submit(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        return this.apply(this.draft());
+    }
+
+    async apply(value) {
+        if (this.state.saving) return;
+        this.state.error = "";
+        this.state.saving = true;
+        try {
+            await this.props.apply(value);
+            this.props.close();
+        } catch (error) {
+            this.state.error = error.data?.message || error.message || "更新失败，请重试。";
+        } finally {
+            this.state.saving = false;
+        }
+    }
+}
+
+class AeLockRemovalDialog extends Component {
+    static template = "nodo_contract.AeLockRemovalDialog";
+    static components = { Dialog };
+    props = useProps({ row: t.object(), rows: t.array(t.object()), apply: t.function(), close: t.function() });
+
+    remove(rows) {
+        this.props.close();
+        return this.props.apply(rows);
     }
 }
 
 class DrawingResultsField extends Component {
     static template = "nodo_contract.DrawingResults";
+    static components = { DrawingTechnicalNotes };
     props = useProps({ ...standardFieldProps });
 
     setup() {
         this.assist = drawingDimensionSession(this.props.record, useService("orm"));
-        this.groups = specificationGroups;
+        this.dialog = useService("dialog");
         this.format = specificationValue;
-        this.state = proxy({ key: "", option: "" });
-        useOnChange(() => [this.assist.candidate, this.props.record.data.recognition_token], () => {
+        this.doors = aeDoors;
+        this.sizes = ["width_mm", "depth_mm", "height_mm"];
+        this.finishes = [["material", "thickness_mm"], ["coating_type", "display_color"]];
+        this.partOptions = [["unknown", "请选择板件"], ["cabinet", "箱体"], ["door", "门板"],
+            ["mounting", "安装板"], ["base", "底座"]];
+        this.state = proxy({ key: "", option: "", editing: "", error: "", captureError: "", captureSaving: false,
+            addonError: "", addonErrors: {}, addons: {}, loading: false, picking: false,
+            removedOpen: false, updatingStandard: false });
+        this.saving = Promise.resolve();
+        this.addonRevision = 0;
+        this.fieldMenu = usePopover(DrawingTechnicalNoteMenu, { position: "bottom-end" });
+        this.editor = usePopover(DrawingSpecificationEditor, { position: "bottom-end", role: "dialog",
+            popoverClass: "o_nodo_spec_popover", onClose: () => { this.state.editing = ""; } });
+        trackCabinetField(this);
+        useOnChange(() => [this.assist.candidate, this.data.recognition_token], () => {
+            this.editor.close();
             this.state.key = "";
             this.state.option = "";
         });
+        useOnChange(() => [JSON.stringify(this.addonSpec), JSON.stringify(this.ae), this.assist.candidate],
+            () => this.loadAddons());
+        onMounted(() => this.loadAddons());
+        onWillUnmount(() => { this.addonRevision++; this.closePicker?.(); this.closeLockRemoval?.(); });
     }
 
-    get entries() { return drawingSpecifications(this.assist); }
-
-    resultLabel(field) {
-        const current = this.format(field.value);
-        const values = field.conflict
-            ? ["图纸", field.candidate, field.candidateUnit, "现值", current, field.unit]
-            : [current, current && field.unit];
-        return [field.label, ...values, field.statusLabel].filter(Boolean).join(" ");
+    get data() { return this.props.record.data; }
+    get ae() { return this.data.ae_selection_data || {}; }
+    get kind() {
+        if (this.ae.kind) return this.ae.kind;
+        if (this.data.state !== "confirmed" || !["JA", "JE"].includes(this.data.product_series)) return "";
+        return { "前单开门后背板": "single", "前双开门后背板": "double" }[this.data.door_type] || "";
+    }
+    get review() { return this.assist.state.fieldReview; }
+    get fieldRows() { return Object.entries(this.review?.fields || {}); }
+    get canCapture() { return this.assist.editable && this.data.file_kind === "pdf"; }
+    get legacyAccessories() {
+        return (this.data.accessory_selection_data?.allocations || []).filter((row) => row.selected !== false)
+            .map((row) => ({ ...row, id: "sale:" + row.name, sale_name: row.name,
+                code: row.model_code, type: "accessory", unit: "件",
+                issue: row.quantity > 0 ? "" : "请填每台用量" }));
+    }
+    get accessoryRows() {
+        return [...this.legacyAccessories, ...(this.state.addons.accessories || [])];
+    }
+    get addonGroups() {
+        const { standard = [], auxiliary = [], removed_auxiliary: removed = [] } = this.state.addons;
+        return [
+            {
+                type: "accessory", label: "附件", source: "附件价格库", addLabel: "添加附件",
+                standard: standard.filter((row) => row.type === "accessory"), optional: this.accessoryRows,
+            },
+            {
+                type: "auxiliary", label: "辅料", source: "辅材单价", addLabel: "添加辅料",
+                standard: standard.filter((row) => row.type === "auxiliary"), optional: auxiliary,
+                removed, notice: this.state.addons.auxiliary_notice,
+            },
+        ];
+    }
+    get hasBase() { return this.accessoryRows.some((row) => row.name.includes("底座")); }
+    get entries() { return drawingSpecifications(this.assist, this.hasBase); }
+    get addonSpec() {
+        const fields = this.entries;
+        return {
+            width_mm: Number(fields.width_mm.value) || 0, depth_mm: Number(fields.depth_mm.value) || 0,
+            height_mm: fields.height_mm.heightNeedsCheck ? 0 : Number(fields.height_mm.value) || 0,
+            material: this.data.material || "",
+        };
     }
 
-    activate(event) {
-        const key = event.currentTarget.dataset.field;
-        const field = this.entries[key];
-        this.state.key = key;
-        this.selectEvidence(field.evidence);
+    async loadAddons() {
+        const revision = ++this.addonRevision;
+        this.state.loading = true;
+        this.state.addonError = "";
+        this.state.addonErrors = {};
+        try {
+            const { orm, record } = this.assist;
+            const result = await orm.call(record.resModel, "get_ae_selection_addons",
+                [[record.resId], this.addonSpec, { ...this.ae, kind: this.kind }]);
+            if (revision === this.addonRevision) {
+                this.state.addons = result;
+                if (!result.available) this.state.addonError = "选配库尚未接入。";
+            }
+        } catch (error) {
+            if (revision === this.addonRevision) this.state.addonError = error.data?.message || "选配清单读取失败。";
+        } finally {
+            if (revision === this.addonRevision) this.state.loading = false;
+        }
+    }
+
+    setDraft(values) {
+        const saved = this.saving.then(() => this.props.record.update(values()));
+        this.saving = saved.catch(() => {});
+        return saved;
+    }
+
+    async chooseDoor(kind) {
+        if (!this.assist.editable || kind === this.ae.kind) return;
+        this.state.error = "";
+        try {
+            await this.setDraft(() => ({ ae_selection_data: { ...this.ae, kind } }));
+        } catch (error) {
+            this.state.error = error.data?.message || "柜型切换失败。";
+        }
+    }
+
+    async openAddons(type, row) {
+        if (!this.assist.editable || this.state.picking) return;
+        this.state.addonErrors[type] = "";
+        if (type === "auxiliary" && (!this.kind || !this.ae.reviewed?.includes("material") ||
+                                    !this.sizes.every((key) => this.addonSpec[key] > 0))) {
+            this.state.addonErrors[type] = "请先核对柜体尺寸、门型和材质。";
+            return;
+        }
+        const { record, orm } = this.assist;
+        const candidate = this.assist.candidate;
+        this.state.picking = true;
+        try {
+            const result = await orm.call(record.resModel, "get_ae_selection_addons",
+                [[record.resId], this.addonSpec, { ...this.ae, kind: this.kind }, true]);
+            const group = this.addonGroups.find((group) => group.type === type);
+            const selected = new Map(group.optional.map((item) => [item.id, item.quantity]));
+            const items = (result.catalog?.[type] || []).map((item) => ({
+                ...item, selectedQuantity: selected.get(item.id),
+            }));
+            if (!items.length) {
+                this.state.addonErrors[type] = type === "auxiliary" ? "当前配置暂无可选辅料。" : "当前公司暂无可选附件。";
+                return;
+            }
+            const initial = row && items.find((item) => item.id === row.id);
+            this.closePicker = this.dialog.add(AeAddonPicker, {
+                title: type === "auxiliary" ? "选择辅料" : "选择附件", items,
+                ...(initial && { initial }),
+                apply: (item, quantity) => {
+                    if (this.assist.candidate !== candidate) throw Error("图纸项目已变化，请重新选料。");
+                    return this.changeAddon(item, quantity);
+                },
+            });
+        } catch (error) {
+            this.state.addonErrors[type] = error.data?.message || "选料目录读取失败。";
+        } finally {
+            this.state.picking = false;
+        }
+    }
+
+    changeAddon(item, quantity) {
+        return this.setDraft(() => {
+            if (item.sale_name) {
+                const previous = this.data.accessory_selection_data || {};
+                const data = previous.candidate_id === this.assist.candidate ? previous : {};
+                const old = (data.allocations || []).find((row) => row.name === item.sale_name);
+                const related = (data.allocations || []).filter((row) => row.name !== item.sale_name);
+                if (quantity) related.push({ ...old, name: item.sale_name, model_code: item.code,
+                    quantity, selected: true });
+                return { accessory_selection_data: {
+                    ...data, version: 1, candidate_id: this.assist.candidate,
+                    choices: { ...data.choices, [item.sale_name]: Boolean(quantity) },
+                    manual_names: [...new Set([...(data.manual_names || []), item.sale_name])],
+                    allocations: related,
+                } };
+            }
+            const key = item.type === "auxiliary" ? "auxiliary" : "accessories";
+            const picks = (this.ae[key] || []).filter((row) => row.id !== item.id);
+            if (quantity) picks.push({ id: item.id, quantity });
+            return { ae_selection_data: { ...this.ae, [key]: picks } };
+        });
+    }
+
+    async removeAddon(item) {
+        this.state.addonErrors[item.type] = "";
+        try {
+            await this.changeAddon(item, 0);
+        } catch (error) {
+            this.state.addonErrors[item.type] = error.data?.message || "选配移除失败。";
+        }
+    }
+
+    removeStandardAddon(row) {
+        if (!this.assist.editable || this.state.loading || this.state.updatingStandard) return;
+        const revision = this.addonRevision;
+        const group = this.state.addons.standard.filter((item) => row.lock_group && item.lock_group === row.lock_group);
+        const apply = (rows) => this.changeStandardAuxiliary(rows.map((item) => item.removal_key), true, revision);
+        if (group.length > 1) {
+            this.closeLockRemoval = this.dialog.add(AeLockRemovalDialog, { row, rows: group, apply });
+        } else {
+            return apply([row]);
+        }
+    }
+
+    restoreStandardAddons(rows) {
+        return this.changeStandardAuxiliary(rows.map((row) => row.key), false, this.addonRevision);
+    }
+
+    async changeStandardAuxiliary(keys, remove, revision) {
+        if (!this.assist.editable || this.state.loading || this.state.updatingStandard) return;
+        this.state.addonErrors.auxiliary = "";
+        this.state.updatingStandard = true;
+        try {
+            await this.setDraft(() => {
+                if (revision !== this.addonRevision) throw Error("柜体配置已变化，请重新核对标配。");
+                const excluded = new Set(this.ae.excluded_auxiliary || []);
+                for (const key of keys) {
+                    if (remove) excluded.add(key);
+                    else excluded.delete(key);
+                }
+                return { ae_selection_data: { ...this.ae, excluded_auxiliary: [...excluded].sort() } };
+            });
+        } catch (error) {
+            this.state.addonErrors.auxiliary = error.data?.message || error.message || "标配更新失败。";
+        } finally {
+            this.state.updatingStandard = false;
+        }
+    }
+
+    canCaptureField(field) { return this.canCapture && Boolean(field.model) && field.editor !== "choice"; }
+
+    openFieldMenu(event, field) {
+        if (!this.canCaptureField(field)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.fieldMenu.close();
+        this.fieldMenu.open(event.currentTarget, {
+            frame: () => {
+                this.fieldMenu.close();
+                this.editor.close();
+                this.state.captureError = "";
+                this.state.key = "";
+                this.assist.startField({ key: field.key, label: field.label });
+            },
+        });
+    }
+
+    showNoteOriginal(source, note) {
+        this.dialog.add(DrawingTechnicalOriginalDialog, { source, note });
+    }
+
+    reviewField(field) {
+        this.editor.close();
+        this.fieldMenu.close();
+        this.state.key = field.key;
+        if (field.capture?.accepted) {
+            this.state.option = "";
+            this.assist.focusNote(field.capture.evidence);
+        } else {
+            this.selectEvidence(field.evidence);
+        }
     }
 
     selectEvidence(option) {
         this.state.option = option?.key || "";
         if (option?.item) this.assist.vision.focus(option.run, option.item);
         else if (option?.token) this.assist.focusDimension(option.role, option.token);
-        else {
-            this.assist.state.focusToken = null;
-            this.assist.vision.state.focus = null;
-            this.assist.emit();
-        }
     }
 
     activeEvidence(field) {
         return field.options.find((option) => option.key === this.state.option) || field.evidence;
     }
 
-    optionLabel(field, option) {
-        const value = this.format(option.value);
-        if (field.key === "height_mm") return [option.label, value, option.unit].filter(Boolean).join(" ");
-        return value ? [value, option.unit].filter(Boolean).join(" ") : option.label;
+    optionLabel(option) {
+        return [option.label, this.format(option.displayValue ?? option.value), option.unit].filter(Boolean).join(" ");
+    }
+
+    canApply(field, option) {
+        if (field.heightNeedsCheck && ["overall_height_mm", "total_height", "height_mm"].includes(
+            option.item?.field || option.token?.dimension_key)) return false;
+        return option.pending && (option.item.candidate !== null || this.assist.vision.canConfirmMillimetres(option.item))
+            || Boolean(option.token && !option.chosen);
     }
 
     apply(field, option) {
@@ -1308,8 +1649,104 @@ class DrawingResultsField extends Component {
             return this.assist.vision.confirm(option.run, option.item, choice);
         }
         const axis = dimensionAxes.find((entry) => entry.key === field.key);
-        if (!axis || !this.assist.editable || this.assist.state.busy) return;
-        this.assist.edit(axis, option.value, option.token.id, option.role);
+        if (axis) return this.assist.edit(axis, option.value, option.token.id, option.role);
+    }
+
+    async reviewAutomatic(option) {
+        if (!this.canCapture || this.state.captureSaving) return;
+        this.state.captureSaving = true;
+        try {
+            const { record, orm } = this.assist;
+            const { run, item } = option;
+            const result = await orm.call(record.resModel, "get_drawing_vision_evidence", [[record.resId], run.id, item.id]);
+            this.assist.state.fieldReview = { ...result, automatic: true,
+                task: { key: item.target, label: this.entries[item.target].label } };
+            this.assist.vision.focus(run, item);
+        } catch (error) {
+            this.assist.state.fieldNotice = error.data?.message || "识图原文暂不可读。";
+        } finally {
+            this.state.captureSaving = false;
+        }
+    }
+
+    closeCapture() {
+        this.assist.state.fieldReview = null;
+        this.state.captureError = "";
+    }
+
+    async saveField(key, reading, accepted) {
+        const review = this.review;
+        if (!this.assist.editable || this.state.captureSaving) return;
+        this.state.captureSaving = true;
+        this.state.captureError = "";
+        try {
+            const raw = String(reading.value ?? "").trim();
+            if (accepted && (!raw || reading.part && reading.part !== "cabinet")) throw Error("请核对图纸值及板件。");
+            const field = this.entries[key];
+            const changes = raw ? this.specificationChanges(field, raw) : {};
+            const value = raw ? changes[key] : null;
+            const current = this.data[key];
+            const binding = accepted && sameDrawingFieldValue(key, current, value);
+            await this.setDraft(() => {
+                const sources = drawingFieldSources(this.data);
+                return { ...(accepted && !binding ? changes : {}),
+                    ...(accepted && { ae_selection_data: this.reviewed(key, true) }),
+                    drawing_field_sources: { ...sources, fields: { ...sources.fields,
+                        [key]: { value: binding ? current : value, part: reading.part, accepted, evidence: review.note } } },
+                };
+            });
+            this.closeCapture();
+        } catch (error) {
+            this.state.captureError = error.data?.message || error.message || "图纸取值未能应用。";
+        } finally {
+            this.state.captureSaving = false;
+        }
+    }
+
+    activate(field, event) {
+        if (!this.assist.editable) {
+            if (field.evidence || field.capture) this.reviewField(field);
+            return;
+        }
+        const anchor = event.currentTarget;
+        const open = this.state.editing === field.key;
+        this.editor.close();
+        this.state.key = "";
+        if (open) return;
+        this.editor.open(anchor, {
+            field, value: String(field.editValue === "" ? field.value : field.editValue),
+            choices: field.key === "material" ? parameterMaterials :
+                field.key === "coating_type" ? this.props.record.fields.coating_type.selection : [],
+            apply: (value) => this.updateSpecification(field, value),
+            close: () => this.editor.close(),
+        });
+        this.state.editing = field.key;
+    }
+
+    specificationChanges(field, raw) {
+        const value = raw.trim();
+        if (field.key === "width_mm") return cabinetValues(this.data, value);
+        if (field.editor !== "number") return { [field.key]: value || false };
+        const number = Number(value);
+        if (!Number.isFinite(number) || number < 0 || (field.key === "quantity" && (!Number.isInteger(number) || number < 1))) {
+            throw Error(field.key === "quantity" ? "台数须为正整数。" : "请填写有效的规格数值。");
+        }
+        return { [field.key]: number };
+    }
+
+    reviewed(key, checked) {
+        const reviewed = new Set(this.ae.reviewed || []);
+        if (checked) reviewed.add(key);
+        else reviewed.delete(key);
+        return { ...this.ae, reviewed: [...reviewed] };
+    }
+
+    updateSpecification(field, raw) {
+        return this.setDraft(() => {
+            const changes = this.specificationChanges(field, raw);
+            if (field.key !== "quantity") changes.ae_selection_data = this.reviewed(field.key, Boolean(changes[field.key]));
+            return changes;
+        });
     }
 }
 
@@ -1382,6 +1819,7 @@ function bindDrawingDimensionSelection(surface, currentPage, assist, navigate) {
             const r = rotateDrawingRect(focus.rect, page.rotation - focus.rotation);
             const mark = doc.createElement("div");
             mark.className = "o_drawing_dimension_evidence";
+            if (focus.runId === "technical") mark.dataset.technicalNote = focus.itemId;
             Object.assign(mark.style, { left: `${r[0] * 100}%`, top: `${r[1] * 100}%`,
                 width: `${r[2] * 100}%`, height: `${r[3] * 100}%` });
             overlay.appendChild(mark);
@@ -1392,7 +1830,7 @@ function bindDrawingDimensionSelection(surface, currentPage, assist, navigate) {
             selection.dataset.role = pointer.role;
             overlay.appendChild(selection);
         }
-        for (const role of ["front", "side"]) {
+        for (const role of ["front", "side", "technical", "field"]) {
             const pending = assist.state.pendingSelection?.role === role;
             const box = pending ? assist.state.pendingSelection : assist.state.boxes[role];
             if (!box || box.page !== page.page) continue;
@@ -1403,7 +1841,8 @@ function bindDrawingDimensionSelection(surface, currentPage, assist, navigate) {
             Object.assign(region.style, { left: `${r[0]*100}%`, top: `${r[1]*100}%`,
                 width: `${r[2]*100}%`, height: `${r[3]*100}%` });
             const tag = doc.createElement("span"); tag.className = "o_drawing_dimension_tag";
-            tag.append(doc.createTextNode(drawingViewLabels[role] + " "));
+            const label = role === "field" ? assist.state.fieldTask.label : drawingViewLabels[role] || "技术要求";
+            tag.append(doc.createTextNode(label + " "));
             if (!pending && assist.editable && !assist.state.busy && !assist.activeTool) {
                 const remove = doc.createElement("button"); remove.type = "button"; remove.textContent = "×";
                 remove.setAttribute("aria-label", role === "front" ? "取消正视图" : "取消侧视图");
@@ -1443,7 +1882,8 @@ function bindDrawingDimensionSelection(surface, currentPage, assist, navigate) {
         const start=pointer,rect=dragRect(event);pointer=null;
         if (surface.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
         event.preventDefault();event.stopPropagation();schedule();
-        if (Math.hypot(event.clientX-start.x,event.clientY-start.y)<8 || rect[2]<.005 || rect[3]<.005) return;
+        const minimum = ["technical", "field"].includes(start.role) ? .002 : .005;
+        if (Math.hypot(event.clientX-start.x,event.clientY-start.y)<8 || rect[2]<minimum || rect[3]<minimum) return;
         if (start.role !== assist.activeTool) return;
         assist.select(start.role,start.page,rect,start.rotation,start.orientation || 0);
     }, options);
@@ -1853,6 +2293,76 @@ function setupDrawingPdfControls(frame, application, positions) {
         });
     };
     return cleanup;
+}
+
+class DrawingTechnicalOriginalDialog extends Component {
+    static template = "nodo_contract.DrawingTechnicalOriginalDialog";
+    static components = { Dialog };
+    props = useProps({ source: t.object(), note: t.object(), close: t.function() });
+    frameRef = signal.ref();
+
+    get url() {
+        const { source, note } = this.props;
+        const model = source.archived ? "nodo.contract.drawing.technical.archive" : "nodo.contract.drawing";
+        const content = new URL("/web/content", window.location.origin);
+        content.search = new URLSearchParams({ model, id: source.id, field: "file_data" });
+        const file = encodeURIComponent(content.href);
+        return `/web/static/lib/pdfjs/web/viewer.html?file=${file}#page=${note.page}&zoom=page-fit`;
+    }
+
+    setup() {
+        useOnChange(() => [this.frameRef()], (frame) => {
+            if (!frame) return;
+            let dispose = () => {};
+            let disposed = false;
+            const initialize = async () => {
+                const application = frame.contentWindow?.PDFViewerApplication;
+                if (!application) return;
+                await application.initializedPromise;
+                if (disposed) return;
+                dispose();
+                const { note } = this.props;
+                const { eventBus, pdfViewer: viewer } = application;
+                const doc = frame.contentDocument;
+                const controls = setupDrawingPdfControls(frame, application, new Map());
+                const highlight = doc.createElement("div");
+                highlight.dataset.technicalNote = note.id;
+                Object.assign(highlight.style, { position: "absolute", pointerEvents: "none", zIndex: "12",
+                    boxSizing: "border-box", border: "2px solid #a85c0a", backgroundColor: "#f5bd4926" });
+                const render = () => {
+                    const page = viewer.getPageView(note.page - 1)?.div;
+                    if (!page?.isConnected) return;
+                    const [x, y, width, height] = rotateDrawingRect(note.rect, viewer.pagesRotation);
+                    Object.assign(highlight.style, { left: `${x * 100}%`, top: `${y * 100}%`,
+                        width: `${width * 100}%`, height: `${height * 100}%` });
+                    if (highlight.parentElement !== page) page.appendChild(highlight);
+                };
+                const locate = () => {
+                    if (!application.isInitialViewSet) return;
+                    viewer.pagesRotation = note.rotation;
+                    controls.focus({ page: note.page, rotation: 0 }, note.rect);
+                    render();
+                };
+                const events = ["pagerendered", "rotationchanging", "scalechanging"];
+                for (const name of events) eventBus.on(name, render);
+                eventBus.on("documentinit", locate);
+                if (application.pdfDocument) locate();
+                dispose = () => {
+                    for (const name of events) eventBus.off(name, render);
+                    eventBus.off("documentinit", locate);
+                    highlight.remove();
+                    controls();
+                };
+            };
+            frame.addEventListener("load", initialize);
+            initialize();
+            return () => {
+                disposed = true;
+                frame.removeEventListener("load", initialize);
+                dispose();
+            };
+        });
+    }
 }
 
 class DrawingPdfViewerField extends PdfViewerField {

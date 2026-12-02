@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.CustomerArchiveIdentity">
+        <div class="o_nodo_archive_identity">
+            <span class="o_nodo_archive_identity_text" t-esc="this.identity"/>
+            <span t-if="this.data.nodo_key_customer" class="o_nodo_archive_badge" data-tone="priority">重点客户</span>
+            <span t-if="!this.data.active" class="o_nodo_archive_badge" data-tone="neutral">已归档</span>
+            <span t-elif="this.data.nodo_customer_status === 'cooperating'" class="o_nodo_archive_badge" data-tone="positive">合作中</span>
+            <span t-else="" class="o_nodo_archive_badge" data-tone="pending">跟进中</span>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveActions">
+        <div class="o_nodo_archive_actions">
+            <button type="button" class="btn btn-link o_nodo_archive_back" t-on-click="this.env.nodoArchive.backToCustomers">
+                <i class="fa fa-angle-left" aria-hidden="true"/> 返回客户列表
+            </button>
+            <button t-if="this.env.nodoArchive.canEdit and !this.props.record.isInEdition" type="button" class="btn btn-outline-secondary"
+                    t-on-click="this.env.nodoArchive.edit">编辑档案</button>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchivePanel">
+        <div t-if="!this.props.record.isInEdition" class="o_nodo_archive_panel">
+            <t t-set="result" t-value="this.state.data"/>
+            <t t-set="followup" t-value="result?.followup"/>
+            <div t-if="!this.props.business" class="o_nodo_archive_cards">
+                <section class="o_nodo_archive_card" aria-labelledby="nodo-archive-profile">
+                    <header><h2 id="nodo-archive-profile">客户资料</h2></header>
+                    <dl class="o_nodo_archive_profile">
+                        <div><dt>简称</dt><dd t-esc="this.data.nodo_customer_alias || '—'"/></div>
+                        <div><dt>主联系人</dt><dd>
+                            <t t-esc="this.data.nodo_primary_name || '待补充'"/>
+                            <span t-if="this.data.nodo_primary_phone" class="o_nodo_archive_subtext" t-esc="this.data.nodo_primary_phone"/>
+                        </dd></div>
+                        <div><dt>默认开票</dt><dd t-esc="result?.addresses?.invoice || (this.state.loading ? '—' : '按报价选择')"/></div>
+                        <div><dt>默认送货</dt><dd t-esc="result?.addresses?.delivery || (this.state.loading ? '—' : '按报价选择')"/></div>
+                    </dl>
+                </section>
+                <section class="o_nodo_archive_card o_nodo_archive_followup" aria-labelledby="nodo-archive-followup">
+                    <header>
+                        <h2 id="nodo-archive-followup">下次跟进</h2>
+                        <button t-if="followup?.can_followup" type="button" class="o_nodo_archive_link" t-on-click="this.registerFollowup">登记跟进</button>
+                    </header>
+                    <div class="o_nodo_archive_followup_body">
+                        <div class="o_nodo_archive_due" t-if="result?.available">
+                            <strong t-if="followup?.next_at" t-esc="this.formatActivityTime(followup.next_at, 'yyyy-MM-dd HH:mm')"/>
+                            <span class="o_nodo_archive_badge" t-att-data-tone="this.followupTone.style" t-esc="this.followupTone.label"/>
+                            <a t-if="followup?.order_id" class="o_nodo_archive_link" t-att-href="this.orderUrl(followup.order_id)"
+                               target="_blank" rel="noopener" t-esc="followup.order"/>
+                            <span t-if="followup?.owner" class="o_nodo_archive_subtext" t-esc="followup.owner"/>
+                        </div>
+                        <div t-if="followup?.latest" class="o_nodo_archive_latest">
+                            <span class="o_nodo_archive_subtext">
+                                最近反馈 <t t-esc="this.formatActivityTime(followup.latest.date)"/>
+                                <t t-if="followup.latest.version"> · <t t-esc="followup.latest.version"/></t>
+                            </span>
+                            <p t-esc="followup.latest.note"/>
+                        </div>
+                        <span t-elif="result?.available" class="o_nodo_archive_subtext">暂无跟进记录</span>
+                        <span t-else="" class="o_nodo_archive_subtext" t-esc="this.state.loading ? '正在读取' : '暂无可查看的跟进记录'"/>
+                    </div>
+                </section>
+            </div>
+
+            <section class="o_nodo_archive_card o_nodo_archive_documents" aria-labelledby="nodo-archive-business">
+                <header t-if="!this.props.business">
+                    <h2 id="nodo-archive-business">近期业务</h2>
+                    <button type="button" class="o_nodo_archive_link" t-on-click="this.showBusiness">
+                        查看全部 <i class="fa fa-angle-right" aria-hidden="true"/>
+                    </button>
+                </header>
+                <h2 t-else="" id="nodo-archive-business" class="visually-hidden">业务往来</h2>
+                <div t-if="this.props.business" class="o_nodo_archive_business_filters">
+                    <div class="o_nodo_archive_type_filters" aria-label="业务类型">
+                        <button t-foreach="this.types" t-as="kind" t-key="kind.id" type="button"
+                                t-att-aria-pressed="this.state.kind === kind.id ? 'true' : 'false'"
+                                t-on-click="() => this.filterType(kind.id)" t-esc="kind.label"/>
+                    </div>
+                    <form class="o_nodo_archive_search" t-on-submit.prevent="this.apply">
+                        <input type="search" placeholder="单号 / 客户参考 / 产品型号" aria-label="搜索业务往来" t-model="this.filters.keyword"/>
+                        <select class="form-select" aria-label="业务状态" t-model="this.filters.status">
+                            <option value="">全部状态</option><option value="open">进行中</option>
+                            <option value="confirmed">销售订单</option><option value="cancelled">已撤销</option><option value="lost">失标</option>
+                        </select>
+                        <div class="o_nodo_archive_dates">
+                            <input type="date" aria-label="开始日期" t-model="this.filters.start" t-att-max="this.filters.end() || undefined"/>
+                            <span>至</span>
+                            <input type="date" aria-label="结束日期" t-model="this.filters.end" t-att-min="this.filters.start() || undefined"/>
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary">筛选</button>
+                        <button type="button" class="o_nodo_archive_link" t-on-click="this.reset">重置</button>
+                    </form>
+                </div>
+                <div t-if="this.state.loading" class="o_nodo_archive_empty" role="status">正在读取业务单据…</div>
+                <div t-elif="this.state.error" class="o_nodo_archive_empty" role="status">
+                    读取失败 <button type="button" class="o_nodo_archive_link" t-on-click="this.load">重试</button>
+                </div>
+                <div t-elif="!result?.available" class="o_nodo_archive_empty">当前权限下无可查看的业务单据</div>
+                <div t-elif="!result.rows.length" class="o_nodo_archive_empty" role="status">当前条件下没有业务单据</div>
+                <div t-else="" class="o_nodo_archive_table_wrap">
+                    <table class="o_nodo_archive_table">
+                        <thead><tr>
+                            <th scope="col">业务单号</th><th scope="col">最近发出版本</th><th scope="col">合同</th>
+                            <th scope="col">单据日期</th><th scope="col" class="o_nodo_archive_money">含税金额</th><th scope="col">状态</th>
+                        </tr></thead>
+                        <tbody>
+                            <tr t-foreach="result.rows" t-as="row" t-key="row.id" t-att-data-order-id="row.id">
+                                <th scope="row">
+                                    <button type="button" class="o_nodo_archive_link" t-on-click="() => this.showDocument(row)" t-esc="row.number"/>
+                                    <span t-if="row.reference" class="o_nodo_archive_subtext" t-esc="row.reference"/>
+                                </th>
+                                <td t-esc="row.version || '—'"/>
+                                <td t-esc="row.agreement || '—'"/>
+                                <td t-esc="row.date || '—'"/>
+                                <td class="o_nodo_archive_money" t-esc="this.formatSalesAmount(row.amount, row.currency)"/>
+                                <td><span class="o_nodo_archive_badge" t-att-data-tone="row.tone" t-esc="row.status"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <footer t-if="this.props.business and result?.available and !this.state.loading and !this.state.error" class="o_nodo_archive_pager">
+                    <span>共 <t t-esc="result.count"/> 笔业务</span>
+                    <div t-if="result.count > result.page_size">
+                        <button type="button" class="btn btn-outline-secondary" t-att-disabled="this.state.offset === 0" t-on-click="() => this.paginate(-1)">上一页</button>
+                        <button type="button" class="btn btn-outline-secondary" t-att-disabled="this.state.offset + result.page_size >= result.count" t-on-click="() => this.paginate(1)">下一页</button>
+                    </div>
+                </footer>
+            </section>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveDocument">
+        <Dialog title="this.title" size="this.archiveView.kind === 'summary' ? 'lg' : 'xl'" contentClass="'o_nodo_archive_document'">
+            <t t-if="this.archiveView.kind === 'summary'" t-call="nodo_contract.CustomerArchiveDocumentSummary"/>
+            <t t-elif="this.archiveView.kind === 'source'" t-call="nodo_contract.CustomerArchiveSource"/>
+            <t t-else="" t-call="nodo_contract.CustomerArchiveHistory"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-outline-secondary" t-on-click="this.props.close">关闭</button>
+                <button t-if="this.archiveView.kind === 'summary' and this.data.can_followup and !this.props.record.isInEdition and this.props.quote?.action !== 'followup'" type="button"
+                        class="btn btn-outline-primary" t-on-click="this.followup">登记跟进</button>
+                <t t-if="this.archiveView.kind === 'summary'">
+                    <button type="button" t-att-class="this.props.onProcess ? 'btn btn-outline-primary' : 'btn btn-primary'"
+                            t-on-click="() => this.openSource()">查看原单</button>
+                    <button t-if="this.props.onProcess" type="button" class="btn btn-primary"
+                            t-on-click="this.processQuote" t-esc="this.props.quote.action_label"/>
+                </t>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveDocumentSummary">
+            <div class="o_nodo_archive_document_head">
+                <div>
+                    <strong t-esc="this.props.record.data.name"/>
+                    <span class="o_nodo_archive_subtext" t-esc="this.subtitle"/>
+                </div>
+                <div class="o_nodo_archive_document_flags">
+                    <span class="o_nodo_archive_document_type" t-esc="this.props.quote ? '报价' : this.archiveDocumentType(this.data.kind)"/>
+                    <span class="o_nodo_archive_badge" t-att-data-tone="this.props.quote?.tone || this.data.tone"
+                          t-esc="this.props.quote?.stage || this.data.status"/>
+                </div>
+            </div>
+            <div t-if="this.props.quote" class="o_nodo_quote_preview_summary">
+                <div>
+                    <span class="o_nodo_archive_subtext">当前版本</span>
+                    <strong t-esc="this.props.quote.version || '待生成'"/>
+                    <span t-if="this.props.quote.last_sent and this.props.quote.last_sent !== this.props.quote.version"
+                          class="o_nodo_archive_subtext" t-esc="'上次发出 ' + this.props.quote.last_sent"/>
+                </div>
+                <div t-if="this.props.quote.feedback">
+                    <span class="o_nodo_archive_subtext">客户反馈</span>
+                    <strong t-esc="this.props.quote.feedback"/>
+                    <span t-if="this.props.quote.followup_at" t-esc="this.props.quote.followup_at"/>
+                </div>
+                <div class="o_nodo_archive_money">
+                    <span class="o_nodo_archive_subtext">对客金额</span>
+                    <strong t-if="this.props.quote.amount !== null"
+                            t-esc="this.formatSalesAmount(this.props.quote.amount, this.props.quote.currency)"/>
+                    <span t-esc="this.props.quote.price_note"/>
+                </div>
+            </div>
+            <section t-if="!this.props.quote or this.data.versions.length or this.props.quote.last_sent"
+                     class="o_nodo_archive_card" aria-label="报价版本">
+                <header>
+                    <h2>报价版本</h2>
+                    <button t-if="this.data.versions.length &gt; 1" type="button" class="btn btn-outline-primary btn-sm"
+                            t-on-click="this.openComparison">对比两版</button>
+                </header>
+                <div t-if="!this.data.versions.length" class="o_nodo_archive_empty">暂无可查看的已发版本</div>
+                <div t-else="" class="o_nodo_archive_table_wrap">
+                    <table class="o_nodo_archive_table">
+                        <thead><tr><th scope="col">版本</th><th scope="col">发出时间</th><th scope="col">客户确认</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="this.data.versions" t-as="version" t-key="version.reference">
+                                <th scope="row">
+                                    <button type="button" class="o_nodo_archive_link" t-att-aria-label="'查看 ' + version.label"
+                                            t-on-click="() => this.openVersion(version.id)" t-esc="version.label"/>
+                                    <span class="o_nodo_archive_subtext" t-esc="version.reference"/>
+                                </th>
+                                <td t-esc="this.formatActivityTime(version.sent_at, 'yyyy-MM-dd HH:mm')"/>
+                                <td>
+                                    <span t-if="version.accepted_at" class="o_nodo_archive_badge" data-tone="positive">客户已确认</span>
+                                    <span t-if="version.accepted_at" class="o_nodo_archive_subtext" t-esc="this.formatActivityTime(version.accepted_at, 'yyyy-MM-dd HH:mm')"/>
+                                    <span t-else="" class="o_nodo_archive_subtext">—</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section t-if="!this.props.quote or this.data.agreements.length" class="o_nodo_archive_card" aria-label="合同与签订件">
+                <header><h2>合同与签订件</h2></header>
+                <div t-if="!this.data.agreements.length" class="o_nodo_archive_empty">暂无可查看的合同</div>
+                <div t-else="" class="o_nodo_archive_table_wrap">
+                    <table class="o_nodo_archive_table">
+                        <thead><tr><th scope="col">合同编号</th><th scope="col">对应报价</th><th scope="col">签订日期</th><th scope="col">签订件</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="this.data.agreements" t-as="agreement" t-key="agreement.id">
+                                <th scope="row">
+                                    <button type="button" class="o_nodo_archive_link" t-on-click="() => this.openSource(agreement)"
+                                            t-esc="agreement.number"/>
+                                    <span class="o_nodo_archive_badge d-table mt-1" t-att-data-tone="agreement.tone" t-esc="agreement.status"/>
+                                </th>
+                                <td t-esc="agreement.reference"/>
+                                <td t-esc="agreement.signing_date || '—'"/>
+                                <td>
+                                    <span t-if="agreement.filename" class="o_nodo_archive_signed_links">
+                                        <button type="button" class="o_nodo_archive_link" t-on-click="() => this.openSignature(agreement)"
+                                                t-att-title="'预览 ' + agreement.filename" t-esc="agreement.filename"/>
+                                        <a class="o_nodo_archive_link" t-att-href="this.proofUrl(agreement.id, true)" download=""
+                                           aria-label="下载签订件">下载</a>
+                                    </span>
+                                    <span t-else="" class="o_nodo_archive_subtext">—</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <div t-if="this.data.confirmed" class="o_nodo_archive_order" aria-label="销售订单">
+                <div>
+                    <span class="o_nodo_archive_subtext">销售订单 · <t t-esc="this.data.date || '—'"/></span>
+                    <button type="button" class="o_nodo_archive_link" t-on-click="() => this.openSource()" t-esc="this.data.number"/>
+                </div>
+                <div class="o_nodo_archive_money">
+                    <span class="o_nodo_archive_subtext">含税订单金额</span>
+                    <strong t-esc="this.formatSalesAmount(this.data.amount, this.data.currency)"/>
+                </div>
+            </div>
+    </t>
+
+    <t t-name="nodo_contract.CustomerArchiveSource">
+        <div class="o_nodo_archive_history_toolbar">
+            <button type="button" class="o_nodo_archive_link" t-on-click="this.back">
+                <i class="fa fa-angle-left" aria-hidden="true"/> 返回业务明细
+            </button>
+            <span class="o_nodo_archive_badge" data-tone="neutral">只读</span>
+        </div>
+        <t t-set="source" t-value="this.source"/>
+        <t t-set="agreement" t-value="this.archiveView.agreement"/>
+        <div t-if="this.state.errors[this.sourceKey]" class="o_nodo_archive_empty" role="status">
+            原单读取失败 <button type="button" class="o_nodo_archive_link" t-on-click="this.loadSource">重试</button>
+        </div>
+        <div t-elif="!source" class="o_nodo_archive_empty" role="status">正在读取原单…</div>
+        <div t-else="" class="o_nodo_archive_source">
+            <t t-set="quoteWithoutPrice" t-value="!agreement and source.kind !== 'order' and this.props.quote?.amount === null"/>
+            <div class="o_nodo_archive_source_header">
+                <div class="o_nodo_archive_document_flags">
+                    <span class="o_nodo_archive_document_type" t-esc="agreement ? '合同' : this.archiveDocumentType(source.kind === 'order' ? 'order' : 'quote')"/>
+                    <span class="o_nodo_archive_badge" t-att-data-tone="agreement?.tone || source.tone"
+                          t-esc="agreement?.status || source.status"/>
+                    <span class="o_nodo_archive_subtext" t-esc="agreement ? agreement.reference : source.version || source.date"/>
+                </div>
+                <div class="o_nodo_archive_money">
+                    <span class="o_nodo_archive_subtext" t-esc="quoteWithoutPrice ? '对客金额' : source.tax_label"/>
+                    <strong t-esc="quoteWithoutPrice ? this.props.quote.price_note : this.formatSalesAmount(source.amount, source.currency)"/>
+                </div>
+            </div>
+            <section class="o_nodo_archive_card" aria-label="单据资料">
+                <header>
+                    <h2>单据资料</h2>
+                    <button t-if="agreement?.filename" type="button" class="o_nodo_archive_link"
+                            t-on-click="() => this.openSignature(agreement)">预览签订件</button>
+                </header>
+                <dl class="o_nodo_archive_source_facts">
+                    <div><dt>客户</dt><dd t-esc="source.buyer"/></div>
+                    <div><dt>供方</dt><dd t-esc="source.seller"/></div>
+                    <div t-if="source.customer_reference"><dt>客户参考</dt><dd t-esc="source.customer_reference"/></div>
+                    <div t-if="source.payment_terms"><dt>付款条款</dt><dd t-esc="source.payment_terms"/></div>
+                    <div t-if="source.contact"><dt>联系人</dt><dd t-esc="source.contact"/></div>
+                    <div t-if="source.invoice"><dt>开票地址</dt><dd t-esc="source.invoice"/></div>
+                    <div t-if="source.delivery"><dt>送货地址</dt><dd t-esc="source.delivery"/></div>
+                    <div t-if="source.terms"><dt>补充条款</dt><dd t-esc="source.terms"/></div>
+                </dl>
+            </section>
+            <section class="o_nodo_archive_card" aria-label="产品明细">
+                <header><h2>产品明细</h2></header>
+                <div t-if="!source.lines.length" class="o_nodo_archive_empty">暂无产品明细</div>
+                <div t-else="" class="o_nodo_archive_table_wrap">
+                    <table class="o_nodo_archive_table">
+                        <thead><tr><th scope="col">产品与规格</th><th scope="col" class="text-end">数量</th>
+                            <th scope="col" class="text-end" t-esc="quoteWithoutPrice ? '明细金额' : (source.tax_label.startsWith('未税') ? '未税明细金额' : '含税明细金额')"/>
+                        </tr></thead>
+                        <tbody>
+                            <tr t-foreach="source.lines" t-as="line" t-key="line_index">
+                                <th scope="row"><span t-esc="line.name"/>
+                                    <span t-if="line.specification" class="o_nodo_archive_subtext" t-esc="line.specification"/>
+                                </th>
+                                <td class="text-end"><t t-esc="line.quantity"/> <t t-esc="line.unit"/></td>
+                                <td class="o_nodo_archive_money" t-esc="quoteWithoutPrice ? '—' : this.formatSalesAmount(line.amount, source.currency)"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </t>
+</templates>

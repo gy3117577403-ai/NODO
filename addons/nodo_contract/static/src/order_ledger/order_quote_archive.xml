@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.OrderLedgerArchiveVersion">
+        <t t-set="view" t-value="this.archiveView"/>
+        <t t-set="version" t-value="this.version"/>
+        <t t-set="quote" t-value="version?.quote"/>
+        <t t-set="file" t-value="this.selectedDrawing"/>
+        <t t-set="detail" t-value="this.versionDetail?.data"/>
+        <div class="o_nodo_order_archive">
+            <header class="o_nodo_qa-toolbar">
+                <button type="button" class="o_nodo_archive_link" t-on-click="this.back">
+                    <span aria-hidden="true">‹</span> 订单明细
+                </button>
+                <div class="o_nodo_qa-context">
+                    <strong t-esc="this.row.customer"/>
+                    <span t-if="this.subtitle" t-esc="this.subtitle"/>
+                </div>
+                <div class="o_nodo_archive_history_tabs" role="group" aria-label="历史报价版本">
+                    <button t-foreach="this.orderedVersions" t-as="choice" t-key="choice.id" type="button"
+                            t-att-aria-pressed="choice.id === view.id ? 'true' : 'false'"
+                            t-on-click="() => this.pickVersion(choice.id)" t-esc="choice.label"/>
+                </div>
+            </header>
+            <div t-if="!version" class="o_nodo_archive_file_empty" role="status">
+                <t t-if="this.state.errors[this.requestKey]">
+                    <span>报价归档读取失败</span>
+                    <button type="button" class="o_nodo_archive_link" t-on-click="this.loadHistory">重试</button>
+                </t>
+                <t t-else="">正在读取所选版本</t>
+            </div>
+            <div t-else="" class="o_nodo_qa-layout" t-att-class="view.tab === 'cabinet' ? 'o_nodo_qa-mode-cabinet' : ''">
+                <section class="o_nodo_archive_card o_nodo_qa-panel" t-att-aria-label="this.archiveCaption">
+                    <header>
+                        <div class="o_nodo_qa-panel-title">
+                            <h2 t-esc="this.archiveCaption"/>
+                            <span class="o_nodo_qa-revision" t-esc="version.label"/>
+                        </div>
+                        <div class="o_nodo_qa-document-links">
+                            <button t-if="view.tab !== 'quote'" type="button" class="o_nodo_archive_link"
+                                    t-on-click="() => view.tab = 'quote'">客户报价</button>
+                            <button t-if="view.tab === 'cabinet' and this.archiveCabinetDrawing" type="button" class="o_nodo_archive_link"
+                                    t-on-click="() => this.showArchiveDrawing(this.archiveCabinetDrawing)">查看原图</button>
+                            <button t-elif="view.tab !== 'drawing' and view.tab !== 'cabinet'" type="button" class="o_nodo_archive_link"
+                                    t-on-click="() => view.tab = 'drawing'">查看原图</button>
+                            <a t-if="view.tab === 'quote' and version.quote_pdf" class="o_nodo_archive_link"
+                               t-att-href="this.versionFileUrl(version, null, true)">下载归档 PDF</a>
+                            <a t-if="view.tab === 'drawing' and file?.available" class="o_nodo_archive_link"
+                               t-att-href="this.versionFileUrl(version, file, true)">下载原图</a>
+                        </div>
+                    </header>
+                    <t t-if="view.tab === 'quote'">
+                        <CustomerArchivePdf t-if="version.quote_pdf" t-key="version.id" url="this.versionFileUrl(version)"
+                                            title="version.label + ' 归档报价'"/>
+                        <div t-elif="quote" class="o_nodo_archive_quote_preview" aria-label="报价快照">
+                            <span class="o_nodo_archive_badge" data-tone="neutral">按 <t t-esc="version.label"/> 快照复现</span>
+                            <t t-call="nodo_contract.CustomerArchiveQuoteSheet"/>
+                        </div>
+                        <div t-else="" class="o_nodo_archive_file_empty">该版本报价快照未归档</div>
+                    </t>
+                    <t t-elif="view.tab === 'drawing'">
+                        <div t-if="version.drawings.length &gt; 1" class="o_nodo_archive_drawing_picker">
+                            <label>柜体原图
+                                <select class="form-select form-select-sm" t-att-value="file.key"
+                                        t-on-change="(ev) => view.drawingKey = ev.target.value">
+                                    <option t-foreach="version.drawings" t-as="drawing" t-key="drawing.key"
+                                            t-att-value="drawing.key" t-att-selected="drawing.key === file.key"
+                                            t-esc="drawing.product + (drawing.revision ? ' · ' + drawing.revision : ' · 未归档')"/>
+                                </select>
+                            </label>
+                        </div>
+                        <CustomerArchivePdf t-if="file?.available" t-key="version.id + '-' + file.id"
+                                            url="this.versionFileUrl(version, file)" title="version.label + ' · ' + file.revision + ' 原图'"/>
+                        <div t-else="" role="status" class="o_nodo_archive_file_empty"
+                             t-esc="file?.id ? version.label + ' 原图归档不可用' : version.label + ' 原图未归档'"/>
+                    </t>
+                    <t t-elif="view.tab === 'pricing'" t-call="nodo_contract.OrderLedgerArchivePrices"/>
+                    <t t-elif="view.tab === 'cabinet' and detail" t-call="nodo_contract.OrderLedgerArchiveCabinet"/>
+                    <t t-elif="view.tab === 'changes' and detail" t-call="nodo_contract.OrderLedgerArchiveChanges"/>
+                    <t t-else="" t-call="nodo_contract.OrderLedgerArchiveDetailStatus"/>
+                </section>
+                <aside class="o_nodo_qa-aside" aria-label="历史报价快捷入口">
+                    <div class="o_nodo_qa-status">
+                        <span class="o_nodo_archive_badge" t-att-data-tone="version.accepted_at ? 'positive' : 'neutral'"
+                              t-esc="version.accepted_at ? '客户已确认' : '已发出'"/>
+                        <time t-esc="this.formatActivityTime(version.sent_at, 'yyyy-MM-dd HH:mm')"/>
+                    </div>
+                    <button type="button" class="o_nodo_qa-entry" data-entry="pricing"
+                            t-att-aria-pressed="view.tab === 'pricing' ? 'true' : 'false'" t-on-click="() => view.tab = 'pricing'">
+                        <span class="o_nodo_qa-entry-label">查看报价明细 <span aria-hidden="true">›</span></span>
+                        <strong t-if="quote" class="o_nodo_qa-amount" t-esc="this.formatSalesAmount(quote.total, quote.currency)"/>
+                        <span t-if="quote" t-esc="quote.tax_included ? '含税报价合计' : '未税报价合计'"/>
+                        <span t-else="">报价快照未归档</span>
+                    </button>
+                    <button type="button" class="o_nodo_qa-entry" data-entry="cabinet"
+                            t-att-aria-pressed="view.tab === 'cabinet' ? 'true' : 'false'" t-on-click="() => view.tab = 'cabinet'">
+                        <span class="o_nodo_qa-entry-label">三维与配置 <span aria-hidden="true">›</span></span>
+                        <t t-set="line" t-value="quote and quote.lines[0]"/>
+                        <strong t-if="line" t-esc="line.name"/>
+                        <span t-if="line" t-esc="[detail?.cabinets[0]?.specification || line.specification, (line.quantity ?? '—') + ' ' + (line.unit || '')].filter(value => value).join(' · ')"/>
+                        <span t-if="quote and quote.lines.length &gt; 1" t-esc="'共 ' + quote.lines.length + ' 项产品'"/>
+                        <span t-if="!line">规格未归档</span>
+                    </button>
+                    <button type="button" class="o_nodo_qa-entry" data-entry="changes"
+                            t-att-aria-pressed="view.tab === 'changes' ? 'true' : 'false'" t-on-click="() => view.tab = 'changes'">
+                        <span class="o_nodo_qa-entry-label">图纸变更 <span aria-hidden="true">›</span></span>
+                        <strong t-esc="file?.id ? file.number + '／' + file.revision : '原图未归档'"/>
+                        <span t-if="file?.requirements" class="o_nodo_qa-entry-note" t-esc="file.requirements"/>
+                    </button>
+                    <t t-if="view.tab === 'cabinet' and detail and this.archiveCabinet" t-call="nodo_contract.OrderLedgerArchiveConfiguration"/>
+                </aside>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerArchiveDetailStatus">
+        <div class="o_nodo_archive_file_empty" role="status">
+            <t t-if="this.versionDetail?.error">
+                <span>所选版本的明细读取失败。</span>
+                <button type="button" class="o_nodo_archive_link" t-on-click="() => this.loadVersionDetail(view.id)">重试</button>
+            </t>
+            <t t-else="">正在读取当版明细</t>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerArchivePrices">
+        <div t-if="quote" class="o_nodo_qa-body">
+            <div class="o_nodo_qa-price-total">
+                <div><span t-esc="quote.tax_included ? '含税合计' : '未税合计'"/>
+                    <strong class="o_nodo_qa-amount" t-esc="this.formatSalesAmount(quote.total, quote.currency)"/>
+                </div>
+                <small t-esc="quote.currency + ' · ' + version.label + ' 对客快照'"/>
+            </div>
+            <div class="o_nodo_archive_table_wrap">
+                <table class="o_nodo_archive_table" aria-label="对客报价明细">
+                    <thead><tr><th scope="col">产品／规格</th><th scope="col">数量</th>
+                        <th scope="col" class="o_nodo_archive_money">折后单价</th>
+                        <th scope="col" class="o_nodo_archive_money">折后小计</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="quote.lines" t-as="line" t-key="line_index">
+                            <th scope="row"><strong t-esc="line.name"/><small t-esc="line.specification"/>
+                                <small t-if="line.remark" class="o_nodo_archive_history_note" t-esc="line.remark"/>
+                            </th>
+                            <td t-esc="(line.quantity ?? '—') + ' ' + (line.unit || '')"/>
+                            <td class="o_nodo_archive_money" t-esc="this.formatSalesAmount(line.unit_price, quote.currency)"/>
+                            <td class="o_nodo_archive_money" t-esc="this.formatSalesAmount(line.total, quote.currency)"/>
+                        </tr>
+                        <tr t-if="!quote.lines.length"><td colspan="4">该版本未归档产品计价明细</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div t-if="detail?.costs" class="o_nodo_qa-block">
+                <h3>归档核算项目 <span class="o_nodo_archive_badge" data-tone="neutral">内部</span></h3>
+                <div t-if="!detail.costs.length" class="o_nodo_qa-muted">该版本未归档分项核算金额。</div>
+                <section t-foreach="detail.costs" t-as="group" t-key="group_index" class="o_nodo_qa-costs">
+                    <h4 t-if="detail.costs.length &gt; 1" t-esc="group.name"/>
+                    <dl class="o_nodo_qa-pairs">
+                        <div t-foreach="group.entries" t-as="item" t-key="item.label">
+                            <dt t-esc="item.label"/><dd t-esc="item.value ?? '—'"/>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+            <t t-if="!detail" t-call="nodo_contract.OrderLedgerArchiveDetailStatus"/>
+        </div>
+        <div t-else="" class="o_nodo_archive_file_empty">该版本报价快照未归档</div>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerArchiveCabinet">
+        <t t-set="cabinet" t-value="this.archiveCabinet"/>
+        <t t-set="file" t-value="this.archiveCabinetDrawing"/>
+        <div t-if="cabinet" class="o_nodo_qa-body">
+            <div class="o_nodo_qa-model-heading">
+                <div><h3 t-esc="cabinet.name"/><span t-if="file?.id" class="o_nodo_qa-muted" t-esc="file.number + '／' + file.revision"/></div>
+                <label t-if="detail.cabinets.length &gt; 1" class="o_nodo_qa-picker">产品
+                    <select class="form-select form-select-sm" t-att-value="cabinet.key" t-on-change="(ev) => this.pickArchiveCabinet(ev.target.value)">
+                        <option t-foreach="detail.cabinets" t-as="choice" t-key="choice.key" t-att-value="choice.key"
+                                t-att-selected="choice.key === cabinet.key" t-esc="choice.name + ' · ' + (choice.specification || '规格未归档')"/>
+                    </select>
+                </label>
+            </div>
+            <t t-set="archive" t-value="cabinet.model_archive"/>
+            <t t-if="archive?.src and this.cabinetPreview">
+                <t t-component="this.cabinetPreview" t-key="archive.src" archive="archive" selected="view.selectedNodes || []"/>
+                <div class="o_nodo_qa-model-meta">
+                    <span t-esc="'归档于 ' + this.formatActivityTime(archive.archived_at, 'yyyy-MM-dd HH:mm')"/>
+                    <span t-esc="'CAD 批次 ' + archive.batch + ' · 技术工作台修订 ' + archive.design_edit"/>
+                    <span t-esc="'图中选配 ' + archive.mounted_count + ' 件'"/>
+                </div>
+            </t>
+            <t t-else="">
+                <section class="o_nodo_qa-model-missing" role="status">
+                    <strong t-esc="archive?.state === 'pending' ? '发出时三维未归档' : '该版本未归档三维'"/>
+                    <span t-esc="archive?.issue || '本版配置和原图仍可查看。'"/>
+                    <div class="o_nodo_qa-document-links">
+                        <button t-if="cabinet.preview and this.cabinetPreview" type="button" class="o_nodo_archive_link"
+                                t-att-aria-expanded="view.diagram ? 'true' : 'false'" t-on-click="() => view.diagram = !view.diagram"
+                                t-esc="view.diagram ? '收起尺寸示意' : '查看尺寸示意'"/>
+                        <button t-if="archive?.can_supplement" type="button" class="btn btn-outline-primary btn-sm"
+                                t-att-disabled="view.supplementing" t-on-click="() => this.supplementArchive(cabinet)">核对并补档</button>
+                    </div>
+                </section>
+                <t t-if="view.diagram and cabinet.preview and this.cabinetPreview">
+                    <t t-component="this.cabinetPreview" t-key="version.id + '-' + cabinet.key" dimensions="cabinet.dimensions" kind="cabinet.kind"/>
+                </t>
+            </t>
+        </div>
+        <div t-else="" class="o_nodo_archive_file_empty">该版本未归档柜体规格或三维。</div>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerArchiveConfiguration">
+        <t t-set="cabinet" t-value="this.archiveCabinet"/>
+        <section class="o_nodo_qa-config" aria-label="当版配置与装配">
+            <div class="o_nodo_qa-config-block">
+                <h3>柜体配置</h3>
+                <dl class="o_nodo_qa-pairs o_nodo_qa-cabinet-pairs">
+                    <div><dt>宽 × 深 × 高</dt><dd t-esc="cabinet.specification || '未归档'"/></div>
+                    <div><dt>报价数量</dt><dd t-esc="(cabinet.quantity ?? '—') + ' ' + (cabinet.unit || '')"/></div>
+                    <t t-if="cabinet.archived">
+                        <div><dt>门型</dt><dd t-esc="cabinet.door || '未归档'"/></div>
+                        <div><dt>柜体材质</dt><dd t-esc="cabinet.material || '未归档'"/></div>
+                        <div><dt>颜色与表面处理</dt><dd t-esc="cabinet.finish || '未归档'"/></div>
+                        <div t-if="cabinet.plinth"><dt>底座</dt><dd t-esc="cabinet.plinth"/></div>
+                    </t>
+                </dl>
+            </div>
+            <div class="o_nodo_qa-config-block">
+                <h3>每台选配与装配</h3>
+                <ul t-if="cabinet.issues?.length" class="o_nodo_qa-issues">
+                    <li t-foreach="cabinet.issues" t-as="issue" t-key="issue_index" t-esc="issue"/>
+                </ul>
+                <t t-set="groups" t-value="this.archiveCabinetGroups"/>
+                <p t-if="!groups.length" class="o_nodo_qa-muted">该版本未归档配件清单。</p>
+                <section t-foreach="groups" t-as="group" t-key="group.label" class="o_nodo_qa-components">
+                    <h4 t-esc="group.label"/>
+                    <div t-foreach="group.rows" t-as="item" t-key="item_index" class="o_nodo_qa-component">
+                        <t t-set="itemKey" t-value="group.label + '-' + item_index"/>
+                        <button t-if="this.archivePartNodes(item).length" type="button" class="o_nodo_archive_link"
+                                t-att-aria-pressed="view.selectedPart === itemKey ? 'true' : 'false'"
+                                t-on-click="() => this.pickArchivePart(item, itemKey)" t-esc="item.name"/>
+                        <strong t-else="" t-esc="item.name"/>
+                        <span class="o_nodo_qa-component-qty" t-if="item.quantity != null" t-esc="item.quantity + ' ' + (item.unit || '件')"/>
+                        <small t-if="item.code" t-esc="item.code + (item.model_version ? ' · V' + item.model_version : '')"/>
+                        <small t-if="item.instances?.length" t-esc="'图中 ' + item.shown + ' 件 · ' + item.instances[0].face + (item.instances[0].side === 'inside' ? '内侧' : '外侧')"/>
+                        <span t-if="item.status" class="o_nodo_archive_badge"
+                              t-att-data-tone="item.review ? 'pending' : (item.shown ? 'positive' : 'neutral')" t-esc="item.status"/>
+                    </div>
+                </section>
+            </div>
+        </section>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerArchiveChanges">
+        <div class="o_nodo_qa-body">
+            <p class="o_nodo_qa-muted" t-if="detail.previous">
+                对比 <strong t-esc="detail.previous.label"/> 与 <strong t-esc="version.label"/>
+            </p>
+            <t t-else="">
+                <div class="o_nodo_qa-empty">这是首个可查版本，暂无更早的原图可对比。</div>
+                <section class="o_nodo_qa-block" t-foreach="version.drawings" t-as="drawing" t-key="drawing.key">
+                    <h3 t-esc="drawing.id ? drawing.number + '／' + drawing.revision : '原图未归档'"/>
+                    <p t-if="drawing.requirements" class="o_nodo_archive_history_note" t-esc="drawing.requirements"/>
+                    <button t-if="drawing.available" type="button" class="o_nodo_archive_link" t-on-click="() => this.showArchiveDrawing(drawing)">查看原图</button>
+                    <div t-else="" class="o_nodo_qa-muted" t-esc="drawing.id ? '原图归档不可用' : '同版原图未归档'"/>
+                </section>
+            </t>
+            <article t-foreach="detail.changes" t-as="row" t-key="row.key" class="o_nodo_qa-change">
+                <header>
+                    <h3 t-esc="row.label"/>
+                    <span class="o_nodo_archive_badge" t-att-data-tone="row.state === 'review' ? 'pending' : (row.state === 'changed' ? 'priority' : 'neutral')"
+                          t-esc="row.state === 'review' ? '待核对' : (row.state === 'changed' ? '已变更' : '一致')"/>
+                </header>
+                <dl class="o_nodo_qa-pairs">
+                    <div><dt t-esc="detail.previous.label"/><dd t-esc="row.before"/></div>
+                    <div><dt t-esc="version.label"/><dd t-esc="row.after"/></div>
+                </dl>
+                <p t-if="row.detail" class="o_nodo_archive_history_note" t-esc="row.detail"/>
+                <small t-if="row.from_note" class="o_nodo_qa-muted">来源为本版归档图纸说明</small>
+                <p t-if="!row.from_note and row.files[1]?.requirements" class="o_nodo_archive_history_note" t-esc="row.files[1].requirements"/>
+                <button t-if="row.files[0]?.available and row.files[1]?.available" type="button" class="btn btn-outline-primary btn-sm"
+                        t-on-click="() => this.compareArchiveDrawing(row)">并排查看原图</button>
+                <button t-elif="row.files[1]?.available" type="button" class="o_nodo_archive_link"
+                        t-on-click="() => this.showArchiveDrawing(row.files[1])">查看本版原图</button>
+            </article>
+        </div>
+    </t>
+</templates>

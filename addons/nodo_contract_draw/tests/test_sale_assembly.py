@@ -1,20 +1,31 @@
+import base64
 from contextlib import contextmanager
+from csv import reader
+from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from lxml import etree
+from reportlab.pdfgen import canvas
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 from odoo.tests.common import new_test_user
 
-from odoo.addons.nodo_draw_cost.auxiliary_rules import HINGE, SEAL, standard_rows
+from odoo.addons.nodo_contract.models.workflow import workflow_change
+from odoo.addons.nodo_draw_cost.auxiliary_rules import HINGE, LOCKS, PARTIAL_LOCK_NOTE, SEAL, standard_rows
 
-from ..models.cost_trial import AE_PLATES
-from ..models.sale_order import A3_ASSET, A3_CODE, A3_SPEC
+from ..models.cost_trial import trial_fingerprint
+from ..models.release_artifacts import engineering_bom, json_bytes
+from ..models.sale_order import A3_ASSET, A3_CODE, A3_SPEC, A3_TRIAL_RULE
+from .test_quote_model_archive import preview_mesh
 
 
 GREY = 'RAL7035|gloss'
 BLUE = 'RAL5015|orange'
+AE_SINGLE_PARTS = ('wrap', 'top', 'bottom', 'door', 'mount', 'brace_left', 'brace_right')
+AE_DOUBLE_PARTS = (*AE_SINGLE_PARTS, 'door_right', 'brace_left_right', 'brace_right_right')
 COATING_GEOMETRY = dict(signature='sales-preview-coating', parts=[
     dict(id='door_right', name='右门板', code='AE-R', signature='door-801', faces=[
         dict(id='door_right:001', side='outer', area_mm2=500000),
@@ -103,6 +114,400 @@ class TestSaleAssembly(TransactionCase):
             ('design_id', '=', line.sudo().nodo_draw_design_id.id), ('operation', '=', 'preview'),
             ('preview_user_id', '=', False),
         ])
+
+    def drawing(self, order):
+        output = BytesIO()
+        pdf = canvas.Canvas(output)
+        pdf.drawString(40, 600, 'AE-202 enclosure')
+        pdf.save()
+        return self.env['nodo.contract.drawing'].with_user(self.seller).create({
+            'order_id': order.id, 'name': 'AE-202.pdf',
+            'file_data': {'filename': 'AE-202.pdf', 'content': base64.b64encode(output.getvalue()).decode()},
+        })
+
+    def test_quote_workbench_prepares_single_drawing_once_with_missing_ja_price_source(self):
+        self.env['product.product'].create(dict(name='JA 单柜', company_id=self.env.company.id, nodo_cabinet_series='JA'))
+        self.env['nodo.draw.design'].handoff_bom(dict(
+            source='AE-101', title='单门基础柜', kind='single', quantity=1, lines=[], width=380, depth=210, height=300,
+        ))
+        order = self.order()
+        drawing = self.drawing(order)
+        drawing.write(dict(width_mm=260, depth_mm=150, height_mm=260, material='SECC', thickness_mm=1.5,
+                           coating_type='gloss', quantity=1, ae_selection_data=dict(
+                               kind='single', reviewed=['width_mm', 'depth_mm', 'height_mm', 'material', 'coating_type'])))
+        drawing.action_confirm_selection()
+        line = drawing.order_line_id
+        self.assertFalse(line.nodo_draw_design_id)
+        action = order.action_nodo_submit_costing()
+        self.assertEqual(action['tag'], 'display_notification')
+        self.assertIn(order.name, action['params']['message'])
+        job = self.job(line)
+        self.assertEqual(len(job), 1)
+        self.assertEqual(job.design_id.bom['kind'], 'single')
+        parameters = job.payload['parameters']
+        self.assertEqual((parameters['width'], parameters['depth'], parameters['height']), (260, 150, 260))
+        self.assertEqual(parameters['materials']['body']['grade'], 'SECC')
+        self.assertEqual(parameters['thickness']['body'], 1.5)
+        self.assertEqual(order.action_nodo_submit_costing()['tag'], 'display_notification')
+        self.assertEqual(order.action_nodo_open_quote_workbench()['tag'], 'display_notification')
+        self.assertEqual(order.with_user(self.workbench_costing).action_nodo_open_quote_workbench()['url'],
+                         f'/odoo/technical-workbench?design={job.design_id.id}')
+        self.assertFalse(self.env.ref('nodo_contract_draw.menu_quote_workbench', raise_if_not_found=False).active)
+        self.assertEqual(self.job(line), job)
+        detail = order.with_user(self.costing).get_nodo_quote_workbench_detail()
+        self.assertEqual(detail['rows'][0]['pricing_issue'], 'JA 原计价服务待接入')
+        self.assertTrue(detail['rows'][0]['drawings'][0]['src'].endswith('/file_data'))
+        self.assertFalse(detail['can_calculate'])
+        summary = job.design_id.with_user(self.workbench_costing).workbench_quote_summary(job.edit_number, job.id)
+        self.assertIn('先生成报价图与核算', summary['return_issue'])
+        self.assertFalse(summary['can_save'])
+        cost = order.with_user(self.costing)
+        self.assertEqual(cost.get_nodo_sales_quote_cost_lines()['rows'][0]['kind'], 'ae')
+        preview = cost.preview_nodo_sales_quote_cost(line.id)
+        self.assertIn('先在技术工作台生成报价图', preview['return_issue'])
+        self.assertEqual(preview['values']['labor']['label'], '待生成同版三维')
+        with self.assertRaisesRegex(UserError, '未配置原报价服务'):
+            order.with_user(self.costing).action_nodo_calculate()
+        self.assertFalse(order.sudo().nodo_active_version_id)
+
+    def qualified_hinge(self):
+        rate = self.env['nodo.cost.auxiliary.price'].search([('code', '=', HINGE), ('variant', '=', 'steel')])
+        code = 'NODO-HINGE-QUALIFIED'
+        definition = dict(A3_TRIAL_RULE, id='nodo-hinge-qualified', code=code, name=rate.name,
+                          auxiliary=[HINGE, 'steel'], maxQuantity=6,
+                          placement=dict(A3_TRIAL_RULE['placement'], spacing={'u': 0, 'v': 25}))
+        model = self.env['nodo.draw.accessory'].create(dict(
+            company_id=self.env.company.id, code=code, name=rate.name, version=1, category='铰链与连接',
+            state='available', definition=definition, preview_key='nodo-hinge-qualified-v1',
+        ))
+        rate.cad_model_id = model
+        return model
+
+    def test_quote_engineering_pins_approved_auxiliary_revision_and_mounts(self):
+        model = self.qualified_hinge()
+        code, definition = model.code, model.definition
+        a4 = self.env['nodo.draw.accessory'].search([('code', '=', 'JN-ATT-011')])
+        a4.write(dict(state='available', definition=dict(definition, code=a4.code, id='a4-other-stock',
+                                                        auxiliary=False, catalogSpecification='A4 · 不锈钢')))
+        order = self.order()
+        line = self.save(order)
+        order.action_nodo_submit_costing()
+        design = line.sudo().nodo_draw_design_id
+        mounts = self.job(line).payload['parameters']['accessories']
+        self.assertEqual([row['definition']['code'] for row in mounts], [A3_CODE] + 6 * [code])
+        self.assertTrue(all(row['face'] == 'door_right' for row in mounts))
+        self.assertTrue(all(row['definition']['version'] == 1 for row in mounts))
+        picks = design.settings['auxiliary_picks']
+        self.assertFalse(any(row['model_state'] == 'available' for row in picks if row['code'] != code))
+        model.state = 'retired'
+        self.assertEqual(self.job(line).payload['parameters']['accessories'], mounts)
+
+    def test_quote_engineering_same_batch_flats_review_return_and_revision(self):
+        self.verified_local_rates()
+        self.sheet_rate.basis = 'business'
+        order = self.order()
+        line = self.save(order, quantity=2)
+        order.action_nodo_submit_costing()
+        model = self.job(line)
+        design = model.design_id.with_user(self.workbench_costing)
+        expected = design.edit_number
+        order = order.with_user(self.workbench_costing)
+        with TemporaryDirectory() as directory, patch('odoo.addons.nodo_draw.models.workbench.EXCHANGE', Path(directory)), \
+                patch('odoo.addons.nodo_contract_draw.models.quote_engineering.online', return_value=True), \
+                patch.object(type(design), '_sale_coating_costs', return_value={'amount': 31.81, 'reference_count': 0}):
+            def put_result(job, files):
+                run = 'run-' + 'a' * 32
+                folder = job._folder()
+                (folder / run).mkdir(parents=True, exist_ok=True)
+                (folder / 'request.json').write_bytes(json_bytes(job.payload))
+                (folder / 'status.json').write_bytes(json_bytes(dict(state='done', run=run, files=files)))
+                return folder / run
+
+            with self.assertRaises(AccessError):
+                design.with_user(self.seller).action_nodo_generate_quote_drawings(expected, [])
+            mesh = preview_mesh(model.payload)
+            existing = {part['id']: part for part in mesh['parts']}
+            for identity in AE_DOUBLE_PARTS:
+                if identity not in existing:
+                    mesh['parts'].append(dict(mesh['parts'][0], id=identity))
+            for part in mesh['parts']:
+                part['volume'] = 500000
+            (put_result(model, {'mesh': 'mesh.json'}) / 'mesh.json').write_bytes(json_bytes(mesh))
+            self.assertTrue(design.action_nodo_generate_quote_drawings(expected, []))
+            usage = design.sale_sheet_usage_id
+            self.assertEqual(usage.payload['model_token'], model.token)
+            self.assertEqual(usage.edit_number, expected)
+            self.assertEqual(self.job(line), model)
+            with self.assertRaisesRegex(UserError, '同版展开图'):
+                order.action_nodo_calculate()
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40"/></svg>'
+            output = put_result(usage, {'usage': 'usage.json', 'wrap': 'wrap.svg'})
+            measurement = dict(key='wrap', code='AE-W', name='围板', thickness=1.5, quantity=1, weight=10,
+                               needs_review=True, material='冷轧板', area=10 / (1.5 * 7.85))
+            (output / 'usage.json').write_bytes(json_bytes(dict(rows=[measurement], weight=10, pieces=1,
+                                                               sheet_profile=usage.payload['sheet_profile'])))
+            (output / 'wrap.svg').write_bytes(svg)
+            self.assertTrue(design.workspace()['sale_quote']['drawing_ready'])
+            with self.assertRaisesRegex(UserError, '同版板件展开'):
+                design.action_nodo_confirm_quote_flats(expected, model.id)
+            design.action_nodo_confirm_quote_flats(expected, usage.id)
+            checked = order.get_nodo_draw_assembly(line.id)['costs']['sheet']
+            self.assertEqual(checked['review_count'], 0)
+            self.assertEqual(checked['rows'][0]['area_review']['user'], self.workbench_costing.id)
+            self.record_labor(model)
+            self.save_local_input(order, line)
+            summary = design.workbench_quote_summary(expected, model.id)
+            self.assertTrue(summary['can_post'], summary['return_issue'] or summary['current'])
+            self.assertEqual(summary['basis']['costs']['accessory']['amount'], 39.25)
+            self.assertEqual(design.action_nodo_post_engineering_quote(expected, model.id, summary['basis_fingerprint'])['url'],
+                             f'/odoo/sales/{order.id}')
+            version = order.sudo().nodo_active_version_id
+            self.assertEqual(version.customer_document['total'], 2000)
+            self.assertTrue(order.nodo_quote_ready)
+            [document] = version.nodo_quote_engineering
+            self.assertEqual((document['model'], document['usage'], document['edit']), (model.id, usage.id, expected))
+            drawing = version._nodo_workbench_source(document['drawings'][0]['attachment_id'])
+            self.assertEqual(drawing.raw.content, svg)
+            model_archive = self.env['nodo.contract.quote.model.archive']._for_version(version)
+            self.assertEqual(model_archive.manifest['mounted'][0]['group'], 'door_right')
+            design.action_nodo_post_engineering_quote(expected, model.id, summary['basis_fingerprint'])
+            self.assertEqual(order.sudo().nodo_quote_versions, version)
+
+            hole = dict(id='H1', face='mount', type='circle', u=80, v=90, diameter=10)
+            design.action_nodo_generate_quote_drawings(expected, [hole])
+            self.assertEqual(design.edit_number, expected + 1)
+            self.assertFalse(order.sudo().nodo_active_version_id)
+            self.assertFalse(line.price_unit)
+            self.assertEqual(design.sudo()._sale_model_job().payload['parameters']['holes'][0]['id'], 'H1')
+            with self.assertRaisesRegex(UserError, '待生成同版展开图'):
+                order.action_nodo_calculate()
+            self.assertEqual(version.customer_document['total'], 2000)
+            self.assertEqual(drawing.raw.content, svg)
+            self.assertTrue(model_archive._published_mesh())
+
+    def test_quote_workbench_scope_and_revision_keeps_jobs_separate(self):
+        order = self.order()
+        line = self.save(order)
+        order.action_nodo_submit_costing()
+        job = self.job(line)
+        self.assertEqual(len(job), 1)
+        costing = order.with_user(self.costing)
+        row = costing.get_nodo_quote_workbench('current', order.name)['rows'][0]
+        self.assertEqual((row['id'], row['lines'], row['quantity']), (order.id, 1, 1))
+        self.assertFalse(order.with_user(self.other).get_nodo_quote_workbench('current', order.name)['rows'])
+        with self.assertRaises(AccessError):
+            order.with_user(self.other).get_nodo_quote_workbench_detail()
+        detail = order.get_nodo_quote_workbench_detail()
+        self.assertFalse(detail['show_cost'])
+        self.assertFalse(detail['rows'][0]['cost_items'])
+        self.assertFalse(detail['can_calculate'])
+        order.action_nodo_return_selection()
+        with self.assertRaises(UserError):
+            order.action_nodo_prepare_quote_workbench_line(line.id)
+        self.save(order, a3=0, a4=1, line_id=line.id)
+        order.action_nodo_submit_costing()
+        new_job = self.job(line)
+        self.assertEqual(len(new_job), 1)
+        self.assertNotEqual(new_job, job)
+        self.assertTrue(job.exists())
+        with patch.object(type(new_job), '_info', return_value={'state': 'failed'}):
+            order.action_nodo_prepare_quote_workbench_line(line.id)
+        self.assertEqual(len(self.job(line)), 2)
+        order.action_nodo_prepare_quote_workbench_line(line.id)
+        self.assertEqual(len(self.job(line)), 2)
+
+    def test_ae_drawing_selection_preserves_optional_rows_and_body_height(self):
+        order = self.order()
+        drawing = self.drawing(order)
+        extra = self.env['nodo.cost.auxiliary.price'].create(dict(code='AE-EARTH-DRAFT', name='接地编织带',
+                                                               unit='piece', variant='common', selectable=True,
+                                                               price_per_unit=3, basis='business'))
+        base = self.env['nodo.draw.accessory'].create(dict(
+            company_id=order.company_id.id, code='AE-PLINTH-01', name='固定底座', version=1, category='底座与支撑',
+            state='pending', preview_key='ae-standard-selection-plinth', definition={'kind': 'step', 'assetHash': 'c' * 64},
+        ))
+        spec = dict(width_mm=1000, depth_mm=300, height_mm=800, material='SECC')
+        data = dict(kind='double', reviewed=['material', 'coating_type'],
+                    accessories=[dict(id=f'model:{base.id}', quantity=1)], auxiliary=[dict(id=extra.id, quantity=1)])
+        for height, lock in ((800, 'MS813'), (801, 'MS821')):
+            preview = drawing.get_ae_selection_addons(dict(spec, height_mm=height), data, True)
+            self.assertTrue(preview['ready'])
+            self.assertEqual(preview['lock'], lock)
+            self.assertEqual([row['quantity'] for row in preview['standard'] if row['code'] in (HINGE, SEAL)], [6, 2])
+            accessory = next(row for row in preview['catalog']['accessory'] if row['name'] == 'A3 资料盒')
+            auxiliary = next(row for row in preview['catalog']['auxiliary'] if row['id'] == extra.id)
+            self.assertEqual((accessory['type'], accessory['rate_id']), ('accessory', self.book[0].id))
+            self.assertEqual((auxiliary['type'], auxiliary['code']), ('auxiliary', extra.code))
+            self.assertEqual(preview['accessories'][0]['issue'], '待补价')
+            self.assertEqual(preview['auxiliary'][0]['quantity'], 1)
+            self.assertFalse(any('price' in row or 'amount' in row for row in preview['standard'] + preview['auxiliary']))
+        with self.assertRaises(AccessError):
+            drawing.with_user(self.other).get_ae_selection_addons(spec, data)
+
+        drawing.write({**spec, 'height_mm': 801, 'coating_type': 'gloss', 'quantity': 2, 'ae_selection_data': data,
+                       'accessory_selection_data': {'allocations': [{'name': 'A3 资料盒', 'model_code': A3_CODE, 'quantity': 1}],
+                                                    'choices': {'A3 资料盒': True}}})
+        self.assertEqual(drawing.product_template_id, self.cabinet.product_tmpl_id)
+        with self.assertRaisesRegex(ValidationError, '确认柜体高'):
+            drawing.action_confirm_selection()
+        drawing.write({'ae_selection_data': dict(data, reviewed=[*data['reviewed'], 'height_mm'])})
+        drawing.action_confirm_selection()
+        line = drawing.order_line_id.sudo()
+        self.assertEqual((line.product_uom_qty, line.nodo_height, line.nodo_base_height), (2, 801, 0))
+        self.assertEqual(line.nodo_effective_door, '前双开门后背板')
+        self.assertEqual(line.nodo_attachments.quantity, 1)
+        snapshot = line.nodo_ae_stock_snapshot
+        self.assertEqual(snapshot['accessories'][0]['code'], base.code)
+        self.assertEqual(snapshot['auxiliary'], data['auxiliary'])
+        self.assertTrue(line.nodo_draw_design_id)
+        self.assertEqual(line.nodo_draw_design_id.auxiliary_choices['items'], data['auxiliary'])
+        assembly = order.with_user(self.costing).get_nodo_draw_assembly(line.id)
+        self.assertEqual(assembly['subtotal'], 17.25)
+        quote_rows = line.nodo_draw_design_id._cabinet_auxiliary_costs(standard_only=True, selection=snapshot['auxiliary'])
+        self.assertEqual(next(row['amount'] for row in quote_rows['rows'] if row['code'] == extra.code), 3)
+
+    def test_ae_standard_removal_reopens_and_follows_matched_lock_and_material(self):
+        order = self.order()
+        drawing = self.drawing(order)
+        spec = dict(width_mm=1000, depth_mm=300, height_mm=800, material='SECC')
+        data = dict(kind='double', reviewed=['material', 'coating_type'])
+        drawing.write({**spec, 'coating_type': 'gloss', 'ae_selection_data': data})
+        initial = drawing.get_ae_selection_addons(spec, drawing.ae_selection_data)
+        self.assertEqual(initial['lock'], 'MS813')
+        lock = next(row for row in initial['standard'] if row['code'] in LOCKS['MS813'])
+        key = lock['removal_key']
+        with self.assertRaisesRegex(ValidationError, '当前标配辅料'):
+            drawing.write({'ae_selection_data': dict(data, excluded_auxiliary=['99999999999:steel'])})
+        with self.assertRaises(AccessError):
+            drawing.with_user(self.other).write({'ae_selection_data': dict(data, excluded_auxiliary=[key])})
+        drawing.write({'ae_selection_data': dict(data, excluded_auxiliary=[key])})
+        drawing.invalidate_recordset(['ae_selection_data'])
+        saved = drawing.get_ae_selection_addons(spec, drawing.ae_selection_data)
+        self.assertEqual([row['key'] for row in saved['removed_auxiliary']], [key])
+        self.assertNotIn(lock['code'], {row['code'] for row in saved['standard']})
+        drawing.action_confirm_selection()
+        line = drawing.order_line_id.sudo()
+        self.assertEqual(line.nodo_ae_stock_snapshot['excluded_auxiliary'], [key])
+        self.assertNotIn(lock['code'], {row['code'] for row in line._nodo_handoff_snapshot()['items']})
+
+        drawing.write({'height_mm': 801})
+        higher = drawing.get_ae_selection_addons(dict(spec, height_mm=801), drawing.ae_selection_data)
+        self.assertEqual(higher['lock'], 'MS821')
+        self.assertFalse(higher['removed_auxiliary'])
+        self.assertTrue(set(LOCKS['MS821']) <= {row['code'] for row in higher['standard']})
+        stainless = drawing.get_ae_selection_addons(dict(spec, material='SUS304'), drawing.ae_selection_data)
+        self.assertIn(lock['code'], {row['code'] for row in stainless['standard']})
+        drawing.write({'height_mm': 800, 'ae_selection_data': data})
+        restored = drawing.get_ae_selection_addons(spec, drawing.ae_selection_data)
+        self.assertFalse(restored['removed_auxiliary'])
+        self.assertIn(lock['code'], {row['code'] for row in restored['standard']})
+
+    def test_ae_standard_group_removal_keeps_cost_mounts_and_bom_in_sync(self):
+        model = self.qualified_hinge()
+        order = self.order()
+        drawing = self.drawing(order)
+        spec = dict(width_mm=1000, depth_mm=300, height_mm=801, material='SECC')
+        data = dict(kind='double', reviewed=['material', 'coating_type'])
+        drawing.write({**spec, 'coating_type': 'gloss', 'quantity': 2, 'ae_selection_data': data})
+
+        def mesh(link, kind):
+            return Path('hinge-mesh.json') if link.id == model.id and kind == 'mesh' else None
+
+        with patch.object(type(model), '_preview_path', mesh):
+            preview = drawing.get_ae_selection_addons(spec, drawing.ae_selection_data)
+        by_code = {row['code']: row for row in preview['standard']}
+        self.assertTrue(by_code[HINGE]['has_3d'])
+        self.assertFalse(by_code[SEAL]['has_3d'])
+        self.assertTrue(all(by_code[code]['lock_group'] == 'MS821' for code in LOCKS['MS821']))
+        group = [by_code[code]['removal_key'] for code in LOCKS['MS821']]
+        drawing.action_confirm_selection()
+        line = drawing.order_line_id
+        initial = self.job(line)
+        self.assertEqual(len(initial.payload['parameters']['accessories']), 6)
+
+        cost_order = order.with_user(self.costing)
+        def save(keys):
+            drawing.write({'ae_selection_data': dict(data, excluded_auxiliary=keys)})
+            drawing.action_confirm_selection()
+            assembly = cost_order.get_nodo_draw_assembly(line.id)
+            return assembly['costs']['auxiliary'], assembly['lock']
+
+        partial, _lock = save(group[:1])
+        self.assertIn(PARTIAL_LOCK_NOTE, partial['label'])
+        self.assertIsNone(partial['amount'])
+        after_group, lock = save(group)
+        self.assertFalse(lock)
+        self.assertEqual(after_group['amount'], 19.0)
+        self.assertEqual([row['code'] for row in after_group['rows']], [HINGE, SEAL])
+        self.assertEqual(len(self.job(line).payload['parameters']['accessories']), 6)
+        self.assertEqual({row['name'] for row in line.sudo().nodo_draw_design_id._assembly_lines()},
+                         {by_code[code]['name'] for code in (HINGE, SEAL)})
+
+        remaining, _lock = save([*group, by_code[HINGE]['removal_key']])
+        self.assertEqual(remaining['amount'], 7.0)
+        self.assertFalse(self.job(line).payload['parameters']['accessories'])
+        packet = line.sudo()._nodo_handoff_snapshot()
+        self.assertEqual([row['code'] for row in packet['items']], [SEAL])
+        identity = dict(order=order.name, quote='V1', drawing='AE-202', drawing_revision='A0', engineering_revision='V01')
+        csv_rows = list(reader(StringIO(engineering_bom(packet, [], [], identity).decode('utf-8-sig'))))
+        self.assertEqual([(row[2], row[6], row[7]) for row in csv_rows[4:]], [(SEAL, '2', '4')])
+        self.assertEqual(len(initial.payload['parameters']['accessories']), 6)
+
+        whole, lock = save([])
+        self.assertEqual(whole['amount'], 39.6)
+        self.assertIn('MS821', lock)
+        self.assertEqual(self.job(line), initial)
+
+    def test_ae_picker_previews_match_purchase_spec_and_auxiliary_variant(self):
+        order = self.order()
+        drawing = self.drawing(order)
+        models = self.env['nodo.draw.accessory']
+        a3, a4 = (models.search([('code', '=', row.code)], limit=1) for row in self.book)
+        a3.definition = dict(a3.definition, catalogSpecification='A3')
+        a4.definition = dict(a4.definition, catalogSpecification='A4 · 碳钢')
+        mismatched = self.env['nodo.cost.accessory.price'].create(dict(
+            code=a3.code, name=a3.name, specification='A3 · 不锈钢', unit='piece',
+        ))
+        stock = self.env['nodo.cost.auxiliary.price']
+        lock_code = '30102000002'
+        steel = stock.search([('code', '=', lock_code), ('variant', '=', 'steel')], limit=1)
+        stainless = stock.create(dict(code=lock_code, name=steel.name, variant='stainless', unit='piece', price_per_unit=23))
+        for rate in (steel, stainless):
+            code = f'LOCK-{rate.variant}'
+            rate.cad_model_id = models.create(dict(
+                company_id=order.company_id.id, code=code, name=rate.name, version=1, category='锁具',
+                state='pending', preview_key=f'lock-{rate.variant}-v1',
+                definition={'kind': 'mesh', 'auxiliary': [rate.code, rate.variant]},
+            ))
+        unlinked = stock.create(dict(code='AE-EARTH-PREVIEW', name='接地编织带', unit='piece', price_per_unit=3))
+        foreign_company = self.env['res.company'].create({'name': '松越成套'})
+        foreign = models.create(dict(company_id=foreign_company.id, code='AE-OTHER-PREVIEW', name='资料盒', version=1,
+                                     category='柜内安装', state='pending', preview_key='ae-other-v1', definition={'kind': 'mesh'}))
+
+        def asset(model, kind):
+            extension = {'mesh': 'json', 'thumbnail': 'png'}.get(kind)
+            return Path(f'{model.preview_key}.{extension}') if extension else None
+
+        spec = dict(width_mm=1000, depth_mm=300, height_mm=800, material='SECC')
+        data = dict(kind='double', reviewed=['material'])
+        with patch.object(type(models), '_preview_path', asset):
+            catalog = drawing.get_ae_selection_addons(spec, data, True)['catalog']
+            accessories = {row['id']: row['preview'] for row in catalog['accessory']}
+            self.assertEqual(accessories['sale:A3 资料盒']['mesh'], f'/nodo/contract/drawing/{drawing.id}/selection-preview/{a3.id}/mesh')
+            self.assertEqual(accessories['sale:A4 资料盒']['code'], a4.code)
+            self.assertEqual(accessories[f'rate:{mismatched.id}']['issue'], '待匹配模型')
+            auxiliary = {row['id']: row['preview'] for row in catalog['auxiliary']}
+            self.assertEqual(auxiliary[steel.id]['code'], steel.cad_model_id.code)
+            self.assertEqual(auxiliary[unlinked.id], {'issue': '暂无三维'})
+            self.assertNotIn(stainless.id, auxiliary)
+            switched = drawing.get_ae_selection_addons(dict(spec, material='SUS304'), data, True)['catalog']['auxiliary']
+            self.assertEqual(next(row['preview']['code'] for row in switched if row['id'] == stainless.id), stainless.cad_model_id.code)
+            self.assertEqual(drawing._ae_selection_preview_file(a3.id, 'thumbnail')[0], asset(a3, 'thumbnail'))
+            self.assertEqual(drawing._ae_selection_preview_file(steel.cad_model_id.id, 'mesh')[0], asset(steel.cad_model_id, 'mesh'))
+            self.assertIsNone(drawing._ae_selection_preview_file(foreign.id, 'mesh'))
+            self.assertIsNone(drawing._ae_selection_preview_file(a3.id, 'source'))
+            with self.assertRaises(AccessError):
+                drawing.with_user(self.other)._ae_selection_preview_file(a3.id, 'mesh')
 
     @contextmanager
     def coating_geometry(self, design, model):
@@ -295,22 +700,41 @@ class TestSaleAssembly(TransactionCase):
         self.save(order, line_id=line.id)
         self.assertEqual(costing.get_nodo_draw_assembly(line.id)['costs']['coating'], current)
 
-    @contextmanager
-    def cost_trial_mesh(self, line, sheet_review=0):
-        model = self.job(line)
-        parts = [dict(id=part, volume=500000) for _, identities in AE_PLATES.values() for part in identities]
-        parts.append(dict(id='a1n1', accessoryId='a1n1', volume=2000000))
+    def record_labor(self, job, user=None, **amounts):
+        book = self.env['nodo.cost.labor.measurement']
+        if user:
+            book = book.with_user(user)
+        record = book.with_context(labor_model_batch=job.id).create({
+            'design_id': job.design_id.id, 'name': '沐原设备常规加工核对',
+            'scope': '板件加工及装配', 'source_note': '对应生产记录及班组核准金额',
+            'pricing_mode': 'unit', 'regular_unit': 226.93, 'max_quantity': 5,
+            **amounts,
+        })
+        record.action_approve()
+        return record
 
+    @contextmanager
+    def labor_mesh(self, job, parts):
         def model_file(path):
             if path.name == 'status.json':
                 return {'state': 'done', 'run': 'run-' + 'd' * 32, 'files': {'mesh': 'mesh.json'}}
             return {'parts': parts}
 
-        with patch.object(type(model), '_info', return_value={'state': 'done', 'files': ['mesh']}), patch(
-                'odoo.addons.nodo_contract_draw.models.cost_trial.read_json', side_effect=model_file), patch.object(
+        with patch.object(type(job), '_info', return_value={'state': 'done', 'files': ['mesh']}), patch(
+                'odoo.addons.nodo_contract_draw.models.labor_measurement.read_json', side_effect=model_file):
+            yield
+
+    @contextmanager
+    def cost_trial_mesh(self, line, sheet_review=0, *, register=True):
+        model = self.job(line)
+        parts = [dict(id=part, volume=500000) for part in AE_DOUBLE_PARTS]
+        parts.append(dict(id='a1n1', accessoryId='a1n1', volume=2000000))
+        with self.labor_mesh(model, parts), patch.object(
                 type(model.design_id), '_sale_sheet_costs', return_value={
                     'amount': 309.18, 'billable': 61.835283, 'trial_count': 0, 'review_count': sheet_review,
                 }), patch.object(type(model.design_id), '_sale_coating_costs', return_value={'amount': 31.81, 'reference_count': 0}):
+            if register and not self.env['nodo.cost.labor.measurement'].search_count([('model_batch', '=', model.id)]):
+                self.record_labor(model, self.costing)
             yield model
 
     def test_labor_and_internal_freight_versions_keep_per_cabinet_amounts(self):
@@ -323,8 +747,8 @@ class TestSaleAssembly(TransactionCase):
             first = cost.get_nodo_draw_assembly(line.id)['trial']
             trial = first['values']
             self.assertEqual((trial['labor']['net_weight'], trial['labor']['amount']), (39.25, 226.93))
-            self.assertEqual(trial['labor']['reference']['weight'], 62.4)
-            self.assertEqual(trial['labor']['parts'][-1]['quantity'], 4)
+            self.assertEqual(trial['labor']['kind'], 'measured')
+            self.assertEqual(len(trial['labor']['parts']), 10)
             self.assertEqual(trial['freight']['known'], 61.84)
             self.assertEqual([row['state'] for row in trial['freight']['rows']], ['pending', 'pending'])
             self.assertIsNone(trial['freight']['amount'])
@@ -434,6 +858,68 @@ class TestSaleAssembly(TransactionCase):
             self.assertIsNone(incomplete['pricing']['tax_base'])
             self.assertIsNone(incomplete['unit'])
 
+    def test_sales_quote_cost_access_and_unselected_rows(self):
+        sale = self.order()
+        cost = sale.with_user(self.costing)
+        self.assertEqual(cost.get_nodo_sales_quote_cost_lines()['rows'], [])
+        with self.assertRaises(AccessError):
+            sale.get_nodo_sales_quote_cost_lines()
+        sale.save_selection_line(dict(product_id=self.cabinet.id, quantity=1))
+        pending = cost.get_nodo_sales_quote_cost_lines()['rows'][0]
+        self.assertEqual((pending['kind'], pending['spec'], pending['amount']), ('selection', '', None))
+        legacy_line = self.save(sale, height=700).filtered(lambda line: line.nodo_height == 700)
+        original = cost.get_nodo_sales_quote_cost_lines()['rows'][-1]
+        self.assertEqual((original['id'], original['kind'], original['coefficient']), (legacy_line.id, 'original', 1))
+        with self.assertRaises(AccessError):
+            cost.preview_nodo_sales_quote_cost(self.save(self.order()).id)
+
+    def test_sales_quote_cost_previews_quantity_and_keeps_saved_versions(self):
+        sale = self.order()
+        line = self.save(sale)
+        cost = sale.with_user(self.costing)
+        approval = sale.with_user(self.approver)
+        draft = dict(mode='manual', manual=80, quote=1000)
+        tax = self.env['account.tax'].create(dict(
+            name='报价拆税验收', amount_type='percent', amount=13, type_tax_use='sale',
+            price_include_override='tax_included',
+        ))
+        # Fixture tax settings match a price-inclusive sale; trial calculation itself reads the line's taxes.
+        self.cabinet.taxes_id = tax
+        line._compute_tax_ids()
+        self.assertEqual(cost.get_nodo_sales_quote_cost_lines()['rows'][0]['kind'], 'ae')
+        with self.cost_trial_mesh(line):
+            one = cost.preview_nodo_sales_quote_cost(line.id, draft)
+            self.assertTrue(one['can_preview'])
+            self.assertFalse(one['can_save'])
+            self.assertEqual((one['values']['quantity'], one['values']['line']), (1, 891.79))
+            sale.action_nodo_submit_costing()
+            one = cost.preview_nodo_sales_quote_cost(line.id, draft)
+            saved = cost.save_nodo_cost_trial(line.id, draft, one['fingerprint'], one['basis_fingerprint'])
+            self.assertEqual(one['customer_totals']['total'], 1000)
+            self.assertAlmostEqual(one['customer_totals']['untaxed'] + one['customer_totals']['tax'], 1000)
+            two = cost.preview_nodo_sales_quote_cost(line.id, draft, 2)
+            self.assertEqual((two['values']['quantity'], two['values']['unit'], two['values']['line']), (2, 891.79, 1783.58))
+            self.assertEqual(two['customer_totals']['total'], 2000)
+            self.assertFalse(two['can_save'])
+            with self.assertRaisesRegex(UserError, '数量、版次或成本已变化'):
+                cost.save_nodo_cost_trial(line.id, draft, two['fingerprint'], two['basis_fingerprint'])
+            changed = cost.preview_nodo_sales_quote_cost(line.id, dict(mode='manual', manual=100, quote=1050))
+            self.assertEqual(changed['values']['unit'], 920.79)
+            self.assertEqual(changed['values']['pricing']['tax_base'], 530.16)
+            self.assertGreater(changed['values']['pricing']['net_margin'], one['values']['pricing']['net_margin'])
+            restored = cost.preview_nodo_sales_quote_cost(line.id)
+            self.assertEqual(restored['values'], one['values'])
+            self.assertEqual(restored['current'], saved)
+            self.assertEqual(approval.read_nodo_cost_trial(line.id, saved['id'])['basis'], restored['basis'])
+            self.assertFalse(approval.preview_nodo_sales_quote_cost(line.id)['can_preview'])
+            with self.assertRaises(AccessError):
+                approval.preview_nodo_sales_quote_cost(line.id, draft, 2)
+            with self.assertRaisesRegex(ValidationError, '正整数'):
+                cost.preview_nodo_sales_quote_cost(line.id, draft, 1.5)
+        self.assertEqual((line.product_uom_qty, line.price_unit), (1, 0))
+        self.assertEqual(line.sudo().nodo_draw_cost_version_id.id, saved['id'])
+        self.assertFalse(sale.sudo().nodo_active_version_id)
+
     def test_workbench_uses_the_same_sale_version_and_freezes_review_basis(self):
         sale = self.order()
         line = self.save(sale)
@@ -498,39 +984,123 @@ class TestSaleAssembly(TransactionCase):
         self.verify_empty_formal_quote(cost, line)
 
     def test_independent_design_saves_internal_versions_by_cabinet(self):
-        design = self.env['nodo.draw.design'].search([('source', '=', 'AE-202')], limit=1)
-        job = self.env['nodo.draw.job'].create(dict(
-            design_id=design.id, company_id=design.company_id.id, operation='preview', version=0,
-            edit_number=design.edit_number, payload=design._job_payload(design.settings, 'preview', 0),
-        ))
+        DrawDesign = self.env['nodo.draw.design']
+        design = DrawDesign.browse(DrawDesign.handoff_bom(dict(
+            source='AE-101', title='沐原单门基础柜', kind='single', quantity=1, lines=[], width=380, depth=210, height=300,
+        ))['design_id'])
+        job = design._create_sale_model_job()
         work = design.with_user(self.workbench_costing)
         draft = dict(mode='manual', manual=80, quote=1000)
-        parts = [dict(id=part, volume=500000) for _, identities in AE_PLATES.values() for part in identities]
-        status = {'state': 'done', 'run': 'run-' + 'b' * 32, 'files': {'mesh': 'mesh.json'}}
-
-        def model_file(path):
-            return status if path.name == 'status.json' else {'parts': parts}
-
-        with patch.object(type(job), '_info', return_value={'state': 'done', 'files': ['mesh']}), patch(
-                'odoo.addons.nodo_contract_draw.models.cost_trial.read_json', side_effect=model_file), patch.object(
+        parts = [dict(id=part, volume=500000) for part in AE_SINGLE_PARTS]
+        parts.extend([dict(id='hinge_top', thickness=1.5, volume=697),
+                      dict(id='stud_0', volume=1608)])
+        with self.labor_mesh(job, parts), patch.object(
                 type(work), '_cabinet_sheet_costs', return_value={'amount': 275.32, 'billable': 55.063}), patch.object(
                 type(work), '_quote_design_coating', return_value={'amount': 31.81}):
+            measurement = self.record_labor(job, self.workbench_costing, pricing_mode='batch', regular_total=200,
+                                            measured_quantity=2, max_quantity=2, exception_total=30)
             first = work.workbench_quote_summary(design.edit_number, job.id, draft, 1)
             self.assertIsNone(first['sale'])
             self.assertTrue(first['can_save'])
-            self.assertEqual(first['values']['labor']['amount'], 226.93)
+            self.assertEqual((first['values']['labor']['amount'], first['values']['labor']['line']), (100, 100))
+            self.assertEqual(len(first['values']['labor']['parts']), 7)
+            self.assertEqual(first['values']['labor']['net_weight'], 27.475)
+            self.assertEqual(first['values']['labor']['evidence']['id'], measurement.id)
             one = work.save_workbench_quote_version(
                 design.edit_number, job.id, draft, 1, first['fingerprint'], first['basis_fingerprint'],
             )
             second = work.workbench_quote_summary(design.edit_number, job.id, draft, 2)
+            self.assertEqual((second['values']['labor']['amount'], second['values']['labor']['line']), (100, 200))
             self.assertAlmostEqual(second['values']['line'], 2 * first['values']['unit'])
             two = work.save_workbench_quote_version(
                 design.edit_number, job.id, draft, 2, second['fingerprint'], second['basis_fingerprint'],
             )
             self.assertEqual((one['name'], two['name']), ('V01', 'V02'))
             self.assertEqual(work.workbench_quote_summary(design.edit_number, job.id)['current'], two)
-            self.assertEqual(work.read_workbench_quote_version(one['id'])['values'], first['values'])
+            unmatched = work.workbench_quote_summary(design.edit_number, job.id, draft, 3)
+            self.assertEqual(unmatched['values']['labor']['label'], '人工批量待核对')
+            hole = dict(id='H1', face='mount', type='circle', u=80, v=90, diameter=10)
+            design.write(dict(edit_number=2, settings=dict(design.settings, holes=[hole])))
+            revised = design._create_sale_model_job()
+            changed = work.workbench_quote_summary(design.edit_number, revised.id, draft, 1)
+            self.assertEqual(changed['values']['labor']['label'], '人工适用性待核对')
+            self.assertIsNone(changed['values']['labor']['amount'])
+            self.assertNotEqual(changed['values']['labor']['key'], first['values']['labor']['key'])
+            measurement.action_retire()
+            reopened = work.read_workbench_quote_version(one['id'])['values']
+            self.assertEqual(reopened, first['values'])
+            self.assertEqual(reopened['labor']['evidence']['exception_total'], 30)
         self.assertFalse(self.env['nodo.contract.cost.trial'].search_count([]))
+
+    def test_labor_estimate_and_reference_keep_sale_and_workbench_in_sync(self):
+        self.verified_local_rates()
+        sale = self.order()
+        line = self.save(sale)
+        sale.action_nodo_submit_costing()
+        cost = sale.with_user(self.costing)
+        fixed = dict(mode='manual', manual=80, quote=1000)
+        with self.cost_trial_mesh(line, register=False) as job:
+            pending = cost.preview_nodo_sales_quote_cost(line.id, fixed)
+            labor = pending['values']['labor']
+            self.assertEqual(labor['label'], '待录入实测人工')
+            self.assertIsNone(pending['values']['unit'])
+            reference = self.record_labor(job, self.costing, nature='reference', regular_unit=100)
+            self.save_local_input(cost, line)
+            with self.assertRaisesRegex(UserError, '人工含试算参考'):
+                cost.action_nodo_calculate()
+            with self.assertRaises(UserError):
+                reference.regular_unit = 1
+            with self.assertRaises(AccessError):
+                reference.with_user(self.seller).read(['unit_amount'])
+            with self.assertRaises(AccessError):
+                reference.with_user(self.approver).action_retire()
+            reference.action_retire()
+
+            draft = dict(fixed, labor_estimate=dict(amount=120, reason='按沐原设备同类板件加工记录估算',
+                                                   key=labor['key'], quantity=1))
+            with self.assertRaises(AccessError):
+                sale.with_user(self.approver).get_nodo_draw_assembly(line.id, draft)
+            work = job.design_id.with_user(self.workbench_costing)
+            estimate = work.workbench_quote_summary(job.edit_number, job.id, draft)
+            self.assertEqual(estimate['values'], cost.preview_nodo_sales_quote_cost(line.id, draft)['values'])
+            self.assertEqual(estimate['values']['labor']['kind'], 'estimate')
+            self.assertIsNone(cost.preview_nodo_sales_quote_cost(line.id, draft, 2)['values']['labor']['amount'])
+            saved = work.save_workbench_quote_version(job.edit_number, job.id, draft, None, estimate['fingerprint'],
+                                                      estimate['basis_fingerprint'])
+            self.assertEqual(cost.read_nodo_cost_trial(line.id, saved['id'])['values']['labor']['amount'], 120)
+            cost.action_nodo_calculate()
+            self.assertEqual(sale.nodo_quote_stage, 'costing')
+            self.assertEqual(sale.sudo().nodo_active_version_id.pricing_data[str(line.id)]['cost_snapshot']['trial']
+                             ['labor']['evidence']['source_note'], draft['labor_estimate']['reason'])
+            actual = self.record_labor(job, self.costing, regular_unit=112)
+            next_sale = self.order()
+            next_line = self.save(next_sale, quantity=2)
+            next_sale.action_nodo_submit_costing()
+            self.assertNotEqual(self.job(next_line), job)
+            next_trial = next_sale.with_user(self.costing).preview_nodo_sales_quote_cost(next_line.id, fixed)
+            reused = next_trial['values']['labor']
+            self.assertEqual((reused['amount'], reused['line'], reused['evidence']['id']), (112, 224, actual.id))
+
+    def test_legacy_labor_snapshot_remains_readable_for_existing_trial(self):
+        sale = self.order()
+        line = self.save(sale)
+        sale.action_nodo_submit_costing()
+        cost = sale.with_user(self.costing)
+        with self.cost_trial_mesh(line, register=False):
+            draft = dict(mode='manual', manual=80, quote=1000)
+            values = cost.get_nodo_draw_assembly(line.id, draft)['trial']['values']
+            values['labor'] = dict(base=20, rate=2, adjustment=1, amount=100, line=100, label='规则试算',
+                                   net_weight=40, parts=[], reference={'weight': 62.4})
+            version = self.env['nodo.contract.cost.trial'].create(dict(
+                line_id=line.id, number=1, payload=values, fingerprint=trial_fingerprint(values),
+            ))
+            with workflow_change():
+                line.sudo().write({'nodo_draw_cost_version_id': version.id})
+            self.assertEqual(cost.read_nodo_cost_trial(line.id, version.id)['values'], values)
+            self.assertEqual(cost.get_nodo_draw_assembly(line.id)['trial']['values']['labor'], values['labor'])
+            self.assertIsNone(cost.get_nodo_draw_assembly(line.id, draft)['trial']['values']['labor']['amount'])
+            with self.assertRaisesRegex(UserError, '重新核对人工'):
+                cost.action_nodo_calculate()
 
     def verified_local_rates(self):
         # Prices take their numeric values from the isolated fixtures above.
@@ -545,19 +1115,32 @@ class TestSaleAssembly(TransactionCase):
     def test_existing_calculate_accepts_ae_local_costs_and_freezes_approved_quote(self):
         self.verified_local_rates()
         sale = self.order()
-        line = self.save(sale, quantity=2)
+        drawing = self.drawing(sale)
+        drawing.write(dict(width_mm=1000, depth_mm=300, height_mm=801, quantity=2,
+                           ae_selection_data=dict(kind='double', reviewed=['height_mm', 'material', 'coating_type']),
+                           accessory_selection_data=dict(choices={'A3 资料盒': True, 'A4 资料盒': True},
+                               allocations=[dict(name='A3 资料盒', quantity=1), dict(name='A4 资料盒', quantity=2)])))
+        drawing.action_confirm_selection()
+        line = drawing.order_line_id
         cost = sale.with_user(self.costing)
         approval = sale.with_user(self.approver)
         sale.action_nodo_submit_costing()
         self.assertEqual(sale.document_tax_mode, 'tax_included')
-        with self.cost_trial_mesh(line):
+        with self.cost_trial_mesh(line) as job:
             with self.assertRaisesRegex(UserError, '保存成本试算'):
                 cost.action_nodo_calculate()
             first = self.save_local_input(cost, line)
+            detail = cost.get_nodo_quote_workbench_detail()
+            self.assertTrue(detail['can_calculate'])
+            self.assertEqual(detail['rows'][0]['mesh']['batch'], job.id)
+            component = next(item for item in detail['rows'][0]['cost_items'] if item['key'] == 'accessory')
+            self.assertEqual(component['amount'], 39.25)
             with self.assertRaises(AccessError):
                 sale.action_nodo_calculate()
             cost.action_nodo_calculate()
             old = cost.nodo_active_version_id
+            source = old.sudo().nodo_workbench_drawings[0]
+            self.assertEqual(old.sudo()._nodo_workbench_source(source['attachment_id']).raw.content, drawing.file_data.content)
             self.assertEqual(old.pricing_data[str(line.id)]['cost_version_id'], first['id'])
             self.assertEqual(line.price_total, 2000)
             self.assertEqual(old.customer_document['total'], 2000)
@@ -574,6 +1157,14 @@ class TestSaleAssembly(TransactionCase):
             self.assertFalse(cost.nodo_active_version_id)
             self.assertEqual(line.price_unit, 0)
             cost.action_nodo_calculate()
+            self.assertEqual(self.job(line), job)
+            old_view = cost.get_nodo_quote_workbench_detail(old.id)
+            self.assertEqual(old_view['version_price'], 2000)
+            self.assertEqual(old_view['rows'][0]['subtotal'], 2000)
+            self.assertTrue(old_view['rows'][0]['drawings'][0]['src'].endswith(f"/source/{source['attachment_id']}"))
+            self.assertTrue(old_view['rows'][0]['history_costs'])
+            self.assertFalse(old_view['can_calculate'])
+            self.assertFalse(sale.get_nodo_quote_workbench_detail(old.id)['rows'][0]['history_costs'])
             sale.action_nodo_submit_approval()
             self.book[0].price_per_unit = 18.25
             with self.assertRaisesRegex(UserError, '成本依据已变化'):
@@ -584,6 +1175,12 @@ class TestSaleAssembly(TransactionCase):
             self.assertEqual(sale._nodo_customer_document()['total'], 2040)
             self.assertEqual(old.customer_document['total'], 2000)
             self.assertFalse(old.with_user(self.seller).has_access('read'))
+            frozen = approval.preview_nodo_sales_quote_cost(line.id)
+            self.assertFalse(frozen['can_preview'])
+            self.assertEqual(frozen['frozen'], approval.nodo_active_version_id.name)
+            self.assertEqual(frozen['values']['unit'],
+                             approval.nodo_active_version_id.pricing_data[str(line.id)]['cost_snapshot']['trial']['unit'])
+            self.assertEqual(approval.get_nodo_sales_quote_cost_lines()['formal']['included'], 2040)
 
     def test_existing_calculate_blocks_provisional_costs_even_after_save(self):
         sale = self.order()

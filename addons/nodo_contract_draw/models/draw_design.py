@@ -24,6 +24,28 @@ class DrawDesign(models.Model):
             ('company_id', '=', self.company_id.id),
         ], order='id desc', limit=1)
 
+    def _create_sale_model_job(self):
+        self.ensure_one()
+        job = self.env['nodo.draw.job'].create(dict(
+            design_id=self.id, company_id=self.company_id.id, operation='preview', edit_number=self.edit_number,
+            version=0, payload=self._job_payload(self.settings, 'preview', 0),
+        ))
+        self.env.ref('nodo_draw.cron_dispatch')._trigger()
+        return job
+
+    def _prepare_sale_sheet_usage(self, job):
+        self.ensure_one()
+        if self._current_sale_usage(job):
+            return
+        info = job._info()
+        if info.get('state') == 'done' and not info.get('issues') and 'mesh' in info.get('files', ()):
+            try:
+                with self.env.cr.savepoint():
+                    self._request_sale_sheet_usage()
+            except UserError:
+                # The current batch can still be previewed. The explicit measurement action exposes its error.
+                return
+
     def _request_sale_sheet_usage(self):
         self.ensure_one()
         model = self._sale_model_job()
@@ -79,9 +101,9 @@ class DrawDesign(models.Model):
                     pieces=snapshot['pieces'], rows=snapshot['rows'],
                     trial_count=prices['trial'], review_count=review)
 
-    def _sale_cost_report(self, model, info, accessories, accessory_amount, accessory_missing):
+    def _sale_cost_report(self, model, info, accessories, accessory_amount, accessory_missing, auxiliary_items=()):
         sheet = self._sale_sheet_costs(model, info)
-        auxiliary = self._cabinet_auxiliary_costs(standard_only=True)
+        auxiliary = self._cabinet_auxiliary_costs(standard_only=True, selection=auxiliary_items)
         accessory_label = ''
         if accessory_missing:
             accessory_label = f'{accessory_missing} 项待补价'
@@ -93,14 +115,14 @@ class DrawDesign(models.Model):
         coating = self._sale_coating_costs(model)
         return self._cabinet_cost_rollup(sheet, auxiliary, accessory, coating, accessory_missing)
 
-    def _cabinet_auxiliary_costs(self, *, standard_only):
-        result = self._auxiliary_calculation(None, {'items': [], 'lock': None} if standard_only else None)
+    def _cabinet_auxiliary_costs(self, *, standard_only, selection=()):
+        result = self._auxiliary_calculation(None, {'items': list(selection), 'lock': None} if standard_only else None)
         labels = list(result['issues'])
         if result['missing']:
             labels.append(f"{result['missing']} 项待补价或核对")
         if result['reference_count']:
             labels.append('含参考价')
-        rows = result['standard'] if standard_only else result['standard'] + result['optional']
+        rows = result['standard'] if standard_only and not selection else result['standard'] + result['optional']
         return dict(amount=result['total'], label=' · '.join(labels), rows=rows,
                     reference_count=result['reference_count'])
 
@@ -215,3 +237,26 @@ class DrawDesign(models.Model):
         result = super().workspace()
         result['sale_assembly_preview'] = self.sale_assembly_preview
         return result
+
+
+class DrawJob(models.Model):
+    _inherit = 'nodo.draw.job'
+
+    def _dispatch(self):
+        jobs = super()._dispatch()
+        previews = jobs.sudo().filtered(
+            lambda job: job.final_state == 'done' and job.operation == 'preview' and job.design_id.sale_assembly_preview
+                       and not job.preview_user_id,
+        )
+        if not previews:
+            return jobs
+        lines = self.env['sale.order.line'].sudo().search([
+            ('nodo_draw_design_id', 'in', previews.design_id.ids),
+            ('order_id.nodo_quote_stage', '=', 'costing'), ('order_id.nodo_customer_feedback', '!=', 'lost'),
+            ('order_id.state', '!=', 'cancel'),
+        ])
+        for design in lines.nodo_draw_design_id:
+            job = design._sale_model_job()
+            if job in previews:
+                design._prepare_sale_sheet_usage(job)
+        return jobs

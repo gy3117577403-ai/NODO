@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_quote_cost_sheet_form" model="ir.ui.view">
+        <field name="name">sale.order.form.nodo.cost.sheet</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="nodo_contract.nodo_sale_form_open_quote"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='nodo_costs']/group[1]" position="before">
+                <widget name="nodo_sale_quote_cost"/>
+            </xpath>
+            <xpath expr="//page[@name='nodo_costs']" position="inside">
+                <details name="nodo_original_price_params" class="o_nodo_quote_cost_records">
+                    <summary>原计价参数</summary>
+                </details>
+                <details name="nodo_formal_quote_versions" class="o_nodo_quote_cost_records" invisible="not nodo_quote_versions">
+                    <summary>报价版本</summary>
+                </details>
+            </xpath>
+            <xpath expr="//details[@name='nodo_original_price_params']" position="inside">
+                <xpath expr="//page[@name='nodo_costs']/group[1]" position="move"/>
+                <xpath expr="//page[@name='nodo_costs']/field[@name='nodo_cost_line_ids']" position="move"/>
+            </xpath>
+            <xpath expr="//details[@name='nodo_formal_quote_versions']" position="inside">
+                <xpath expr="//page[@name='nodo_costs']/field[@name='nodo_quote_versions']" position="move"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

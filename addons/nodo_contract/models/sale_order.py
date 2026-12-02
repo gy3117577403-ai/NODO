@@ -21,7 +21,7 @@ STAGES = [
 ]
 COST_FIELDS = set(SETTINGS.values()) | {'nodo_cost_line_ids'}
 HEADER_FIELDS = {
-    'partner_id', 'partner_invoice_id', 'partner_shipping_id', 'client_order_ref',
+    'partner_id', 'nodo_quote_contact_id', 'partner_invoice_id', 'partner_shipping_id', 'client_order_ref',
     'commitment_date', 'validity_date', 'date_order', 'pricelist_id',
     'currency_id', 'payment_term_id', 'note', 'fiscal_position_id', 'document_tax_mode',
     'order_line', 'nodo_selection_ids', 'nodo_drawing_ids', 'team_id', 'warehouse_id', 'picking_policy',
@@ -62,8 +62,9 @@ class SaleOrder(models.Model):
             for field in arch.xpath(".//field[@name='extra_total_fields']"):
                 field.getparent().remove(field)
         if not can_read_invoices:
-            for button in arch.xpath(".//button[@name='action_view_invoice']"):
-                button.getparent().remove(button)
+            # The accounting journal's readonly expression also uses the invoice counter.
+            for node in arch.xpath(".//button[@name='action_view_invoice'] | .//field[@name='journal_id']"):
+                node.getparent().remove(node)
         if not can_read_templates:
             for field in arch.xpath(".//field[@name='sale_order_template_id']"):
                 field.getparent().remove(field)
@@ -71,6 +72,14 @@ class SaleOrder(models.Model):
 
     nodo_contract = fields.Boolean(string='单柜报价', index=True, copy=False, default=lambda self: self._nodo_default_contract())
     nodo_quote_stage = fields.Selection(STAGES, string='报价阶段', default='selection', index=True, copy=False, readonly=True)
+    nodo_customer_entity_id = fields.Many2one(related='partner_id.commercial_partner_id')
+    nodo_quote_contact_id = fields.Many2one(
+        'res.partner', string='报价联系人', check_company=True, copy=False, precompute=True,
+        compute='_compute_nodo_quote_contact', store=True, readonly=False,
+    )
+    nodo_quote_contact_phone = fields.Char(related='nodo_quote_contact_id.phone', compute_sudo=False)
+    nodo_quote_customer_prompt = fields.Char(compute='_compute_nodo_quote_customer_prompt')
+    nodo_quote_frozen_customer = fields.Text(string='版本客户资料', compute='_compute_nodo_quote_frozen_customer')
     nodo_selection_ids = fields.One2many('sale.order.line', 'order_id', string='单柜选型', copy=False)
     nodo_cost_line_ids = fields.One2many('sale.order.line', 'order_id', string='报价参数', groups=COST_GROUPS, copy=False)
     nodo_drawing_ids = fields.Many2many(
@@ -85,6 +94,7 @@ class SaleOrder(models.Model):
     nodo_version_number = fields.Integer(string='报价版本', copy=False, readonly=True)
     nodo_quote_ready = fields.Boolean(string='已核算', compute='_compute_nodo_quote_ready')
     nodo_can_edit_selection = fields.Boolean(compute='_compute_nodo_editable')
+    nodo_can_open_opportunity = fields.Boolean(compute='_compute_nodo_can_open_opportunity')
     nodo_can_edit_costs = fields.Boolean(compute='_compute_nodo_editable')
     nodo_can_record_acceptance = fields.Boolean(compute='_compute_nodo_editable')
     nodo_acceptance_note = fields.Text(string='客户确认凭据', copy=False)
@@ -145,6 +155,104 @@ class SaleOrder(models.Model):
     def _nodo_default_contract(self):
         return bool(self.env.context.get('nodo_quote_entry') and has_role(self.env, SALES))
 
+    @api.depends('nodo_contract', 'opportunity_id')
+    @api.depends_context('uid', 'company')
+    def _compute_nodo_can_open_opportunity(self):
+        for order in self:
+            order.nodo_can_open_opportunity = bool(
+                order.nodo_contract and order.opportunity_id and order.opportunity_id.has_access('read')
+            )
+
+    def action_nodo_open_opportunity(self):
+        self.ensure_one()
+        self.check_access('read')
+        lead = self.opportunity_id
+        if not self.nodo_contract or not lead:
+            raise UserError('这笔报价暂无关联商机。')
+        lead.check_access('read')
+        return {
+            'type': 'ir.actions.act_window', 'name': '来源商机', 'res_model': 'crm.lead',
+            'res_id': lead.id, 'views': [(self.env.ref('crm.crm_lead_view_form').id, 'form')], 'target': 'current',
+        }
+
+    @api.depends('partner_id')
+    def _compute_user_id(self):
+        super()._compute_user_id()
+        for order in self.filtered(lambda row: row.nodo_contract and not row._origin.id):
+            order.user_id = self.env.user
+
+    @api.depends('partner_id', 'nodo_contract')
+    def _compute_nodo_quote_contact(self):
+        for order in self:
+            order.nodo_quote_contact_id = False
+            if order.partner_id and order.nodo_contract and order.nodo_quote_stage in (False, 'selection'):
+                contacts = order.partner_id._nodo_detail_candidates('contact')
+                order.nodo_quote_contact_id = order.partner_id._nodo_default_detail('contact', contacts)
+
+    @api.depends('partner_id')
+    def _compute_partner_invoice_id(self):
+        super()._compute_partner_invoice_id()
+        for order in self.filtered(lambda row: row.nodo_contract and row.partner_id):
+            addresses = order.partner_id._nodo_detail_candidates('invoice')
+            default = order.partner_id._nodo_default_detail('invoice', addresses)
+            order.partner_invoice_id = default or order.partner_id
+
+    @api.depends('partner_id')
+    def _compute_partner_shipping_id(self):
+        super()._compute_partner_shipping_id()
+        for order in self.filtered(lambda row: row.nodo_contract and row.partner_id):
+            addresses = order.partner_id._nodo_detail_candidates('delivery')
+            default = order.partner_id._nodo_default_detail('delivery', addresses)
+            order.partner_shipping_id = default or order.partner_id
+
+    @api.depends('partner_id', 'nodo_quote_contact_id', 'partner_invoice_id', 'partner_shipping_id', 'nodo_quote_stage')
+    def _compute_nodo_quote_customer_prompt(self):
+        for order in self:
+            order.nodo_quote_customer_prompt = False
+            if order.nodo_contract and order.partner_id and order.nodo_quote_stage == 'selection':
+                to_select = []
+                for kind, selected, label in (
+                    ('contact', order.nodo_quote_contact_id, '报价联系人'),
+                    ('invoice', order.partner_invoice_id, '开票地址'),
+                    ('delivery', order.partner_shipping_id, '送货地址'),
+                ):
+                    candidates = order.partner_id._nodo_detail_candidates(kind)
+                    if len(candidates) > 1 and selected not in candidates:
+                        to_select.append(label)
+                if to_select:
+                    order.nodo_quote_customer_prompt = '请确认本单的' + '、'.join(to_select) + '。'
+
+    @api.depends('nodo_quote_stage', 'nodo_active_version_id')
+    def _compute_nodo_quote_frozen_customer(self):
+        for order in self:
+            order.nodo_quote_frozen_customer = False
+            if order.nodo_quote_stage in OUTPUT_STAGES:
+                document = order.sudo().nodo_active_version_id.customer_document or {}
+                details = document.get('customer_details')
+                if details:
+                    contact = ' · '.join(filter(None, (details['contact'], details['phone'])))
+                    order.nodo_quote_frozen_customer = '\n'.join(
+                        f'{label}　{value}' for label, value in (
+                            ('客户', document.get('buyer')), ('报价联系人', contact),
+                            ('开票地址', details['invoice']), ('送货地址', details['delivery']),
+                        ) if value
+                    )
+
+    @api.constrains('partner_id', 'nodo_quote_contact_id')
+    def _check_nodo_quote_contact_customer(self):
+        for order in self.filtered('nodo_contract'):
+            if not order.partner_id.active:
+                raise ValidationError('已归档的客户不能用于新报价。')
+            if order.nodo_quote_contact_id and order.nodo_quote_contact_id not in order.partner_id._nodo_detail_candidates('contact'):
+                raise ValidationError('报价联系人必须是所选客户的有效联系人。')
+
+    @api.constrains('partner_id', 'partner_invoice_id', 'partner_shipping_id')
+    def _check_nodo_quote_address_customer(self):
+        for order in self.filtered('nodo_contract'):
+            addresses = order.partner_invoice_id | order.partner_shipping_id
+            if addresses.filtered(lambda address: address.commercial_partner_id != order.partner_id.commercial_partner_id):
+                raise ValidationError('报价地址必须属于所选客户。')
+
     @api.model
     def default_get(self, field_names):
         managed = self.env.context.get('default_nodo_contract', self._nodo_default_contract())
@@ -162,7 +270,7 @@ class SaleOrder(models.Model):
         if not any(vals.get('nodo_contract', default_contract) for vals in vals_list):
             return super().create(vals_list)
         require_role(self.env, SALES)
-        allowed = HEADER_FIELDS | {'nodo_contract', 'user_id', 'company_id'}
+        allowed = HEADER_FIELDS | {'nodo_contract', 'user_id', 'company_id', 'opportunity_id'}
         portal_defaults = {'require_signature', 'prepayment_percent', 'prepayment_amount'}
         records = self.browse()
         clean = self.with_context({k: v for k, v in self.env.context.items() if not k.startswith('default_')})
@@ -175,11 +283,22 @@ class SaleOrder(models.Model):
             if any(value for name, value in vals.items() if name not in allowed | portal_defaults):
                 raise AccessError('新建报价只能保存选型草稿。')
             vals = {name: value for name, value in vals.items() if name in allowed}
-            company = vals.get('company_id') or clean.env.company.id
+            company = vals.get('company_id') or self.env.context.get('default_company_id') or clean.env.company.id
             if company not in self.env.companies.ids or (vals.get('user_id') and vals['user_id'] != self.env.uid):
                 raise AccessError('只能在有权操作的公司创建本人的报价。')
             prepared = {**vals, 'nodo_contract': True, 'state': 'draft', 'user_id': self.env.uid,
                         'company_id': company, 'require_signature': False, 'prepayment_percent': 0}
+            opportunity_id = vals.get('opportunity_id') or self.env.context.get('default_opportunity_id')
+            if opportunity_id:
+                lead = self.env['crm.lead'].browse(opportunity_id).exists()
+                if not lead:
+                    raise UserError('来源商机已不可用，请重新打开商机。')
+                lead.check_access('read')
+                if lead.type != 'opportunity' or not lead.active:
+                    raise ValidationError('请从有效商机发起报价。')
+                if lead.company_id and lead.company_id.id != company:
+                    raise ValidationError('来源商机必须属于当前报价公司。')
+                prepared['opportunity_id'] = lead.id
             if 'quotation_document_ids' in self._fields:
                 prepared['quotation_document_ids'] = []
             records += super(SaleOrder, clean).create(prepared).with_env(self.env)
@@ -344,6 +463,12 @@ class SaleOrder(models.Model):
             'delivery': fields.Datetime.context_timestamp(self, order.commitment_date).strftime('%Y-%m-%d') if order.commitment_date else '',
             'currency': 'CNY', 'tax_included': tax_included,
             'payment_terms': order.payment_term_id.name or '',
+            'customer_details': {
+                'contact': order.nodo_quote_contact_id.name or '',
+                'phone': order.nodo_quote_contact_phone or '',
+                'invoice': order.partner_invoice_id.contact_address_inline or '',
+                'delivery': order.partner_shipping_id.contact_address_inline or '',
+            },
             'lines': lines, 'total': total,
         }
 
@@ -460,10 +585,14 @@ class SaleOrder(models.Model):
         self._nodo_lock()
         self._nodo_check_stage(('approved',), SALES)
         version = self._nodo_current_version(approved=True)
+        self._nodo_archive_before_send(version)
         version.write({'sent_by': self.env.uid, 'sent_at': fields.Datetime.now()})
         self._nodo_write({'nodo_quote_stage': 'sent', 'state': 'sent'})
         self._nodo_log_quote_event('send', version, occurred_at=version.sent_at)
         return True
+
+    def _nodo_archive_before_send(self, version):
+        """Freeze any ready files under the same order lock as the issued revision."""
 
     def action_nodo_accept(self):
         self.ensure_one()

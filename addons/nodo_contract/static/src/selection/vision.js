@@ -1,4 +1,5 @@
 import { proxy } from "@odoo/owl";
+import { visionFields } from "./drawing_results";
 
 export class DrawingVisionSession {
     constructor(assist) {
@@ -16,14 +17,31 @@ export class DrawingVisionSession {
     }
 
     get progress() {
+        if (this.state.saving === "submitting") return "正在提交识图";
+        if (!this.active) return "";
         if (this.state.review?.state === "queued") return "识图排队中";
         if (this.state.review?.stage === "reread") return "局部复读中";
-        if (this.state.review?.stage === "overview") return "读取其余项";
-        return this.active ? "整页识图中" : "";
+        if (this.state.review?.stage === "details") return "补读材质与外观";
+        if (this.state.review?.stage === "overview") return "读取图纸标注";
+        return "OpenAI 识图中";
+    }
+
+    get feedback() {
+        const review = this.state.review;
+        if (this.progress) return "";
+        return this.state.error || review?.error || review?.notice ||
+            (this.assist.editable && review?.page_enabled && review.configuration_message) ||
+            (review?.state === "ready" ? "识图完成，可点字段名核对原图。" : "");
     }
 
     get runs() {
-        return [...(this.state.review?.runs || [])].reverse();
+        return [...(this.state.review?.runs || [])].reverse().map((run) => ({ ...run,
+            items: run.items.filter((item) => visionFields.has(item.field) && item.field !== "base_height_mm") }));
+    }
+
+    get hasBaseEvidence() {
+        return (this.state.review?.runs || []).some((run) => run.items.some((item) =>
+            item.field === "base_height_mm" && item.status === "explicit"));
     }
 
     get itemCount() {
@@ -51,7 +69,7 @@ export class DrawingVisionSession {
     }
 
     get canSend() {
-        return this.assist.editable && this.state.review?.configured && this.assist.canView &&
+        return this.assist.editable && this.state.review?.page_enabled && this.state.review.configured && this.assist.canView &&
             !this.state.loading && !this.active && !this.state.saving
             && !this.assist.state.busy;
     }
@@ -87,16 +105,20 @@ export class DrawingVisionSession {
     }
 
     async send() {
+        if (!this.canSend) return;
         const preview = this.previewPage?.();
-        if (!preview || !this.canSend) return;
+        if (!preview) {
+            this.state.error = "原图还在加载，打开图纸页后再点识图。";
+            return;
+        }
         this.assist.cancelTool();
         const revision = this.revision;
         const source = this.state.review.source;
-        this.state.saving = true;
+        this.state.saving = "submitting";
         this.state.error = "";
         try {
             const review = await this.orm.call("nodo.contract.drawing", "queue_drawing_vision_page",
-                [[this.record.resId], source, preview.page, preview.rotation]);
+                [[this.record.resId], source, preview.page, preview.rotation, true]);
             if (revision === this.revision) {
                 this.state.review = review;
                 this.assist.choosePane("results");
@@ -151,7 +173,7 @@ export class DrawingVisionSession {
                 throw new Error("请先补齐当前选型中的必填项。");
             }
             this.state.review = await this.orm.call("nodo.contract.drawing", "review_drawing_vision",
-                [[this.record.resId], run.id, item.id, choice, this.current(item)]);
+                [[this.record.resId], run.id, item.id, choice, this.current(item), true]);
             if (choice !== "keep") await this.record.load();
         } catch (error) {
             this.state.error = error.data?.message || error.message || "未能保存本次复核，请重试。";

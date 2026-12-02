@@ -207,11 +207,12 @@
                                 t-on-click="this.savePlan">保存喷涂方案</button>
                         </t>
                         <t t-else="">
-                            <button type="button" t-att-class="data.report.total==null || data.stale?'nd-coating-primary':''" t-on-click="this.startEditing">设置喷涂</button>
+                            <button type="button" t-att-class="data.report.total==null || data.stale?'nd-coating-primary':''"
+                                t-att-disabled="this.saving()" t-on-click="this.startEditing">设置喷涂</button>
                             <button type="button" t-att-class="data.report.total!=null &amp;&amp; !data.stale?'nd-coating-primary':''"
-                                t-att-disabled="data.stale || data.report.total==null || this.result().loading || this.saving()"
+                                t-att-disabled="!this.canSaveVersion()" t-att-aria-busy="this.saving()?'true':'false'"
                                 t-att-title="data.stale?'请保存当前模型的方案':data.report.total==null?'请先补齐喷涂范围和色价':''"
-                                t-on-click="this.saveVersion">保存核算版本</button>
+                                t-on-click="this.saveVersion" t-out="this.saving()?'正在保存':'保存核算版本'"/>
                         </t>
                     </div>
                 </footer>

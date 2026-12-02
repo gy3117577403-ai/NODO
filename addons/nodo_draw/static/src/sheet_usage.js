@@ -8,7 +8,7 @@ export class SheetUsage extends Component {
     static template = "nodo_draw.SheetUsage";
     static components = {DrawingViewport};
     props = useProps({designId: t.number(), edit: t.number(), meshId: t.number(), selected: t.array(t.string()), select: t.function(),
-        onPrices: t.function().optional(), visible: t.boolean().optional(true)});
+        onPrices: t.function().optional(), visible: t.boolean().optional(true), quoteReviewed: t.boolean().optional(false)});
     usage = signal(null);
     error = signal("");
     originalKey = signal("");

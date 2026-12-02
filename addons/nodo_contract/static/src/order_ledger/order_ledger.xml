@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="nodo_contract.OrderLedger">
+        <main class="o_action o_nodo_order_ledger" t-att-class="this.props.className" t-ref="this.root" aria-label="销售订单台账">
+            <div class="o_content o_nodo_ol-scroll">
+                <div class="o_nodo_ol-inner">
+                    <header class="o_nodo_ol-head">
+                        <h1>订单台账</h1>
+                        <div class="o_nodo_ol-tools">
+                            <form class="o_nodo_ol-search" role="search" t-on-submit.prevent="this.search">
+                                <i class="fa fa-search" aria-hidden="true"/>
+                                <input type="search" aria-label="搜索销售订单" placeholder="订单号、客户、合同号或柜型" maxlength="80"
+                                       t-att-value="this.state.input" t-on-input="event => this.state.input = event.target.value"/>
+                                <button t-if="this.state.input || this.filters.query" type="button" aria-label="清除搜索" t-on-click="this.clearSearch">
+                                    <i class="fa fa-times" aria-hidden="true"/>
+                                </button>
+                                <button type="submit">搜索</button>
+                            </form>
+                            <select t-if="this.board?.can_team" class="o_nodo_ol-select" aria-label="订单范围"
+                                    t-att-value="this.filters.scope" t-on-change="event => this.switchScope(event.target.value)">
+                                <option value="mine" t-att-selected="this.filters.scope === 'mine'">我的订单</option>
+                                <option value="team" t-att-selected="this.filters.scope === 'team'">团队订单</option>
+                            </select>
+                            <button t-if="this.board?.can_create" type="button" class="btn btn-primary o_nodo_ol-create"
+                                    t-att-disabled="this.state.opening" t-on-click="this.newQuote"><i class="fa fa-plus" aria-hidden="true"/> 新建报价</button>
+                        </div>
+                    </header>
+
+                    <t t-if="this.board">
+                        <div class="o_nodo_ol-controls">
+                            <nav class="o_nodo_ol-quick" aria-label="订单快捷筛选">
+                                <button t-foreach="this.board.categories" t-as="item" t-key="item.key" type="button"
+                                        t-att-data-tone="item.tone" t-att-aria-pressed="this.filters.stage === item.key ? 'true' : 'false'"
+                                        t-att-title="item.key === 'risk' ? '交期未登记，或技术交接未完成且承诺日在未来 7 天内或已过' : undefined"
+                                        t-on-click="() => this.switchStage(item.key)">
+                                    <span t-esc="item.label"/> <b t-esc="item.count"/>
+                                </button>
+                            </nav>
+                            <div class="o_nodo_ol-metric" aria-label="当前筛选汇总">
+                                <div><span>确认订单</span><strong><t t-esc="this.board.total"/> <small>笔</small></strong></div>
+                                <div><span>确认订单含税额</span>
+                                    <strong t-if="!this.board.amounts.length">—</strong>
+                                    <strong t-foreach="this.board.amounts" t-as="total" t-key="total.currency" class="o_nodo_ol-money"
+                                            t-esc="this.formatSalesAmount(total.amount, total.currency)"/>
+                                </div>
+                            </div>
+                        </div>
+
+                        <section class="o_nodo_ol-list" aria-label="确认订单清单" t-att-aria-busy="this.state.loading ? 'true' : 'false'">
+                            <div class="o_nodo_ol-listbar">
+                                <div class="o_nodo_ol-filter-tools">
+                                    <button type="button" class="o_nodo_ol-filter-toggle" t-att-aria-expanded="this.state.more ? 'true' : 'false'"
+                                            t-att-aria-controls="this.state.more ? 'nodo_order_ledger_filters' : undefined" t-on-click="this.toggleFilters">
+                                        <i class="fa fa-sliders" aria-hidden="true"/> 更多筛选
+                                    </button>
+                                    <button t-foreach="this.activeFilters" t-as="filter" t-key="filter.key" type="button" class="o_nodo_ol-filter-chip"
+                                            t-att-aria-label="'移除筛选 ' + filter.label" t-on-click="() => this.removeFilter(filter.key)">
+                                        <t t-esc="filter.label"/> <i class="fa fa-times" aria-hidden="true"/>
+                                    </button>
+                                </div>
+                                <label class="o_nodo_ol-columns"><span>显示字段</span>
+                                    <select class="o_nodo_ol-select" aria-label="表格视图" t-att-value="this.filters.columns" t-on-change="this.changeColumns">
+                                        <option t-foreach="this.columnTabs" t-as="view" t-key="view.key" t-att-value="view.key"
+                                                t-att-selected="this.filters.columns === view.key" t-esc="view.label"/>
+                                        <option value="standard">原订单列表</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <form t-if="this.state.more" id="nodo_order_ledger_filters" class="o_nodo_ol-extra" t-on-submit.prevent="this.applyExtraFilters">
+                                <label><span>客户</span>
+                                    <select aria-label="筛选客户" class="o_nodo_ol-select" t-att-value="this.extra.customer"
+                                            t-on-change="event => this.setExtraId('customer', event.target.value)">
+                                        <option value="0" t-att-selected="!this.extra.customer">全部客户</option>
+                                        <option t-foreach="this.board.customers" t-as="item" t-key="item.id" t-att-value="item.id"
+                                                t-att-selected="this.extra.customer === item.id" t-esc="item.name + (item.ref ? ' · ' + item.ref : '')"/>
+                                    </select>
+                                </label>
+                                <label><span>销售负责人</span>
+                                    <select aria-label="筛选销售负责人" class="o_nodo_ol-select" t-att-value="this.extra.owner"
+                                            t-on-change="event => this.setExtraId('owner', event.target.value)">
+                                        <option value="0" t-att-selected="!this.extra.owner">全部负责人</option>
+                                        <option t-foreach="this.board.owners" t-as="item" t-key="item.id" t-att-value="item.id"
+                                                t-att-selected="this.extra.owner === item.id" t-esc="item.name"/>
+                                    </select>
+                                </label>
+                                <label><span>确认日期起</span>
+                                    <input type="date" aria-label="确认日期起" class="o_nodo_ol-select" t-att-value="this.extra.dateFrom"
+                                           t-on-input="event => this.extra.dateFrom = event.target.value" t-att-max="this.extra.dateTo || undefined"/>
+                                </label>
+                                <label><span>确认日期止</span>
+                                    <input type="date" aria-label="确认日期止" class="o_nodo_ol-select" t-att-value="this.extra.dateTo"
+                                           t-on-input="event => this.extra.dateTo = event.target.value" t-att-min="this.extra.dateFrom || undefined"/>
+                                </label>
+                                <button type="submit" class="btn btn-primary">应用筛选</button>
+                            </form>
+                            <div t-if="this.state.error" class="o_nodo_ol-empty" role="alert">
+                                <span t-esc="this.state.error"/> <button type="button" class="btn btn-outline-primary btn-sm" t-on-click="this.load">重试</button>
+                            </div>
+                            <div t-elif="this.state.loading" class="o_nodo_ol-empty" role="status">正在读取订单…</div>
+                            <div t-elif="!this.board.rows.length" class="o_nodo_ol-empty" role="status">当前筛选暂无订单</div>
+                            <t t-else="" t-call="nodo_contract.OrderLedgerTable"/>
+                            <footer t-if="this.pages &gt; 1 &amp;&amp; !this.state.error" class="o_nodo_ol-pager">
+                                <span>第 <t t-esc="this.board.page + 1"/> / <t t-esc="this.pages"/> 页</span>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="this.board.page === 0 || this.state.loading"
+                                        t-on-click="() => this.choose({ page: this.board.page - 1 })">上一页</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="this.board.page + 1 &gt;= this.pages || this.state.loading"
+                                        t-on-click="() => this.choose({ page: this.board.page + 1 })">下一页</button>
+                            </footer>
+                        </section>
+                    </t>
+                    <div t-elif="this.state.error" class="o_nodo_ol-empty" role="alert">
+                        <span t-esc="this.state.error"/> <button type="button" class="btn btn-outline-primary btn-sm" t-on-click="this.load">重试</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerTable">
+        <t t-set="columns" t-value="this.filters.columns"/>
+        <table class="o_nodo_ol-table" aria-label="订单台账">
+            <thead><tr>
+                <th scope="col" class="o_nodo_ol-order-col">订单号</th><th scope="col" class="o_nodo_ol-customer-col">客户</th>
+                <th scope="col" class="o_nodo_ol-stage-col">当前进度</th><th scope="col" class="o_nodo_ol-date-col">承诺交期</th>
+                <th t-if="columns === 'summary'" scope="col" class="o_nodo_ol-primary-col o_nodo_ol-number">含税金额</th>
+                <th t-elif="columns === 'delivery'" scope="col" class="o_nodo_ol-primary-col">待交接明细</th>
+                <th t-else="" scope="col" class="o_nodo_ol-primary-col">合同编号</th>
+                <th scope="col" class="o_nodo_ol-secondary-col" t-esc="columns === 'summary' ? '销售负责人' : columns === 'delivery' ? '确认日期' : '开票状态'"/>
+                <th scope="col" class="o_nodo_ol-action-col">操作</th>
+            </tr></thead>
+            <tbody>
+                <tr t-foreach="this.board.rows" t-as="row" t-key="row.id" t-att-data-order="row.number" t-att-data-attention="row.attention ? 'true' : undefined">
+                    <th scope="row">
+                        <button type="button" class="o_nodo_ol-order-link" t-on-click="event => this.openDetails(row, event)" t-esc="row.number"/>
+                        <span t-if="row.version" class="o_nodo_ol-version" t-esc="row.version"/>
+                    </th>
+                    <td><strong class="o_nodo_ol-customer" t-esc="row.customer"/><small t-if="row.ref" class="o_nodo_ol-muted" t-esc="row.ref"/></td>
+                    <td>
+                        <span class="o_nodo_ol-badge" t-att-data-tone="row.status_tone" t-esc="row.status"/>
+                        <small t-if="row.attention &amp;&amp; row.subnote" class="o_nodo_ol-muted o_nodo_ol-reason" t-att-title="row.subnote" t-esc="row.subnote"/>
+                    </td>
+                    <td><time t-if="row.commitment" t-att-datetime="row.commitment" t-esc="row.commitment"/>
+                        <span t-if="row.deadline" class="o_nodo_ol-badge o_nodo_ol-deadline" t-att-data-tone="row.deadline_tone" t-esc="row.deadline"/>
+                    </td>
+                    <td t-if="columns === 'summary'" class="o_nodo_ol-primary-col o_nodo_ol-number"><strong class="o_nodo_ol-money" t-esc="this.formatSalesAmount(row.amount, row.currency)"/></td>
+                    <td t-elif="columns === 'delivery'" class="o_nodo_ol-primary-col" t-esc="row.stage ? row.pending + ' 项' : '—'"/>
+                    <td t-else="" class="o_nodo_ol-primary-col o_nodo_ol-contract" t-esc="row.agreement || '—'"/>
+                    <td class="o_nodo_ol-secondary-col">
+                        <span t-if="columns === 'billing'" class="o_nodo_ol-badge" t-att-data-tone="row.invoice_tone" t-esc="row.invoice"/>
+                        <span t-else="" class="o_nodo_ol-muted" t-esc="(columns === 'delivery' ? row.confirmation : row.owner) || '—'"/>
+                    </td>
+                    <td class="o_nodo_ol-action-col">
+                        <button type="button" class="o_nodo_ol-row-action" t-att-data-tone="row.attention ? 'pending' : undefined"
+                                t-on-click="event => this.openDetails(row, event)"><t t-esc="row.action"/> <i class="fa fa-angle-right" aria-hidden="true"/></button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerDetail">
+        <Dialog title="this.title" size="'xl'" contentClass="'o_nodo_archive_document o_nodo_order_dialog'">
+            <t t-if="this.archiveView.kind === 'summary'" t-call="nodo_contract.OrderLedgerDetailSummary"/>
+            <t t-elif="this.archiveView.kind === 'source'" t-call="nodo_contract.CustomerArchiveSource"/>
+            <t t-elif="this.archiveView.kind === 'version'" t-call="nodo_contract.OrderLedgerArchiveVersion"/>
+            <t t-else="" t-call="nodo_contract.CustomerArchiveHistory"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-outline-secondary" t-on-click="this.props.close">关闭</button>
+                <t t-if="this.archiveView.kind === 'summary'">
+                    <button type="button" class="btn btn-outline-primary" t-on-click="() => this.openSource()">查看原单</button>
+                    <button t-if="this.row.pending" type="button" class="btn btn-primary" t-on-click="() => this.proceed('handoff')">打开交接单</button>
+                </t>
+                <button t-elif="this.archiveView.kind === 'source' &amp;&amp; !this.archiveView.agreement" type="button"
+                        class="btn btn-outline-primary" t-on-click="() => this.proceed('order')">打开订单表单</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerDetailSummary">
+        <t t-set="row" t-value="this.row"/><t t-set="info" t-value="this.info()"/>
+        <div class="o_nodo_od-summary">
+            <section class="o_nodo_od-head" aria-label="订单概要">
+                <div class="o_nodo_od-identity">
+                    <h2 t-esc="row.customer"/>
+                    <span class="o_nodo_ol-muted" t-if="row.ref || row.version" t-esc="[row.ref, row.version].filter(value => value).join(' · ')"/>
+                </div>
+                <dl>
+                    <div><dt>当前进度</dt><dd><span class="o_nodo_ol-badge" t-att-data-tone="row.status_tone" t-esc="row.status"/></dd></div>
+                    <div><dt>承诺交期</dt><dd t-esc="row.commitment || '待补交期'"/></div>
+                    <div><dt>含税金额</dt><dd class="o_nodo_ol-money" t-esc="this.formatSalesAmount(row.amount, row.currency)"/></div>
+                </dl>
+            </section>
+            <nav class="o_nodo_od-tabs" aria-label="订单明细栏目">
+                <button t-foreach="this.tabs" t-as="tab" t-key="tab.key" type="button"
+                        t-att-aria-pressed="this.tab() === tab.key ? 'true' : 'false'" t-on-click="() => this.tab.set(tab.key)" t-esc="tab.label"/>
+            </nav>
+            <div t-if="this.detailError()" class="o_nodo_ol-empty" role="alert">
+                <span t-esc="this.detailError()"/> <button type="button" class="btn btn-outline-primary btn-sm" t-on-click="this.loadDetail">重试</button>
+            </div>
+            <t t-if="this.tab() === 'progress'" t-call="nodo_contract.OrderLedgerProgress"/>
+            <t t-elif="this.tab() === 'products' &amp;&amp; info" t-call="nodo_contract.OrderLedgerProducts"/>
+            <t t-elif="this.tab() === 'documents'" t-call="nodo_contract.OrderLedgerVersions"/>
+            <t t-elif="this.tab() === 'activity' &amp;&amp; info">
+                <ol t-if="info.activity.length" class="o_nodo_od-activity" aria-label="订单流转记录">
+                    <li t-foreach="info.activity" t-as="entry" t-key="entry_index">
+                        <div><strong t-esc="entry.label"/>
+                            <span class="o_nodo_ol-muted" t-if="entry.ref" t-esc="entry.ref"/>
+                            <time t-esc="this.formatActivityTime(entry.at, 'yyyy-MM-dd HH:mm')"/>
+                        </div>
+                        <p t-if="entry.note" t-esc="entry.note"/>
+                        <small t-if="entry.actor" class="o_nodo_ol-muted" t-esc="entry.actor"/>
+                    </li>
+                </ol>
+                <div t-else="" class="o_nodo_ol-empty">暂无可查看的流转记录</div>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerProgress">
+        <div class="o_nodo_od-grid">
+            <section class="o_nodo_od-card o_nodo_od-work" t-att-data-tone="row.status_tone" aria-label="当前进度与下一步">
+                <header>
+                    <h3 t-esc="row.status"/>
+                    <span t-if="row.role" class="o_nodo_ol-badge" t-att-data-tone="row.status_tone"><t t-esc="row.role"/>处理</span>
+                </header>
+                <p t-if="row.subnote" t-esc="row.subnote"/>
+                <p t-elif="!row.stage" class="o_nodo_ol-muted">暂无可查看的技术交接记录。</p>
+                <p t-elif="row.stage === 'accepted'" class="o_nodo_ol-muted">技术已接收本单的交接资料。</p>
+                <div t-if="info?.parts.length" class="o_nodo_od-links">
+                    <t t-set="firstPart" t-value="info.parts[0]"/>
+                    <button t-if="info.parts.length === 1 &amp;&amp; firstPart.reference === this.confirmedVersion?.reference &amp;&amp; firstPart.drawing" type="button" class="o_nodo_ol-order-link"
+                            t-on-click="() => this.openVersion(this.confirmedVersion.id, 'drawing')">查看 <t t-esc="firstPart.drawing"/> 原图</button>
+                    <button t-if="this.agreement?.filename" type="button" class="o_nodo_ol-order-link"
+                            t-on-click="() => this.openSignature(this.agreement)">预览合同签订件</button>
+                </div>
+            </section>
+            <section class="o_nodo_od-card" aria-label="订单信息">
+                <h3>订单信息</h3>
+                <dl class="o_nodo_od-pairs">
+                    <div><dt>销售负责人</dt><dd t-esc="row.owner || '未分配'"/></div>
+                    <div><dt>确认日期</dt><dd t-esc="row.confirmation || '—'"/></div>
+                    <div><dt>开票状态</dt><dd><span class="o_nodo_ol-badge" t-att-data-tone="row.invoice_tone" t-esc="row.invoice"/></dd></div>
+                    <div t-if="row.deadline"><dt>交期提示</dt><dd><span class="o_nodo_ol-badge" t-att-data-tone="row.deadline_tone" t-esc="row.deadline"/></dd></div>
+                </dl>
+            </section>
+        </div>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerProducts">
+        <section class="o_nodo_od-card" aria-label="产品明细">
+            <header><h3>订货明细</h3><span t-if="info.reference" class="o_nodo_ol-muted" t-esc="info.reference"/></header>
+            <div class="o_nodo_od-table-wrap">
+                <table class="o_nodo_od-table" aria-label="订货明细">
+                    <thead><tr><th scope="col">产品</th><th scope="col">规格</th><th scope="col">数量</th><th scope="col" class="o_nodo_ol-number">含税金额</th></tr></thead>
+                    <tbody><tr t-foreach="info.lines" t-as="line" t-key="line_index">
+                        <th scope="row" t-esc="line.name"/><td t-esc="line.specification || '—'"/><td t-esc="line.quantity + ' ' + line.unit"/>
+                        <td class="o_nodo_ol-number o_nodo_ol-money" t-esc="this.formatSalesAmount(line.amount, row.currency)"/>
+                    </tr></tbody>
+                </table>
+            </div>
+            <dl class="o_nodo_od-pairs">
+                <div><dt>承诺交期</dt><dd t-esc="row.commitment || '待补交期'"/></div>
+                <div><dt>送货地址</dt><dd t-esc="info.address || '未登记'"/></div>
+            </dl>
+        </section>
+        <section t-foreach="info.parts" t-as="part" t-key="part.id" class="o_nodo_od-card" aria-label="柜体交接选配">
+            <header><h3 t-esc="part.name + ' · 交接选配'"/><span class="o_nodo_ol-muted" t-esc="part.reference"/></header>
+            <div t-if="part.items.length" class="o_nodo_od-table-wrap">
+                <table class="o_nodo_od-table" aria-label="选配清单">
+                    <thead><tr><th scope="col">物料</th><th scope="col">规格</th><th scope="col">每台用量</th><th scope="col">状态</th></tr></thead>
+                    <tbody><tr t-foreach="part.items" t-as="item" t-key="item_index">
+                        <th scope="row" t-esc="item.name"/><td t-esc="item.specification || '—'"/>
+                        <td t-esc="item.quantity ? item.quantity + ' ' + item.unit : '待补'"/>
+                        <td><span class="o_nodo_ol-badge" t-att-data-tone="item.review ? 'pending' : 'neutral'" t-esc="item.status"/></td>
+                    </tr></tbody>
+                </table>
+            </div>
+            <p t-else="" class="o_nodo_ol-muted">交接记录暂无选配明细。</p>
+        </section>
+    </t>
+
+    <t t-name="nodo_contract.OrderLedgerVersions">
+        <div class="o_nodo_od-grid">
+            <section class="o_nodo_od-card" aria-label="合同及签订件">
+                <header><h3>合同及签订件</h3></header>
+                <div t-if="!this.data.agreements.length" class="o_nodo_ol-muted">暂无可查看的合同</div>
+                <div t-foreach="this.data.agreements" t-as="agreement" t-key="agreement.id" class="o_nodo_od-doc-row">
+                    <div>
+                        <button type="button" class="o_nodo_ol-order-link" t-on-click="() => this.openSource(agreement)" t-esc="agreement.number"/>
+                        <span t-if="agreement.converted" class="o_nodo_ol-badge" data-tone="positive">已转单</span>
+                        <small class="o_nodo_ol-muted" t-esc="[agreement.reference, agreement.signing_date].filter(value => value).join(' · ')"/>
+                    </div>
+                    <button t-if="agreement.filename" type="button" class="o_nodo_ol-row-action" t-on-click="() => this.openSignature(agreement)">预览签订件</button>
+                    <span t-else="" class="o_nodo_ol-muted">签订件未归档</span>
+                </div>
+            </section>
+            <section class="o_nodo_od-card" aria-label="报价版本和原图">
+                <header><h3>报价版本和原图</h3></header>
+                <div t-if="!this.data.versions.length" class="o_nodo_ol-muted">暂无可查看的报价版本</div>
+                <div t-foreach="this.data.versions" t-as="version" t-key="version.id" class="o_nodo_od-doc-row">
+                    <div><strong t-esc="version.label"/>
+                        <span t-if="version.id === this.confirmedVersion?.id" class="o_nodo_ol-badge" data-tone="positive">签约版</span>
+                        <small class="o_nodo_ol-muted" t-esc="version.reference"/>
+                    </div>
+                    <div class="o_nodo_od-links">
+                        <button type="button" class="o_nodo_ol-row-action" t-att-aria-label="'查看 ' + version.label + ' 报价'"
+                                t-on-click="() => this.openVersion(version.id)">报价</button>
+                        <button type="button" class="o_nodo_ol-row-action" t-att-aria-label="'查看 ' + version.label + ' 原图'"
+                                t-on-click="() => this.openVersion(version.id, 'drawing')">原图</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </t>
+</templates>

@@ -12,6 +12,7 @@ LOCKS = {
     'MS813': ('30102000002',),
     'MS821': ('30104000002', '30199000155', '30199000156'),
 }
+PARTIAL_LOCK_NOTE = '锁具套件未齐，待技术核对。'
 # The legacy hinge price belongs to 30209000001. The drawn hinge tube has a separate code.
 ITEMS = {
     HINGE: ('AE 箱铰链配件', 'piece', True),
@@ -59,6 +60,10 @@ def default_lock(height):
     if height is None:
         return ''
     return 'MS821' if height > LOCK_SWITCH_HEIGHT else 'MS813'
+
+
+def standard_key(row):
+    return f"{row['code']}:{row['variant']}"
 
 
 def standard_usage(code, variant):

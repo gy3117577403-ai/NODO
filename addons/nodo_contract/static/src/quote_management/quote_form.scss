@@ -1,0 +1,235 @@
+.o_form_sheet:has(> .o_nodo_quote_info) > .oe_title h1 {
+    color: $nodo-text;
+    font-size: 1.65rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.o_nodo_quote_info {
+    --nodo-quote-field-ink: #{$nodo-text};
+    container: quote-info / inline-size;
+
+    .o_nodo_quote_customer_header {
+        display: grid;
+        grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+        align-items: start;
+        gap: .75rem;
+        margin: 0;
+    }
+
+    .o_nodo_quote_info_group {
+        grid-template-columns: 6.5rem minmax(0, 1fr);
+        align-content: start;
+        gap: 0;
+        width: auto;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 1px solid $nodo-border;
+        border-radius: 7px;
+        background-color: $nodo-card;
+
+        > :has(> .o_horizontal_separator) {
+            grid-column: 1 / -1;
+            min-width: 0;
+        }
+        .o_horizontal_separator {
+            margin: 0 !important;
+            padding: .5rem .65rem;
+            border: 0;
+            border-bottom: 1px solid $nodo-border;
+            border-radius: 6px 6px 0 0;
+            box-shadow: none;
+            color: $nodo-primary;
+            background-color: $nodo-label-bg;
+            font-size: .875rem;
+            font-weight: 650 !important;
+        }
+        > .o_cell {
+            min-width: 0;
+            padding: .38rem .65rem;
+            border-bottom: 1px solid $nodo-border;
+            &:nth-last-child(-n+2) { border-bottom: 0; }
+        }
+        > .o_wrap_label {
+            padding-top: .77rem;
+            background-color: $nodo-panel;
+            .o_form_label {
+                color: $nodo-label-text;
+                font-size: .8125rem;
+                font-weight: 600;
+                line-height: 1.25;
+            }
+        }
+        > .o_wrap_input {
+            margin-bottom: 0 !important;
+            > .o_field_widget {
+                display: block;
+                width: 100%;
+                min-width: 0;
+                margin: 0;
+                color: $nodo-text;
+                font-size: .875rem;
+            }
+        }
+        :is(input, select, button).o_input { @include quote-entry; }
+        .o_field_invalid .o_input:not(:focus) { border-color: $nodo-danger-text; }
+
+        .o_input_dropdown, .o_field_many2one_selection, .o-autocomplete { min-width: 0; }
+        .o_select_menu.o_input_dropdown { width: 100% !important; }
+        .o_select_menu .o_input { padding-inline-end: 1.5rem; }
+        .o_field_many2one_selection .o_external_button { min-height: 2.125rem; }
+        .o_field_widget:not(.o_readonly_modifier) .o_input_dropdown input[readonly] {
+            border-color: $nodo-input-outline;
+            background-color: $nodo-card;
+            color: var(--nodo-quote-field-ink);
+            cursor: pointer;
+            &:focus-visible { outline: 1px solid $nodo-primary; outline-offset: 0; }
+        }
+
+        .o_field_widget.o_readonly_modifier:not(.o_field_badge, .o_field_nodo_quote_customer),
+        .o_field_nodo_quote_customer.o_readonly_modifier .o_nodo_quote_customer_picker {
+            min-height: 2.125rem;
+            padding: .35rem .5rem;
+            border: 1px solid $nodo-border;
+            border-radius: 5px;
+            background-color: $nodo-panel;
+        }
+        .o_field_text.o_readonly_modifier { white-space: pre-wrap; }
+        .o_form_uri { color: $nodo-primary; }
+        .o_field_many2one_extra {
+            margin-top: .22rem;
+            color: $nodo-text-muted;
+            font-size: .75rem;
+            line-height: 1.42;
+            > .text-truncate {
+                display: inline;
+                overflow: visible;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            > .text-truncate + .text-truncate { margin-inline-start: .25rem; }
+        }
+    }
+
+    .o_nodo_quote_customer_field {
+        flex-flow: column nowrap;
+        align-items: stretch;
+        gap: .25rem;
+        .o_nodo_quote_customer_picker {
+            --nodo-quote-field-ink: #{$nodo-primary};
+            flex: auto;
+            min-width: 0;
+        }
+        .o_nodo_quote_customer_picker input.o_input {
+            color: $nodo-primary;
+            font-weight: 650;
+        }
+        .o_nodo_customer_link {
+            align-self: flex-start;
+            display: inline-flex;
+            align-items: center;
+            gap: .3rem;
+            padding: .15rem .4rem;
+            border: 1px solid $nodo-border;
+            border-radius: 4px;
+            background-color: $nodo-panel;
+            color: $nodo-primary;
+            font-size: .75rem;
+            font-weight: 650;
+            &:hover { background-color: $nodo-accent-soft; }
+            &:focus-visible { outline: 1px solid $nodo-primary; outline-offset: 1px; }
+        }
+    }
+
+    .o_nodo_quote_terms {
+        grid-template-columns: 7rem minmax(0, 1fr);
+        .o_horizontal_separator { background-color: $nodo-business-amount-soft; color: $nodo-business-amount; }
+        :is([name="document_tax_mode"], [name="commitment_date"], [name="payment_term_id"], [name="nodo_version_number"]) {
+            --nodo-quote-field-ink: #{$nodo-business-amount};
+            &, .o_input {
+                color: var(--nodo-quote-field-ink);
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+        }
+    }
+
+    .nd-insight-quote-reference {
+        margin: .65rem 0 .75rem;
+        padding: .45rem .65rem;
+        .nd-insight-reference-title { color: $nodo-primary; }
+        .nd-insight-reference-status { color: $nodo-text-muted; font-size: .8125rem; }
+        .nd-insight-reference-error { color: $nodo-danger-text; }
+        .nd-insight-reference-amount { text-align: end; }
+        > button { white-space: nowrap; }
+    }
+
+    @container quote-info (max-width: 43rem) {
+        .o_nodo_quote_customer_header { grid-template-columns: minmax(0, 1fr); }
+    }
+    @container quote-info (max-width: 23rem) {
+        .o_nodo_quote_info_group {
+            grid-template-columns: minmax(0, 1fr);
+            > .o_wrap_label {
+                padding: .4rem .65rem .06rem;
+                border-bottom: 0;
+                background-color: $nodo-card;
+            }
+            > .o_wrap_input { padding-top: .25rem; }
+        }
+    }
+}
+
+@include media-breakpoint-down(md) {
+    // Use the quote's aligned grid in place of the native floating field labels.
+    .o_form_view .o_nodo_quote_info .o_group.o_nodo_quote_customer_header > .o_inner_group.o_nodo_quote_info_group {
+        > .o_cell.o_wrap_label {
+            display: block;
+            .o_form_label {
+                width: auto !important;
+                max-width: 100%;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: transparent;
+                transform: none;
+                white-space: normal;
+                font-size: .8125rem !important;
+                font-weight: 600;
+            }
+        }
+        > .o_cell.o_wrap_input {
+            padding: .38rem .65rem;
+            border: 0;
+            border-bottom: 1px solid $nodo-border;
+            border-radius: 0;
+            background-color: $nodo-card;
+            &:nth-last-child(-n+2) { border-bottom: 0; }
+            .o_input { border-width: 1px; }
+        }
+    }
+}
+
+.o_form_view .o_nodo_quote_stage .o_statusbar_status {
+    --nodo-quote-stage-bg: #{$nodo-positive-bg};
+    --nodo-quote-stage-color: #{$nodo-positive-text};
+
+    &:has(.o_arrow_button_current:is([data-value="selection"], [data-value="costing"])) {
+        --nodo-quote-stage-bg: #{$nodo-pending-bg};
+        --nodo-quote-stage-color: #{$nodo-pending-text};
+    }
+    &:has(.o_arrow_button_current[data-value="approval"]) {
+        --nodo-quote-stage-bg: #{$nodo-priority-bg};
+        --nodo-quote-stage-color: #{$nodo-priority-text};
+    }
+    &:has(.o_arrow_button_current[data-value="sent"]) {
+        --nodo-quote-stage-bg: #{$nodo-business-amount-soft};
+        --nodo-quote-stage-color: #{$nodo-business-amount};
+    }
+    .o_arrow_button_current, > .o_arrow_button.dropdown-toggle:not([aria-label]) {
+        background-color: var(--nodo-quote-stage-bg);
+        color: var(--nodo-quote-stage-color);
+        font-weight: 700;
+        opacity: 1;
+    }
+}

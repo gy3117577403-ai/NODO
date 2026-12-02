@@ -1,0 +1,117 @@
+.o_nodo_sales_cost_sheet {
+    --stroke: #{$nodo-border};
+    --ink: #{$nodo-text};
+    --muted: #{$nodo-text-muted};
+    --forest: #{$nodo-primary};
+    --mint: #{$nodo-accent-soft};
+    container: sale-quote-cost / inline-size;
+    color: $nodo-text;
+    font-variant-numeric: tabular-nums;
+
+    .o_nodo_sales_cost_head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        justify-content: space-between;
+        gap: .45rem .85rem;
+        margin-bottom: .75rem;
+        h3 { margin: 0; color: $nodo-text; font-size: 1.125rem; font-weight: 700; }
+    }
+    .o_nodo_sales_cost_context {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .25rem .6rem;
+        margin-top: .25rem;
+        color: $nodo-text-muted;
+        font-size: .8125rem;
+        b { color: $nodo-primary; }
+    }
+    .o_nodo_sales_cost_switch {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .35rem;
+        select { width: auto; max-width: 100%; }
+        button[aria-pressed="true"] { background: $nodo-accent-soft; color: $nodo-primary; border-color: $nodo-input-outline; }
+    }
+    .o_nodo_sales_cost_status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .4rem .65rem;
+        padding: .6rem .75rem;
+        margin-bottom: .7rem;
+        border: 1px solid $nodo-border;
+        border-radius: 6px;
+        background: $nodo-panel;
+        color: $nodo-text-muted;
+        font-size: .8125rem;
+        b { color: $nodo-pending-text; }
+    }
+
+    .nd-quote-summary {
+        .nd-qs-grid { grid-template-columns: minmax(0, 1fr) minmax(17rem, 39%); }
+        .nd-qs-heading {
+            min-height: 39px;
+            padding: .45rem .75rem;
+            background: $nodo-label-bg;
+            border-radius: 8px 8px 0 0;
+            color: $nodo-primary;
+        }
+        .nd-qs-side .nd-qs-heading { background: $nodo-business-amount-soft; color: $nodo-business-amount; }
+        .nd-qs-table {
+            min-width: 0;
+            th, td { padding: .42rem .62rem; }
+            .nd-qs-item { width: 24%; }
+            .nd-qs-money { width: 21%; }
+            .nd-qs-state { width: 34%; }
+            .nd-qs-badge { white-space: normal; overflow-wrap: anywhere; }
+        }
+        .nd-qs-amount-button { color: $nodo-business-amount; }
+        .nd-qs-side {
+            input, select { min-height: 33px; border-color: $nodo-input-outline; }
+            :is(input, select):focus { border-color: $nodo-primary; outline: 1px solid $nodo-primary; outline-offset: 0; }
+            input[type="number"] { text-align: end; }
+        }
+        .nd-qs-inputs, .nd-qs-result, .nd-qs-version { padding: .55rem .75rem; }
+        .nd-qs-result {
+            margin: 0;
+            .nd-qs-primary strong { font-size: 1.36rem; color: $nodo-business-amount; }
+            .nd-qs-weights { padding-top: .45rem; border-top: 1px solid $nodo-border; font-size: .75rem; }
+        }
+        .o_nodo_sale_cost_empty_result { border: 0; }
+    }
+
+    .nd-qs-sale-tax {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .2rem 1.25rem;
+        margin: .7rem 0 0;
+        padding: .5rem .75rem;
+        border: 1px solid $nodo-border;
+        border-radius: 6px;
+        background: $nodo-business-amount-soft;
+        font-size: .8125rem;
+        div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem; }
+        dt { color: $nodo-label-text; font-weight: 550; }
+        dd { margin: 0; color: $nodo-business-amount; font-weight: 700; }
+        > small { color: $nodo-text-muted; }
+    }
+    @container sale-quote-cost (max-width: 42rem) {
+        .nd-quote-summary .nd-qs-grid { grid-template-columns: minmax(0, 1fr); }
+        .nd-quote-summary .nd-qs-side { grid-row: 1; }
+        .nd-quote-summary .nd-qs-table th, .nd-quote-summary .nd-qs-table td { padding-inline: .38rem; }
+    }
+}
+
+.o_nodo_quote_cost_records {
+    margin-top: .75rem;
+    padding: .5rem .75rem;
+    border: 1px solid $nodo-border;
+    border-radius: 6px;
+    background: $nodo-panel;
+    > summary { color: $nodo-primary; cursor: pointer; font-weight: 650; }
+    &[open] > summary { margin-bottom: .55rem; }
+    > .o_group { margin-inline: 0; }
+}

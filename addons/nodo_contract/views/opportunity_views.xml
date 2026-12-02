@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="nodo_crm_activity_quote" model="ir.ui.view">
+        <field name="name">crm.lead.list.activities.nodo.quote</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_list_activities"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="sample">0</attribute>
+            </xpath>
+            <xpath expr="//list" position="inside">
+                <field name="type" column_invisible="True"/>
+                <field name="active" column_invisible="True"/>
+                <button name="action_sale_quotations_new" type="object" string="新建报价" class="btn-link"
+                        groups="nodo_base.group_role_sales,base.group_system" invisible="type != 'opportunity' or not active"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="nodo_crm_opportunity_quote" model="ir.ui.view">
+        <field name="name">crm.lead.form.nodo.quote</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="sale_crm.crm_case_form_view_oppor"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_view_sale_quotation']/field[@name='quotation_count']" position="attributes">
+                <attribute name="string">关联报价</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

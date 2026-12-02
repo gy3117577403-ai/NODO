@@ -1,4 +1,5 @@
 from base64 import b64encode
+from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 
@@ -82,7 +83,9 @@ class TestOrderHandoff(TransactionCase):
         return self.env['nodo.contract.handoff'].search([('order_id', '=', order.id)])
 
     def test_frozen_v2_handoff_rejects_wrong_drawing_and_recovers(self):
-        order = self._order()
+        order = self._order().with_context(tz='Asia/Shanghai')
+        commitment = fields.Datetime.now().replace(hour=17, minute=0, second=0) + timedelta(days=4)
+        order.commitment_date = commitment
         old, latest = pdf_file('AE-202 A0'), pdf_file('AE-202 B1 nameplate revised')
         self._archive_form(order, 'A0', old).action_submit()
         first = self._issue(order)
@@ -91,6 +94,12 @@ class TestOrderHandoff(TransactionCase):
         second = self._issue(order)
         handoff = self._confirm(order)
         self.assertEqual((handoff.state, handoff.version_id, handoff.drawing_revision), ('pending', second, 'B1'))
+        workbench = order.env['sale.order']
+        waiting = workbench.get_nodo_sales_workbench(group='handoff')
+        self.assertEqual(waiting['counts']['handoff'], 1)
+        self.assertEqual(waiting['alerts']['supplement'], 0)
+        self.assertFalse(waiting['tasks'][0]['needs_supplement'])
+        self.assertFalse(waiting['tasks'][0]['show_reason'])
         row_key = str(handoff.line_id.id)
         v1 = first.nodo_handoff_snapshot[row_key]['drawing']
         v2 = second.nodo_handoff_snapshot[row_key]['drawing']
@@ -113,6 +122,24 @@ class TestOrderHandoff(TransactionCase):
         self.env['nodo.contract.handoff.return'].with_user(self.roles['engineering']).create(dict(
             handoff_id=handoff.id, reason='revision', note='原图误挂 A0，请补交 B1。',
         )).action_return()
+        ordinary_quote = self._order()
+        board = workbench.get_nodo_sales_workbench()
+        task_order = [row['id'] for row in board['tasks']]
+        self.assertLess(task_order.index(order.id), task_order.index(ordinary_quote.id))
+        self.assertEqual(board['alerts'], {'overdue': 0, 'supplement': 1})
+        self.assertEqual(board['counts']['all'], len(task_order))
+        (task,) = [item for item in board['tasks'] if item['id'] == order.id]
+        self.assertEqual((task['status'], task['version'], task['deadline']), ('技术退回补件', 'V2', 'none'))
+        self.assertTrue(task['needs_supplement'])
+        self.assertEqual((task['status_tone'], task['show_reason']), ('supplement', True))
+        self.assertEqual(task['reason'], '原图误挂 A0，请补交 B1。')
+        supplements = workbench.get_nodo_sales_workbench(group='handoff', page=9, supplement_only=True)
+        self.assertEqual((supplements['page'], supplements['total'], supplements['tasks']), (0, 1, [task]))
+        self.assertEqual(workbench.get_nodo_sales_workbench(deadline='overdue', supplement_only=True)['total'], 0)
+        promised = (commitment.date() + timedelta(days=1)).isoformat()
+        self.assertEqual(task['commitment'], promised)
+        self.assertEqual(next(r for r in board['orders'] if r['id'] == order.id)['commitment'], promised)
+        self.assertEqual(order.action_nodo_sales_workbench_open('handoff')['res_id'], handoff.id)
         self.assertFalse(handoff.file_id)
         with self.assertRaisesRegex(UserError, '缺少客户确认原图'):
             engineering.action_receive()
@@ -122,6 +149,8 @@ class TestOrderHandoff(TransactionCase):
         with patch('odoo.addons.nodo_draw.models.workbench.online', return_value=False):
             engineering.action_receive()
         self.assertEqual(handoff.state, 'accepted')
+        self.assertEqual(workbench.get_nodo_sales_workbench(group='handoff')['total'], 0)
+        self.assertEqual(workbench.get_nodo_sales_workbench(supplement_only=True)['alerts']['supplement'], 0)
         self.assertEqual(handoff.received_by, self.roles['engineering'])
         self.assertEqual(handoff.file_id.digest, v2['digest'])
         self.assertEqual(handoff.design_id.settings['height'], 801)
@@ -161,6 +190,43 @@ class TestOrderHandoff(TransactionCase):
                                        company_id=other.id, company_ids=[(6, 0, other.ids)])
         with self.assertRaises(AccessError):
             handoff.with_user(other_engineer).read(['drawing_pdf'])
+
+    def test_order_ledger_counts_handoff_blockers_and_keeps_archive_source(self):
+        blocked = self._order()
+        blocked.commitment_date = fields.Datetime.now() - timedelta(days=3)
+        self._archive_form(blocked, 'A0', pdf_file('Old A0')).action_submit()
+        first = self._issue(blocked)
+        blocked.with_user(self.roles['approval']).action_nodo_return_selection()
+        self._archive_form(blocked, 'B1', pdf_file('Confirmed B1')).action_submit()
+        second = self._issue(blocked)
+        returned = self._confirm(blocked)
+        self.env['nodo.contract.handoff.return'].with_user(self.roles['engineering']).create(dict(
+            handoff_id=returned.id, reason='revision', note='请补交客户确认 B1 原图。',
+        )).action_return()
+        pending = self._order()
+        self._archive_form(pending, 'B1', pdf_file('Other order B1')).action_submit()
+        self._issue(pending)
+        self._confirm(pending)
+
+        ledger = blocked.env['sale.order']
+        options = {'query': self.customer.name}
+        board = ledger.get_nodo_order_ledger(options)
+        self.assertEqual({item['key']: item['count'] for item in board['categories']},
+                         {'all': 2, 'pending': 1, 'supplement': 1, 'risk': 2, 'invoice': 2})
+        self.assertEqual([row['id'] for row in board['rows']], [blocked.id, pending.id])
+        fine, waiting = board['rows']
+        self.assertEqual((fine['version'], fine['status'], fine['deadline']), ('V2', '技术退回补件', '已过承诺日'))
+        self.assertEqual((waiting['status'], waiting['deadline']), ('待技术接收', '待补交期'))
+        self.assertEqual(ledger.get_nodo_order_ledger(dict(options, stage='supplement'))['rows'], [fine])
+        self.assertEqual(ledger.get_nodo_order_ledger(dict(options, stage='pending'))['rows'], [waiting])
+
+        details = blocked.get_nodo_order_ledger_details()
+        self.assertEqual(details['parts'][0]['drawing'], 'AE-202-GA／B1')
+        self.assertIn('技术退回', [event['label'] for event in details['activity']])
+        data = self.customer.with_user(self.roles['sales']).get_nodo_customer_archive_history(blocked.id, [first.id, second.id])
+        self.assertEqual([version['drawings'][0]['revision'] for version in data['versions']], ['A0', 'B1'])
+        agreement = self.customer.with_user(self.roles['sales']).get_nodo_customer_archive_document(blocked.id)['agreements'][0]
+        self.assertEqual((agreement['reference'], agreement['converted'], agreement['filename']), (second.name, True, '签订件.pdf'))
 
     def _engineering_draft(self):
         order = self._order()

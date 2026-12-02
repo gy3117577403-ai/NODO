@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_nodo_order_ledger_list" model="ir.ui.view">
+        <field name="name">sale.order.list.nodo.order.ledger</field>
+        <field name="model">sale.order</field>
+        <field name="priority">91</field>
+        <field name="arch" type="xml">
+            <list string="订单台账" js_class="nodo_order_ledger" create="0" edit="0" delete="0">
+                <field name="name"/>
+            </list>
+        </field>
+    </record>
+    <record id="sale.sale_order_action_view_order_tree" model="ir.actions.act_window.view">
+        <field name="view_id" ref="view_nodo_order_ledger_list"/>
+    </record>
+</odoo>

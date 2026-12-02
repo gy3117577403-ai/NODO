@@ -1,0 +1,12 @@
+id,name,model_id,group_id/id,operation,domain
+product_archive_company,产品档案所属公司,nodo.product.archive,,crud,"[('company_id','in',company_ids),('customer_matches','=',True)]"
+product_archive_sales,销售读取产品档案,nodo.product.archive,nodo_base.group_role_sales,r,"[('version_id','access','read'),('customer_id','access','read')]"
+product_archive_costing,核算读取产品档案,nodo.product.archive,nodo_base.group_role_costing,r,"[('version_id','access','read'),('customer_id','access','read')]"
+product_archive_approval,批准人读取产品档案,nodo.product.archive,nodo_base.group_role_approval,r,"[('version_id','access','read'),('customer_id','access','read')]"
+product_archive_admin,管理员读取产品档案,nodo.product.archive,base.group_system,r,"[('version_id','access','read'),('customer_id','access','read')]"
+product_configuration_company,产品模板按公司隔离,nodo.product.configuration,,crud,"[('company_id','in',company_ids)]"
+product_configuration_sales,销售读取发布的产品模板,nodo.product.configuration,nodo_base.group_role_sales,r,"[('state','in',('published','retired')),'|',('customer_id','=',False),'&',('customer_id','access','read'),('customer_id.user_id','in',[False,user.id])]"
+product_configuration_costing,核算读取标准模板,nodo.product.configuration,nodo_base.group_role_costing,r,"['|',('customer_id','=',False),('customer_id','access','read')]"
+product_configuration_approval,批准人读取标准模板,nodo.product.configuration,nodo_base.group_role_approval,r,"['|',('customer_id','=',False),('customer_id','access','read')]"
+product_configuration_engineering,技术读取可见客户的产品模板,nodo.product.configuration,nodo_base.group_role_engineering,r,"['|',('customer_id','=',False),('customer_id','access','read')]"
+product_configuration_admin,管理员读取产品模板,nodo.product.configuration,base.group_system,r,
